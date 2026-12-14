@@ -1,16 +1,15 @@
 import { Tabs } from "expo-router/js-tabs";
 import { useColorScheme } from "nativewind";
-import { Text } from "react-native";
 import { TEXTS } from "@/config/texts";
-import { cn } from "@/utils/cn";
+import { Icon, type IconName } from "@/components/ui/icon";
 
 interface TabIconProps {
-  symbol: string;
-  focused: boolean;
+  name: IconName;
+  color: string;
 }
 
-function TabIcon({ symbol, focused }: TabIconProps) {
-  return <Text className={cn("text-lg", focused ? "opacity-100" : "opacity-50")}>{symbol}</Text>;
+function TabIcon({ name, color }: TabIconProps) {
+  return <Icon name={name} size={24} color={color} />;
 }
 
 export default function TabsLayout() {
@@ -37,21 +36,21 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: TEXTS.tabs.library,
-          tabBarIcon: ({ focused }) => <TabIcon symbol="🎬" focused={focused} />,
+          tabBarIcon: ({ color }) => <TabIcon name="library" color={typeof color === "string" ? color : "#737373"} />,
         }}
       />
       <Tabs.Screen
         name="shorts"
         options={{
           title: TEXTS.tabs.shorts,
-          tabBarIcon: ({ focused }) => <TabIcon symbol="⚡" focused={focused} />,
+          tabBarIcon: ({ color }) => <TabIcon name="shorts" color={typeof color === "string" ? color : "#737373"} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: TEXTS.tabs.settings,
-          tabBarIcon: ({ focused }) => <TabIcon symbol="⚙️" focused={focused} />,
+          tabBarIcon: ({ color }) => <TabIcon name="settings" color={typeof color === "string" ? color : "#737373"} />,
         }}
       />
     </Tabs>

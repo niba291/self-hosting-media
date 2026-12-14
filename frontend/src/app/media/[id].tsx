@@ -12,6 +12,7 @@ import { Loading } from "@/components/ui/loading";
 import { useMediaDetail } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
 import { TEXTS } from "@/config/texts";
+import { Icon } from "@/components/ui/icon";
 import { mediaBannerUrl, mediaThumbnailUrl, type MediaSummary, type WatchStatePatch } from "@/utils/api";
 import { formatDuration, formatYear } from "@/utils/format";
 
@@ -148,7 +149,7 @@ function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
           </View>
         ) : null}
       </View>
-      <Text className="text-xl text-neutral-400 dark:text-neutral-500">›</Text>
+      <Icon name="chevron-right" size={20} color="#a3a3a3" />
     </Pressable>
   );
 }
@@ -181,7 +182,12 @@ export default function MediaDetailScreen() {
 
   const header = (
     <Button variant="secondary" size="sm" className="self-start" onPress={goBack}>
-      {TEXTS.common.back}
+      <>
+        <Icon name="arrow-left" size={16} color="#737373" />
+        <Text className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+          {TEXTS.common.back}
+        </Text>
+      </>
     </Button>
   );
 
@@ -410,7 +416,22 @@ export default function MediaDetailScreen() {
               loading={pendingAction === "favorite"}
               onPress={() => handlePatch("favorite", { favorite: !favorite })}
             >
-              {favorite ? TEXTS.detail.favoriteRemove : TEXTS.detail.favoriteAdd}
+              <>
+                <Icon
+                  name={favorite ? "heart" : "heart-outline"}
+                  size={18}
+                  color={favorite ? "#ffffff" : "#737373"}
+                />
+                <Text
+                  className={
+                    favorite
+                      ? "text-sm font-semibold text-white"
+                      : "text-sm font-semibold text-neutral-900 dark:text-neutral-100"
+                  }
+                >
+                  {favorite ? TEXTS.detail.favoriteRemove : TEXTS.detail.favoriteAdd}
+                </Text>
+              </>
             </Button>
             <Button
               size="sm"

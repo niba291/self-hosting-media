@@ -66,7 +66,11 @@ export function Button({
       {loading ? (
         <ActivityIndicator size="small" color={variant === "primary" ? "#ffffff" : "#737373"} />
       ) : null}
-      <Text className={cn("font-semibold", textVariants[variant], textSizes[size])}>{children}</Text>
+      {typeof children === "string" ? (
+        <Text className={cn("font-semibold", textVariants[variant], textSizes[size])}>{children}</Text>
+      ) : (
+        children
+      )}
     </Pressable>
   );
 }

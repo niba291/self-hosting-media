@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
+import { Icon } from "@/components/ui/icon";
 import { useContinueWatching, useMediaList, useScan, type MediaFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
@@ -114,7 +115,7 @@ export default function LibraryScreen() {
             }}
             className="h-9 w-9 items-center justify-center rounded-full border border-neutral-300 active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-800"
           >
-            <Text className="text-base text-neutral-700 dark:text-neutral-200">⟳</Text>
+            <Icon name="refresh" size={18} color="#737373" />
           </Pressable>
         </View>
       </View>

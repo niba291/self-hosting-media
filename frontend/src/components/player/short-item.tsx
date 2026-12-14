@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dimensions, PanResponder, Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import type { ReportShortProgress } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
+import { Icon } from "@/components/ui/icon";
 import { mediaStreamUrl, mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
 
 export interface ShortItemProps {
@@ -41,7 +42,7 @@ function PosterBackground({ item }: { item: MediaSummary }) {
   if (!item.available || failedId === item.id) {
     return (
       <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center bg-neutral-900">
-        <Text className="text-4xl text-neutral-500">▶</Text>
+        <Icon name="play" size={40} color="#737373" />
       </View>
     );
   }
