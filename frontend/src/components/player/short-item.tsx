@@ -70,14 +70,14 @@ function PosterBackground({ item }: { item: MediaSummary }) {
 
 function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReportProgress }: ShortPlayerProps) {
   const shouldPlay = isActive && isFocused;
-  const [userPaused, setUserPaused] = useState(false);
+  const [holdPaused, setHoldPaused] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
   const positionRef = useRef(0);
   const durationRef = useRef(item.durationSecs ?? 0);
   const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
   const barWidthRef = useRef(0);
-  const tapTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(null);
   const [seekFlash, setSeekFlash] = useState<{ side: "left" | "right"; text: string; id: number } | null>(null);
   const reportRef = useRef(onReportProgress);
@@ -128,13 +128,7 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
   }, [player, muted]);
 
   useEffect(() => {
-    if (!shouldPlay) {
-      setUserPaused(false);
-    }
-  }, [shouldPlay]);
-
-  useEffect(() => {
-    if (shouldPlay && !userPaused) {
+    if (shouldPlay && !holdPaused) {
       player.play();
       return;
     }
@@ -146,7 +140,7 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
       durationRef.current = player.duration;
     }
     reportProgress();
-  }, [player, reportProgress, shouldPlay, userPaused]);
+  }, [player, reportProgress, shouldPlay, holdPaused]);
 
   useEffect(() => {
     return () => {
@@ -207,31 +201,33 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
       const now = Date.now();
       const last = lastTapRef.current;
       if (last !== null && now - last.time < 300 && last.side === side) {
-        if (tapTimeoutRef.current !== null) {
-          clearTimeout(tapTimeoutRef.current);
-          tapTimeoutRef.current = null;
-        }
         lastTapRef.current = null;
         handleSeekBy(side === "left" ? -10 : 10);
         setSeekFlash({ side, text: side === "left" ? "−10s" : "+10s", id: now });
         return;
       }
       lastTapRef.current = { time: now, side };
-      if (tapTimeoutRef.current !== null) {
-        clearTimeout(tapTimeoutRef.current);
-      }
-      tapTimeoutRef.current = setTimeout(() => {
-        tapTimeoutRef.current = null;
-        lastTapRef.current = null;
-        if (player.playing) {
-          setUserPaused(true);
-        } else {
-          setUserPaused(false);
-        }
-      }, 260);
     },
-    [player, shouldPlay, handleSeekBy],
+    [shouldPlay, handleSeekBy],
   );
+
+  const handlePressIn = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      clearTimeout(holdTimerRef.current);
+    }
+    holdTimerRef.current = setTimeout(() => {
+      holdTimerRef.current = null;
+      setHoldPaused(true);
+    }, 220);
+  }, []);
+
+  const handlePressOut = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setHoldPaused(false);
+  }, []);
 
   useEffect(() => {
     if (!seekFlash) {
@@ -243,8 +239,8 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
 
   useEffect(() => {
     return () => {
-      if (tapTimeoutRef.current !== null) {
-        clearTimeout(tapTimeoutRef.current);
+      if (holdTimerRef.current !== null) {
+        clearTimeout(holdTimerRef.current);
       }
     };
   }, []);
@@ -272,9 +268,11 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
       ) : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={isPlaying ? "Pausar video" : "Reproducir video"}
+        accessibilityLabel="Mantener presionado para pausar. Doble toque a los lados para adelantar o retroceder"
         accessibilityState={{ disabled: !shouldPlay }}
         onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
         className="absolute bottom-0 left-0 right-0 top-0"
       />
       {isActive && !isPlaying ? (
