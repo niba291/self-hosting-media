@@ -210,9 +210,8 @@ export default function ShortsScreen() {
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         getItemLayout={getItemLayout}
+        style={{ flex: 1 }}
         pagingEnabled
-        snapToInterval={pageHeight}
-        snapToAlignment="start"
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
         onViewableItemsChanged={onViewableItemsChanged}

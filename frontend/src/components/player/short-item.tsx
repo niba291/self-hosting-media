@@ -58,7 +58,7 @@ function PosterBackground({ item }: { item: MediaSummary }) {
       <Image
         source={{ uri: mediaThumbnailUrl(item.id) }}
         style={{ width: "100%", height: "100%" }}
-        contentFit="cover"
+        contentFit="contain"
         transition={200}
         recyclingKey={String(item.id)}
         onError={() => setFailedId(item.id)}
@@ -171,7 +171,7 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
         player={player}
         style={{ width: "100%", height: "100%" }}
         nativeControls={false}
-        contentFit="cover"
+        contentFit="contain"
         surfaceType="textureView"
         playsInline
         onFirstFrameRender={handleFirstFrame}
