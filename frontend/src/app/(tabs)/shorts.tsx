@@ -119,6 +119,17 @@ export default function ShortsScreen() {
     }
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
+  const handleShortEnded = useCallback(
+    (index: number) => {
+      if (index + 1 >= items.length) {
+        return false;
+      }
+      listRef.current?.scrollToIndex({ index: index + 1, animated: true });
+      return true;
+    },
+    [items.length],
+  );
+
   const onViewableItemsChanged = useRef(
     (info: { viewableItems: ViewableToken[]; changed: ViewableToken[] }) => {
       const visible = info.viewableItems.find(
@@ -154,9 +165,10 @@ export default function ShortsScreen() {
         muted={isMuted}
         onToggleMuted={handleToggleMuted}
         onReportProgress={reportProgress}
+        onEnded={() => handleShortEnded(index)}
       />
     ),
-    [activeIndex, handleToggleMuted, isFocused, isMuted, pageHeight, reportProgress],
+    [activeIndex, handleShortEnded, handleToggleMuted, isFocused, isMuted, pageHeight, reportProgress],
   );
 
   const keyExtractor = useCallback((item: MediaSummary) => String(item.id), []);

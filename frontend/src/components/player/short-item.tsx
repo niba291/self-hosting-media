@@ -21,6 +21,7 @@ export interface ShortItemProps {
   muted: boolean;
   onToggleMuted: () => void;
   onReportProgress: ReportShortProgress;
+  onEnded?: () => boolean;
 }
 
 interface ShortPlayerProps {
@@ -30,6 +31,7 @@ interface ShortPlayerProps {
   muted: boolean;
   onToggleMuted: () => void;
   onReportProgress: ReportShortProgress;
+  onEnded?: () => boolean;
 }
 
 function formatClock(seconds: number | null): string {
@@ -68,7 +70,7 @@ function PosterBackground({ item }: { item: MediaSummary }) {
   );
 }
 
-function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReportProgress }: ShortPlayerProps) {
+function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReportProgress, onEnded }: ShortPlayerProps) {
   const shouldPlay = isActive && isFocused;
   const [holdPaused, setHoldPaused] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
@@ -81,9 +83,10 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
   const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(null);
   const [seekFlash, setSeekFlash] = useState<{ side: "left" | "right"; text: string; id: number } | null>(null);
   const reportRef = useRef(onReportProgress);
+  const onEndedRef = useRef(onEnded);
 
   const player = useVideoPlayer({ uri: mediaStreamUrl(item.id) }, (instance) => {
-    instance.loop = true;
+    instance.loop = false;
     instance.muted = true;
     instance.timeUpdateEventInterval = 0.25;
     instance.currentTime = 0;
@@ -94,6 +97,7 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
 
   useEffect(() => {
     reportRef.current = onReportProgress;
+    onEndedRef.current = onEnded;
   });
 
   const reportProgress = useCallback(() => {
@@ -121,6 +125,18 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
       durationRef.current = duration;
     }
     setProgressPct(duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0);
+  });
+
+  useEventListener(player, "playToEnd", () => {
+    reportProgress();
+    const advanced = onEndedRef.current?.() ?? false;
+    if (!advanced) {
+      player.currentTime = 0;
+      positionRef.current = 0;
+      lastReportedRef.current = null;
+      setProgressPct(0);
+      player.play();
+    }
   });
 
   useEffect(() => {
@@ -341,6 +357,7 @@ export function ShortItem({
   muted,
   onToggleMuted,
   onReportProgress,
+  onEnded,
 }: ShortItemProps) {
   const showPlayer = isInWindow && item.available;
   const badges: string[] = ["Short"];
@@ -371,6 +388,7 @@ export function ShortItem({
           muted={muted}
           onToggleMuted={onToggleMuted}
           onReportProgress={onReportProgress}
+          onEnded={onEnded}
         />
       ) : (
         <PosterBackground item={item} />
