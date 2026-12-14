@@ -43,3 +43,10 @@ example
 /android
 
 .vscode
+
+# backend
+backend/target/
+
+# local data and secrets
+data/
+.env

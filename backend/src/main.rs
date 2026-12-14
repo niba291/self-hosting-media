@@ -1,3 +1,80 @@
-fn main() {
-    println!("Hello, world!");
+mod app;
+mod config;
+mod core;
+mod modules;
+mod state;
+
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use tracing_subscriber::EnvFilter;
+
+use crate::config::Config;
+use crate::state::AppState;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    init_tracing();
+
+    let config = match Config::from_env() {
+        Ok(config) => Arc::new(config),
+        Err(err) => {
+            eprintln!("configuration error: {err:#}");
+            return ExitCode::FAILURE;
+        }
+    };
+    log_config(&config);
+
+    let pool = match core::db::connect(&config.database_url).await {
+        Ok(pool) => pool,
+        Err(err) => {
+            eprintln!("database error: {err:#}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if let Err(err) = core::db::migrate(&pool).await {
+        eprintln!("database error: {err:#}");
+        return ExitCode::FAILURE;
+    }
+    tracing::info!("database ready");
+
+    let state = AppState::new(Arc::clone(&config), pool);
+    let app = app::create_app(state);
+
+    let listener = match tokio::net::TcpListener::bind(config.bind_addr).await {
+        Ok(listener) => listener,
+        Err(err) => {
+            eprintln!("failed to bind BIND_ADDR {}: {err}", config.bind_addr);
+            return ExitCode::FAILURE;
+        }
+    };
+    tracing::info!(addr = %config.bind_addr, "backend listening");
+
+    if let Err(err) = axum::serve(listener, app).await {
+        tracing::error!(error = %err, "server error");
+        return ExitCode::FAILURE;
+    }
+
+    ExitCode::SUCCESS
+}
+
+fn init_tracing() {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    tracing_subscriber::fmt().with_env_filter(filter).init();
+}
+
+fn log_config(config: &Config) {
+    tracing::info!(
+        bind_addr = %config.bind_addr,
+        database_url = %config.database_url,
+        media_root = %config.media_root.display(),
+        thumb_cache_dir = %config.thumb_cache_dir.display(),
+        thumb_width = config.thumb_width,
+        thumb_cache_limit_bytes = config.thumb_cache_limit_bytes,
+        thumb_concurrency = config.thumb_concurrency,
+        thumb_timeout_secs = config.thumb_timeout.as_secs(),
+        scan_max_depth = config.scan_max_depth,
+        "configuration loaded"
+    );
 }
