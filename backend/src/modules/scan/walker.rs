@@ -167,7 +167,11 @@ pub fn walk(
             }
         } else {
             for index in indices {
-                files.push(movie_file(&raw_files[index]));
+                let raw = &raw_files[index];
+                match inference::standalone_kind(raw.duration_secs) {
+                    Kind::Short => files.push(short_file(raw)),
+                    _ => files.push(movie_file(raw)),
+                }
             }
         }
     }

@@ -59,6 +59,15 @@ pub fn classify(directory: &str) -> (bool, bool) {
     (is_short, is_anime)
 }
 
+pub const SHORT_MAX_DURATION_SECS: f64 = 480.0;
+
+pub fn standalone_kind(duration_secs: Option<f64>) -> Kind {
+    match duration_secs {
+        Some(duration) if duration <= SHORT_MAX_DURATION_SECS => Kind::Short,
+        _ => Kind::Movie,
+    }
+}
+
 pub fn clean_title(name: &str) -> String {
     collapse_whitespace(&name.replace(['_', '.'], " "))
 }
@@ -292,6 +301,15 @@ mod tests {
     fn detects_year_for_directories() {
         assert_eq!(detect_year("Show.2021.1080p"), Some(2021));
         assert_eq!(detect_year("Show"), None);
+    }
+
+    #[test]
+    fn standalone_kind_uses_eight_minute_threshold() {
+        assert_eq!(standalone_kind(Some(479.9)), Kind::Short);
+        assert_eq!(standalone_kind(Some(480.0)), Kind::Short);
+        assert_eq!(standalone_kind(Some(480.1)), Kind::Movie);
+        assert_eq!(standalone_kind(Some(3600.0)), Kind::Movie);
+        assert_eq!(standalone_kind(None), Kind::Movie);
     }
 
     #[test]

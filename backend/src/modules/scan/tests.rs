@@ -404,6 +404,68 @@ async fn series_survives_dropping_to_one_episode() {
     assert_eq!(episode.available, 1);
 }
 
+fn media_tools_available() -> bool {
+    ["ffmpeg", "ffprobe"].iter().all(|tool| {
+        std::process::Command::new(tool)
+            .arg("-version")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok()
+    })
+}
+
+fn write_real_video(base: &Path, relative: &str) {
+    let path = base.join(relative);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).expect("parent directory should be created");
+    }
+    let status = std::process::Command::new("ffmpeg")
+        .args([
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=160x120:rate=10",
+        ])
+        .args(["-t", "1", "-pix_fmt", "yuv420p"])
+        .arg(&path)
+        .status()
+        .expect("ffmpeg should run");
+    assert!(status.success(), "ffmpeg failed to generate test video");
+}
+
+#[tokio::test]
+async fn standalone_short_videos_become_shorts_and_series_stay_series() {
+    if !media_tools_available() {
+        return;
+    }
+    let env = setup().await;
+    write_real_video(&env.media_root, "clips/suelto.mp4");
+    write_real_video(&env.media_root, "SerieCorta/Show.S01E01.mp4");
+    write_real_video(&env.media_root, "SerieCorta/Show.S01E02.mp4");
+
+    let response = run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+    assert_eq!(response.found, 3);
+    assert_eq!(response.errors, 0);
+
+    let short = fetch_media(&env.pool, "clips/suelto.mp4").await;
+    assert_eq!(short.kind, "short");
+    assert_eq!(short.parent_id, None);
+
+    let container = fetch_media(&env.pool, "SerieCorta").await;
+    assert_eq!(container.is_container, 1);
+    assert_eq!(container.kind, "series");
+
+    let episode = fetch_media(&env.pool, "SerieCorta/Show.S01E01.mp4").await;
+    assert_eq!(episode.kind, "series");
+    assert_eq!(episode.parent_id, Some(container.id));
+}
+
 #[tokio::test]
 async fn shorts_do_not_create_container() {
     let env = setup().await;
