@@ -689,7 +689,7 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert_eq!(body["watchState"]["durationSecs"], 200.0);
     assert_eq!(body["watchState"]["status"], "watching");
     assert_eq!(body["watchState"]["favorite"], true);
-    assert_eq!(body["watchState"]["updatedAt"], "2024-05-01 10:00:00");
+    assert_eq!(body["watchState"]["updatedAt"], "2024-05-01T10:00:00Z");
 
     let episodes = body["episodes"].as_array().expect("episodes");
     let episode_ids: Vec<i64> = episodes
@@ -712,7 +712,7 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert_eq!(body["watchState"]["durationSecs"], Value::Null);
     assert_eq!(body["watchState"]["status"], "none");
     assert_eq!(body["watchState"]["favorite"], false);
-    assert_eq!(body["watchState"]["updatedAt"], "2024-01-05 00:00:00");
+    assert_eq!(body["watchState"]["updatedAt"], "2024-01-05T00:00:00Z");
 }
 
 #[tokio::test]

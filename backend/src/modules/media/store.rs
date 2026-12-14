@@ -97,11 +97,21 @@ impl MediaRow {
             duration_secs: self.watch_duration_secs,
             status: self.watch_status(),
             favorite: self.watch_favorite.map(|value| value != 0).unwrap_or(false),
-            updated_at: self
-                .watch_updated_at
-                .clone()
-                .unwrap_or_else(|| self.updated_at.clone()),
+            updated_at: iso8601_utc(self.watch_updated_at.as_deref().unwrap_or(&self.updated_at)),
         }
+    }
+}
+
+fn iso8601_utc(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Some(separated) = trimmed.split_once(' ') {
+        format!("{}T{}Z", separated.0, separated.1)
+    } else if trimmed.ends_with('Z') {
+        trimmed.to_string()
+    } else if trimmed.contains('T') {
+        format!("{trimmed}Z")
+    } else {
+        trimmed.to_string()
     }
 }
 

@@ -5,7 +5,7 @@ mod walker;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
@@ -130,11 +130,18 @@ async fn run_scan(state: &AppState, full: bool) -> Result<ScanResponse, AppError
     let started = Instant::now();
     let run_id = start_run(state.pool()).await?;
     let existing = load_existing(state.pool()).await?;
+    let existing_containers = load_existing_containers(state.pool()).await?;
 
     let media_root = state.media_root().to_path_buf();
     let max_depth = state.config().scan_max_depth;
     let walk = match tokio::task::spawn_blocking(move || {
-        walker::walk(&media_root, max_depth, full, &existing)
+        walker::walk(
+            &media_root,
+            max_depth,
+            full,
+            &existing,
+            &existing_containers,
+        )
     })
     .await
     {
@@ -257,6 +264,14 @@ async fn load_existing(pool: &SqlitePool) -> Result<HashMap<String, ExistingFile
             )
         })
         .collect())
+}
+
+async fn load_existing_containers(pool: &SqlitePool) -> Result<HashSet<String>, AppError> {
+    let rows = sqlx::query_scalar::<_, String>("SELECT path FROM media WHERE is_container = 1")
+        .fetch_all(pool)
+        .await?;
+
+    Ok(rows.into_iter().collect())
 }
 
 async fn latest_run(pool: &SqlitePool, running: bool) -> Result<Option<ScanRunSummary>, AppError> {

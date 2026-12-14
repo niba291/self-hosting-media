@@ -376,6 +376,35 @@ async fn renamed_file_marks_old_row_unavailable() {
 }
 
 #[tokio::test]
+async fn series_survives_dropping_to_one_episode() {
+    let env = setup().await;
+    write_file(&env.media_root, "Series/Show/Show.S01E01.mkv", b"dummy ep1");
+    write_file(&env.media_root, "Series/Show/Show.S01E02.mkv", b"dummy ep2");
+
+    run_scan(&env.state, false)
+        .await
+        .expect("initial scan should succeed");
+    let container = fetch_media(&env.pool, "Series/Show").await;
+    assert_eq!(container.is_container, 1);
+
+    std::fs::remove_file(env.media_root.join("Series/Show/Show.S01E02.mkv"))
+        .expect("episode removal should work");
+
+    run_scan(&env.state, false)
+        .await
+        .expect("rescan should succeed");
+
+    let container = fetch_media(&env.pool, "Series/Show").await;
+    assert_eq!(container.is_container, 1);
+    assert_eq!(container.available, 1);
+
+    let episode = fetch_media(&env.pool, "Series/Show/Show.S01E01.mkv").await;
+    assert_eq!(episode.kind, "series");
+    assert_eq!(episode.parent_id, Some(container.id));
+    assert_eq!(episode.available, 1);
+}
+
+#[tokio::test]
 async fn shorts_do_not_create_container() {
     let env = setup().await;
     write_file(&env.media_root, "shorts/a.mp4", b"dummy a");

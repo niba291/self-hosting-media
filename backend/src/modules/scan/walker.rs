@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::process::Command;
 use std::time::UNIX_EPOCH;
@@ -58,6 +58,7 @@ pub fn walk(
     max_depth: usize,
     full: bool,
     existing: &HashMap<String, ExistingFile>,
+    existing_containers: &HashSet<String>,
 ) -> WalkResult {
     let mut errors = 0usize;
     let mut raw_files = Vec::new();
@@ -144,7 +145,8 @@ pub fn walk(
 
     for (directory, indices) in series_groups {
         let (_, is_anime) = inference::classify(&directory);
-        if indices.len() >= 2 && !directory.is_empty() {
+        if !directory.is_empty() && (indices.len() >= 2 || existing_containers.contains(&directory))
+        {
             let kind = if is_anime { Kind::Anime } else { Kind::Series };
             let name = directory.rsplit('/').next().unwrap_or(directory.as_str());
             containers.push(FoundContainer {
