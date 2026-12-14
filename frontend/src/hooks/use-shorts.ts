@@ -8,6 +8,7 @@ export type ShortsNsfwInput = NsfwFilter | boolean;
 
 export interface UseShortsParams {
   nsfw?: ShortsNsfwInput;
+  seed?: string;
 }
 
 export type ReportShortProgress = (
@@ -25,11 +26,12 @@ function normalizeNsfw(nsfw: ShortsNsfwInput): NsfwFilter {
 
 export function useShorts(params: UseShortsParams = {}) {
   const nsfw = normalizeNsfw(params.nsfw ?? "exclude");
+  const seed = params.seed;
 
   const query = useInfiniteQuery({
-    queryKey: ["shorts", nsfw],
+    queryKey: ["shorts", nsfw, seed ?? ""],
     queryFn: ({ pageParam }) =>
-      listShorts({ nsfw, page: pageParam, pageSize: SHORTS_PAGE_SIZE }),
+      listShorts({ nsfw, seed, page: pageParam, pageSize: SHORTS_PAGE_SIZE }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
     placeholderData: keepPreviousData,

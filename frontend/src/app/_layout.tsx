@@ -3,6 +3,8 @@ import "@/global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+
+import { AppPreferencesProvider } from "@/context/app-preferences";
 import { useState } from "react";
 
 export default function RootLayout() {
@@ -20,8 +22,10 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <AppPreferencesProvider>
+        <StatusBar style="auto" />
+        <Stack screenOptions={{ headerShown: false }} />
+      </AppPreferencesProvider>
     </QueryClientProvider>
   );
 }

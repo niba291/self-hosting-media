@@ -20,7 +20,12 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Loading } from "@/components/ui/loading";
 import { useReportShortProgress, useShorts } from "@/hooks/use-shorts";
+import { useAppPreferences } from "@/context/app-preferences";
 import { ApiError, type MediaSummary } from "@/utils/api";
+
+function newShuffleSeed(): string {
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
 
 export default function ShortsScreen() {
   const { height: windowHeight } = useWindowDimensions();
@@ -32,6 +37,14 @@ export default function ShortsScreen() {
 
   const [pageHeight, setPageHeight] = useState(windowHeight);
   const [activeIndex, setActiveIndex] = useState(0);
+  const { shuffleShorts } = useAppPreferences();
+  const [shuffleSeed, setShuffleSeed] = useState(() => newShuffleSeed());
+
+  useEffect(() => {
+    if (shuffleShorts) {
+      setShuffleSeed(newShuffleSeed());
+    }
+  }, [shuffleShorts]);
   const {
     items,
     isLoading,
@@ -42,7 +55,7 @@ export default function ShortsScreen() {
     hasNextPage,
     fetchNextPage,
     refetch,
-  } = useShorts({ nsfw: "exclude" });
+  } = useShorts({ nsfw: "exclude", seed: shuffleShorts ? shuffleSeed : undefined });
 
   const reportProgress = useReportShortProgress();
 

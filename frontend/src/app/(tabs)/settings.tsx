@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
 import { API_URL } from "@/config/env";
+import { useAppPreferences } from "@/context/app-preferences";
 import { useScan } from "@/hooks/use-media";
 import { ApiError, getHealth, scanStatus } from "@/utils/api";
 
@@ -56,6 +57,7 @@ export default function SettingsScreen() {
   });
 
   const scanMutation = useScan();
+  const { shuffleShorts, setShuffleShorts } = useAppPreferences();
   const lastRun = scanStatusQuery.data?.lastRun ?? null;
 
   const handleScan = (full: boolean) => {
@@ -171,6 +173,25 @@ export default function SettingsScreen() {
               {lastRun.message ? <Row label="Mensaje" value={lastRun.message} /> : null}
             </View>
           )}
+        </Card>
+
+        <Card className="gap-3">
+          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Shorts</Text>
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="flex-1 gap-1">
+              <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Orden aleatorio</Text>
+              <Text className="text-xs text-neutral-600 dark:text-neutral-400">
+                Al scrollear o al terminar un video, salta a cualquier short.
+              </Text>
+            </View>
+            <Switch
+              value={shuffleShorts}
+              onValueChange={setShuffleShorts}
+              trackColor={{ false: "#d4d4d4", true: "#2563eb" }}
+              thumbColor="#ffffff"
+              accessibilityLabel="Orden aleatorio en Shorts"
+            />
+          </View>
         </Card>
 
         <Card className="gap-2">
