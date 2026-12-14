@@ -70,6 +70,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
   const positionRef = useRef(0);
   const durationRef = useRef(item.durationSecs ?? 0);
   const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
+  const endedRef = useRef(false);
   const barWidthRef = useRef(0);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(null);
@@ -120,8 +121,10 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
 
   useEventListener(player, "playToEnd", () => {
     reportProgress();
+    endedRef.current = true;
     const advanced = onEndedRef.current?.() ?? false;
     if (!advanced) {
+      endedRef.current = false;
       player.currentTime = 0;
       positionRef.current = 0;
       lastReportedRef.current = null;
@@ -132,6 +135,12 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
 
   useEffect(() => {
     if (shouldPlay && !holdPaused) {
+      if (endedRef.current) {
+        endedRef.current = false;
+        player.currentTime = 0;
+        positionRef.current = 0;
+        setProgressPct(0);
+      }
       player.play();
       return;
     }
@@ -159,6 +168,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       }
       const next = Math.min(Math.max(player.currentTime + deltaSecs, 0), duration);
       player.currentTime = next;
+      endedRef.current = false;
       positionRef.current = next;
       setProgressPct((next / duration) * 100);
     },
@@ -175,6 +185,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       const fraction = Math.min(Math.max(locationX / width, 0), 1);
       const next = fraction * duration;
       player.currentTime = next;
+      endedRef.current = false;
       positionRef.current = next;
       setProgressPct(fraction * 100);
     },
