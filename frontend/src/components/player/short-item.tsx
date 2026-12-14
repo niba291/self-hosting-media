@@ -92,7 +92,6 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
     instance.currentTime = 0;
   });
 
-  const { isPlaying } = useEvent(player, "playingChange", { isPlaying: player.playing });
   const { status } = useEvent(player, "statusChange", { status: player.status });
 
   useEffect(() => {
@@ -291,11 +290,6 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
         onPressOut={handlePressOut}
         className="absolute bottom-0 left-0 right-0 top-0"
       />
-      {isActive && !isPlaying ? (
-        <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center" pointerEvents="none">
-          <Text className="text-5xl text-white/90">▶</Text>
-        </View>
-      ) : null}
       {isActive ? (
         <View className="absolute right-4 top-24 gap-3">
           <Pressable
