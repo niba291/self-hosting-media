@@ -5,7 +5,6 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  Switch,
   Text,
   useWindowDimensions,
   View,
@@ -36,7 +35,6 @@ export default function LibraryScreen() {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [kind, setKind] = useState<MediaKind | undefined>(undefined);
   const [tag, setTag] = useState<string | undefined>(undefined);
-  const [includeNsfw, setIncludeNsfw] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
@@ -51,9 +49,9 @@ export default function LibraryScreen() {
       kind,
       tag,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
-      nsfw: includeNsfw ? "include" : "exclude",
+      nsfw: "exclude",
     }),
-    [kind, tag, debouncedQuery, includeNsfw],
+    [kind, tag, debouncedQuery],
   );
 
   const mediaQuery = useMediaList(filters);
@@ -90,7 +88,6 @@ export default function LibraryScreen() {
   const clearFilters = () => {
     setKind(undefined);
     setTag(undefined);
-    setIncludeNsfw(false);
     setSearchText("");
     setDebouncedQuery("");
   };
@@ -132,17 +129,6 @@ export default function LibraryScreen() {
 
       <KindChips value={kind} onChange={setKind} />
       <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
-
-      <View className="flex-row items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-neutral-900">
-        <Text className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Mostrar NSFW</Text>
-        <Switch
-          value={includeNsfw}
-          onValueChange={setIncludeNsfw}
-          trackColor={{ false: "#d4d4d4", true: "#2563eb" }}
-          thumbColor="#ffffff"
-          accessibilityLabel="Mostrar contenido NSFW"
-        />
-      </View>
 
       {continueQuery.items.length > 0 ? (
         <ContinueWatchingRow items={continueQuery.items} onPressItem={openMedia} />
@@ -216,7 +202,7 @@ export default function LibraryScreen() {
         keyExtractor={(item) => String(item.id)}
         numColumns={columns}
         renderItem={({ item }) => (
-          <PosterCard item={item} width={cardWidth} revealNsfw={includeNsfw} onPress={() => openMedia(item.id)} />
+          <PosterCard item={item} width={cardWidth} onPress={() => openMedia(item.id)} />
         )}
         columnWrapperStyle={{ gap: GRID_GAP }}
         contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 32, gap: GRID_GAP }}
