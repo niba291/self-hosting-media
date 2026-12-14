@@ -78,7 +78,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
 
   const player = useVideoPlayer({ uri: mediaStreamUrl(item.id) }, (instance) => {
     instance.loop = false;
-    instance.muted = true;
+    instance.muted = false;
     instance.timeUpdateEventInterval = 0.25;
     instance.currentTime = 0;
   });
