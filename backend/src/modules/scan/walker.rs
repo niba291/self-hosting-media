@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::UNIX_EPOCH;
 
@@ -10,6 +10,7 @@ use super::inference::{self, Kind};
 const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv", "ts"];
 const IGNORED_DIRECTORIES: &[&str] = &["@eadir", "#recycle"];
 const TEMPORARY_SUFFIXES: &[&str] = &[".part", ".tmp", ".!qb"];
+const PROBE_CONCURRENCY: usize = 4;
 
 #[derive(Debug, Clone)]
 pub struct ExistingFile {
@@ -48,6 +49,7 @@ pub struct WalkResult {
 struct RawFile {
     relative: String,
     directory: String,
+    absolute: PathBuf,
     mtime: Option<i64>,
     size_bytes: i64,
     duration_secs: Option<f64>,
@@ -107,25 +109,30 @@ pub fn walk(
             .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
             .map(|duration| duration.as_secs() as i64);
         let size_bytes = metadata.len() as i64;
-        let duration_secs = resolve_duration(
-            &relative,
-            entry.path(),
-            mtime,
-            size_bytes,
-            full,
-            existing,
-            &mut errors,
-        );
+        let duration_secs = if full {
+            None
+        } else {
+            existing.get(&relative).and_then(|known| {
+                if known.mtime == mtime && known.size == Some(size_bytes) {
+                    known.duration
+                } else {
+                    None
+                }
+            })
+        };
         let directory = parent_directory(&relative);
 
         raw_files.push(RawFile {
             relative,
             directory,
+            absolute: entry.path().to_path_buf(),
             mtime,
             size_bytes,
             duration_secs,
         });
     }
+
+    probe_missing_durations(&mut raw_files, &mut errors);
 
     let mut files = Vec::new();
     let mut containers = Vec::new();
@@ -268,31 +275,51 @@ fn episode_file(raw: &RawFile, kind: Kind, directory: &str) -> FoundFile {
     }
 }
 
-fn resolve_duration(
-    relative: &str,
-    absolute: &Path,
-    mtime: Option<i64>,
-    size_bytes: i64,
-    full: bool,
-    existing: &HashMap<String, ExistingFile>,
-    errors: &mut usize,
-) -> Option<f64> {
-    if !full
-        && let Some(known) = existing.get(relative)
-        && known.mtime == mtime
-        && known.size == Some(size_bytes)
-        && known.duration.is_some()
-    {
-        return known.duration;
+fn probe_missing_durations(raw_files: &mut [RawFile], errors: &mut usize) {
+    let pending: Vec<usize> = raw_files
+        .iter()
+        .enumerate()
+        .filter(|(_, raw)| raw.duration_secs.is_none())
+        .map(|(index, _)| index)
+        .collect();
+    if pending.is_empty() {
+        return;
     }
 
-    match probe_duration(absolute) {
-        Some(duration) => Some(duration),
-        None => {
-            *errors += 1;
-            tracing::warn!(path = relative, "could not read video duration");
-            None
+    let worker_count = PROBE_CONCURRENCY.min(pending.len());
+    let chunk_size = pending.len().div_ceil(worker_count);
+    let mut results: Vec<(usize, Option<f64>)> = Vec::with_capacity(pending.len());
+
+    std::thread::scope(|scope| {
+        let shared: &[RawFile] = raw_files;
+        let mut handles = Vec::new();
+        for chunk in pending.chunks(chunk_size) {
+            handles.push(scope.spawn(move || {
+                chunk
+                    .iter()
+                    .map(|&index| (index, probe_duration(&shared[index].absolute)))
+                    .collect::<Vec<(usize, Option<f64>)>>()
+            }));
         }
+        for handle in handles {
+            match handle.join() {
+                Ok(mut part) => results.append(&mut part),
+                Err(error) => {
+                    tracing::error!(error = ?error, "duration probe worker failed");
+                }
+            }
+        }
+    });
+
+    for (index, duration) in results {
+        if duration.is_none() {
+            *errors += 1;
+            tracing::warn!(
+                path = raw_files[index].relative,
+                "could not read video duration"
+            );
+        }
+        raw_files[index].duration_secs = duration;
     }
 }
 

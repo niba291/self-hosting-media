@@ -104,9 +104,17 @@ async fn scan_handler(
     body: Bytes,
 ) -> Result<Json<ScanResponse>, AppError> {
     let request = parse_scan_request(&body)?;
-    let _guard = ScanGuard::acquire(&SCAN_RUNNING)
+    let guard = ScanGuard::acquire(&SCAN_RUNNING)
         .ok_or_else(|| AppError::Conflict("a scan is already running".to_string()))?;
-    let response = run_scan(&state, request.full).await?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    tokio::spawn(async move {
+        let response = run_scan(&state, request.full).await;
+        let _ = tx.send(response);
+        drop(guard);
+    });
+    let response = rx
+        .await
+        .map_err(|_| AppError::Internal("scan task failed".to_string()))??;
     Ok(Json(response))
 }
 
