@@ -207,7 +207,7 @@ export default function LibraryScreen() {
           <PosterCard item={item} width={cardWidth} onPress={() => openMedia(item.id)} />
         )}
         columnWrapperStyle={{ gap: GRID_GAP }}
-        contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 32, gap: GRID_GAP }}
+        contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}
         ListHeaderComponent={header}
         ListEmptyComponent={emptyComponent}
         ListFooterComponent={footerComponent}

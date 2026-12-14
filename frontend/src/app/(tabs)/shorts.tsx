@@ -24,6 +24,8 @@ import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { ApiError, type MediaSummary } from "@/utils/api";
 
+const SHORTS_NAV_OFFSET = 84;
+
 function newShuffleSeed(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
@@ -84,13 +86,16 @@ export default function ShortsScreen() {
     }
   }, [activeIndex, items.length, isFocused, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const handleLayout = useCallback((event: LayoutChangeEvent) => {
-    const measuredHeight = event.nativeEvent.layout.height;
-    if (measuredHeight > 0 && Math.abs(measuredHeight - pageHeightRef.current) > 1) {
-      pageHeightRef.current = measuredHeight;
-      setPageHeight(measuredHeight);
-    }
-  }, []);
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const availableHeight = event.nativeEvent.layout.height - (SHORTS_NAV_OFFSET + insets.bottom);
+      if (availableHeight > 0 && Math.abs(availableHeight - pageHeightRef.current) > 1) {
+        pageHeightRef.current = availableHeight;
+        setPageHeight(availableHeight);
+      }
+    },
+    [insets.bottom],
+  );
 
   const handleEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
@@ -229,7 +234,11 @@ export default function ShortsScreen() {
   }
 
   return (
-    <View className="flex-1 bg-black" onLayout={handleLayout}>
+    <View
+      className="flex-1 bg-black"
+      style={{ paddingBottom: SHORTS_NAV_OFFSET + insets.bottom }}
+      onLayout={handleLayout}
+    >
       {content}
       {isFetchingNextPage ? (
         <View className="absolute bottom-6 left-0 right-0 items-center" pointerEvents="none">
