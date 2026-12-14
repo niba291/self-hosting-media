@@ -3,7 +3,7 @@ services:
     build: ./backend
     container_name: media-api
     ports:
-      - "8080:8080"
+      - "8081:8080"
     environment:
       DATABASE_URL: sqlite:///data/library.db?mode=rwc
       MEDIA_ROOT: /media
@@ -13,7 +13,7 @@ services:
       - ${MEDIA_ROOT:?define MEDIA_ROOT en .env}:/media:ro
       - ./data:/data
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3

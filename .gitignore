@@ -50,3 +50,7 @@ backend/target/
 # local data and secrets
 data/
 .env
+
+target/
+
+AGENTS.md
