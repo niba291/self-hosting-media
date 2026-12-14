@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
+import { AnimatedScreen } from "@/components/ui/animated-screen";
+import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { Icon } from "@/components/ui/icon";
 import { useContinueWatching, useMediaList, useScan, type MediaFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
@@ -60,6 +62,7 @@ export default function LibraryScreen() {
   const tagsQuery = useTags();
   const continueQuery = useContinueWatching();
   const scanMutation = useScan();
+  const tabSwipe = useHorizontalTabSwipe();
 
   const hasActiveFilters = kind !== undefined || tag !== undefined || debouncedQuery.length > 0;
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
@@ -197,7 +200,8 @@ export default function LibraryScreen() {
   ) : undefined;
 
   return (
-    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
+    <AnimatedScreen>
+      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]} {...tabSwipe}>
       <FlatList
         key={`grid-${columns}`}
         data={mediaQuery.items}
@@ -226,6 +230,7 @@ export default function LibraryScreen() {
           />
         }
       />
-    </SafeAreaView>
+      </SafeAreaView>
+    </AnimatedScreen>
   );
 }

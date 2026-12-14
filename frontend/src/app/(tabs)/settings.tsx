@@ -10,6 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { API_URL } from "@/config/env";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
+import { AnimatedScreen } from "@/components/ui/animated-screen";
+import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useScan } from "@/hooks/use-media";
 import { ApiError, getHealth, scanStatus } from "@/utils/api";
 
@@ -60,6 +62,7 @@ export default function SettingsScreen() {
 
   const scanMutation = useScan();
   const { shuffleShorts, setShuffleShorts } = useAppPreferences();
+  const tabSwipe = useHorizontalTabSwipe();
   const lastRun = scanStatusQuery.data?.lastRun ?? null;
 
   const handleScan = (full: boolean) => {
@@ -71,7 +74,8 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
+    <AnimatedScreen>
+      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]} {...tabSwipe}>
       <ScrollView contentContainerClassName="gap-4 p-4" contentContainerStyle={{ paddingBottom: 120 }}>
         <View className="gap-1">
           <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.settings.title}</Text>
@@ -200,6 +204,7 @@ export default function SettingsScreen() {
           <Row label={TEXTS.settings.appVersionLabel} value={version} />
         </Card>
       </ScrollView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </AnimatedScreen>
   );
 }

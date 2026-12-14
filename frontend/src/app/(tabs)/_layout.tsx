@@ -28,7 +28,7 @@ export default function TabsLayout() {
         tabBarStyle: {
           position: "absolute",
           marginHorizontal: 24,
-          bottom: insets.bottom + 5,
+          bottom: insets.bottom,
           height: 60,
           borderRadius: 30,
           backgroundColor: isDark ? "#171717" : "#ffffff",
@@ -49,21 +49,27 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: TEXTS.tabs.library,
-          tabBarIcon: ({ color }) => <TabIcon name="library" color={typeof color === "string" ? color : "#737373"} />,
+          tabBarIcon: ({ color }) => (
+            <TabIcon name="library" color={typeof color === "string" ? color : "#737373"} />
+          ),
         }}
       />
       <Tabs.Screen
         name="shorts"
         options={{
           title: TEXTS.tabs.shorts,
-          tabBarIcon: ({ color }) => <TabIcon name="shorts" color={typeof color === "string" ? color : "#737373"} />,
+          tabBarIcon: ({ color }) => (
+            <TabIcon name="shorts" color={typeof color === "string" ? color : "#737373"} />
+          ),
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: TEXTS.tabs.settings,
-          tabBarIcon: ({ color }) => <TabIcon name="settings" color={typeof color === "string" ? color : "#737373"} />,
+          tabBarIcon: ({ color }) => (
+            <TabIcon name="settings" color={typeof color === "string" ? color : "#737373"} />
+          ),
         }}
       />
     </Tabs>

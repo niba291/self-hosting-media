@@ -12,6 +12,8 @@ import { Loading } from "@/components/ui/loading";
 import { useMediaDetail } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
 import { TEXTS } from "@/config/texts";
+import { AnimatedScreen } from "@/components/ui/animated-screen";
+import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { Icon } from "@/components/ui/icon";
 import { mediaBannerUrl, mediaThumbnailUrl, type MediaSummary, type WatchStatePatch } from "@/utils/api";
 import { formatDuration, formatYear } from "@/utils/format";
@@ -159,6 +161,7 @@ export default function MediaDetailScreen() {
   const numericId = parseMediaId(params.id);
   const detailQuery = useMediaDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
+  const tabSwipe = useHorizontalTabSwipe();
 
   const [playerStarted, setPlayerStarted] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -289,8 +292,9 @@ export default function MediaDetailScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]}>
-      <ScrollView
+    <AnimatedScreen>
+      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]} {...tabSwipe}>
+        <ScrollView
         className="flex-1"
         contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
         showsVerticalScrollIndicator={false}
@@ -498,7 +502,8 @@ export default function MediaDetailScreen() {
             )}
           </View>
         ) : null}
-      </ScrollView>
-    </SafeAreaView>
+        </ScrollView>
+      </SafeAreaView>
+    </AnimatedScreen>
   );
 }
