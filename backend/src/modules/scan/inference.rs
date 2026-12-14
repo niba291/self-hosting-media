@@ -68,6 +68,65 @@ pub fn standalone_kind(duration_secs: Option<f64>) -> Kind {
     }
 }
 
+const GENERIC_ROOT_SEGMENTS: &[&str] = &[
+    "folders",
+    "folder",
+    "shorts",
+    "media",
+    "videos",
+    "video",
+    "peliculas",
+    "movies",
+    "series",
+    "anime",
+    "downloads",
+    "download",
+    "descargas",
+];
+
+const CLASSIFICATION_SEGMENTS: &[&str] = &["shorts", "anime"];
+
+pub fn path_tags(directory: &str) -> Vec<String> {
+    let mut tags: Vec<String> = Vec::new();
+    for (index, segment) in directory
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .enumerate()
+    {
+        let normalized = normalize_segment(segment);
+        if index == 0 && GENERIC_ROOT_SEGMENTS.contains(&normalized.as_str()) {
+            continue;
+        }
+        if CLASSIFICATION_SEGMENTS.contains(&normalized.as_str()) {
+            continue;
+        }
+        if let Some(tag) = camel_tag(&normalized)
+            && !tags.contains(&tag)
+        {
+            tags.push(tag);
+        }
+    }
+    tags
+}
+
+fn camel_tag(segment: &str) -> Option<String> {
+    let mut parts = segment
+        .split(|character| {
+            character == '_' || character == '-' || character == ' ' || character == '.'
+        })
+        .filter(|part| !part.is_empty());
+    let first = parts.next()?;
+    let mut tag = first.to_string();
+    for part in parts {
+        let mut chars = part.chars();
+        if let Some(head) = chars.next() {
+            tag.extend(head.to_uppercase());
+            tag.push_str(chars.as_str());
+        }
+    }
+    if tag.is_empty() { None } else { Some(tag) }
+}
+
 pub fn clean_title(name: &str) -> String {
     collapse_whitespace(&name.replace(['_', '.'], " "))
 }
@@ -310,6 +369,21 @@ mod tests {
         assert_eq!(standalone_kind(Some(480.1)), Kind::Movie);
         assert_eq!(standalone_kind(Some(3600.0)), Kind::Movie);
         assert_eq!(standalone_kind(None), Kind::Movie);
+    }
+
+    #[test]
+    fn path_tags_come_from_folder_segments() {
+        assert_eq!(
+            path_tags("folders/genshin_impact/furina"),
+            vec!["genshinImpact", "furina"]
+        );
+        assert_eq!(
+            path_tags("folders/overwatch/kiriko/asrm"),
+            vec!["overwatch", "kiriko", "asrm"]
+        );
+        assert_eq!(path_tags("shorts"), Vec::<String>::new());
+        assert_eq!(path_tags(""), Vec::<String>::new());
+        assert_eq!(path_tags("peliculas"), Vec::<String>::new());
     }
 
     #[test]

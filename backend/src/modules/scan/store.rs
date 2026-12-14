@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
+use super::inference;
 use super::walker::{FoundContainer, FoundFile, WalkResult};
 
 pub struct PersistResult {
@@ -31,6 +32,7 @@ pub async fn persist(pool: &SqlitePool, walk: &WalkResult) -> Result<PersistResu
 
     for container in &walk.containers {
         let (id, was_created) = upsert_container(&mut transaction, container).await?;
+        ensure_path_tags(&mut transaction, id, &container.path).await?;
         container_ids.insert(container.path.clone(), id);
         if was_created {
             created += 1;
@@ -44,7 +46,13 @@ pub async fn persist(pool: &SqlitePool, walk: &WalkResult) -> Result<PersistResu
             .parent_path
             .as_ref()
             .and_then(|path| container_ids.get(path).copied());
-        let was_created = upsert_file(&mut transaction, file, parent_id).await?;
+        let (file_id, was_created) = upsert_file(&mut transaction, file, parent_id).await?;
+        let directory = file
+            .path
+            .rsplit_once('/')
+            .map(|(parent, _)| parent.to_string())
+            .unwrap_or_default();
+        ensure_path_tags(&mut transaction, file_id, &directory).await?;
         if was_created {
             created += 1;
         } else {
@@ -129,7 +137,7 @@ async fn upsert_file(
     transaction: &mut Transaction<'_, Sqlite>,
     file: &FoundFile,
     parent_id: Option<i64>,
-) -> Result<bool, sqlx::Error> {
+) -> Result<(i64, bool), sqlx::Error> {
     let existing =
         sqlx::query_as::<_, (i64, String)>("SELECT id, kind_source FROM media WHERE path = ?")
             .bind(&file.path)
@@ -138,7 +146,7 @@ async fn upsert_file(
 
     match existing {
         None => {
-            sqlx::query(
+            let result = sqlx::query(
                 "INSERT INTO media (path, kind, title, duration_secs, size_bytes, mtime, year, \
                  episode_number, parent_id, is_container, kind_source, available) \
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'scan', 1)",
@@ -154,7 +162,7 @@ async fn upsert_file(
             .bind(parent_id)
             .execute(&mut **transaction)
             .await?;
-            Ok(true)
+            Ok((result.last_insert_rowid(), true))
         }
         Some((id, kind_source)) => {
             if kind_source == "manual" {
@@ -190,7 +198,37 @@ async fn upsert_file(
                 .execute(&mut **transaction)
                 .await?;
             }
-            Ok(false)
+            Ok((id, false))
         }
     }
+}
+
+async fn ensure_path_tags(
+    transaction: &mut Transaction<'_, Sqlite>,
+    media_id: i64,
+    directory: &str,
+) -> Result<(), sqlx::Error> {
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_tags WHERE media_id = ?")
+        .bind(media_id)
+        .fetch_one(&mut **transaction)
+        .await?;
+    if count > 0 {
+        return Ok(());
+    }
+    for tag in inference::path_tags(directory) {
+        sqlx::query("INSERT OR IGNORE INTO tags (name) VALUES (?)")
+            .bind(&tag)
+            .execute(&mut **transaction)
+            .await?;
+        let tag_id: i64 = sqlx::query_scalar("SELECT id FROM tags WHERE name = ?")
+            .bind(&tag)
+            .fetch_one(&mut **transaction)
+            .await?;
+        sqlx::query("INSERT OR IGNORE INTO media_tags (media_id, tag_id) VALUES (?, ?)")
+            .bind(media_id)
+            .bind(tag_id)
+            .execute(&mut **transaction)
+            .await?;
+    }
+    Ok(())
 }

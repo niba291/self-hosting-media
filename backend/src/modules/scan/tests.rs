@@ -469,6 +469,91 @@ async fn short_duration_wins_over_series_grouping() {
 }
 
 #[tokio::test]
+async fn scan_assigns_path_tags_and_preserves_existing_tags() {
+    let env = setup().await;
+    write_file(
+        &env.media_root,
+        "folders/genshin_impact/furina/clip.mp4",
+        b"dummy clip",
+    );
+    write_file(
+        &env.media_root,
+        "folders/overwatch/kiriko/asrm/audio.mp4",
+        b"dummy audio",
+    );
+
+    run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+
+    let clip = fetch_media(&env.pool, "folders/genshin_impact/furina/clip.mp4").await;
+    let clip_tags: Vec<String> = sqlx::query_scalar(
+        "SELECT t.name FROM tags t JOIN media_tags mt ON mt.tag_id = t.id \
+         WHERE mt.media_id = ? ORDER BY t.name",
+    )
+    .bind(clip.id)
+    .fetch_all(&env.pool)
+    .await
+    .expect("clip tags should load");
+    assert_eq!(
+        clip_tags,
+        vec!["furina".to_string(), "genshinImpact".to_string()]
+    );
+
+    let audio = fetch_media(&env.pool, "folders/overwatch/kiriko/asrm/audio.mp4").await;
+    let audio_tags: Vec<String> = sqlx::query_scalar(
+        "SELECT t.name FROM tags t JOIN media_tags mt ON mt.tag_id = t.id \
+         WHERE mt.media_id = ? ORDER BY t.name",
+    )
+    .bind(audio.id)
+    .fetch_all(&env.pool)
+    .await
+    .expect("audio tags should load");
+    assert_eq!(
+        audio_tags,
+        vec![
+            "asrm".to_string(),
+            "kiriko".to_string(),
+            "overwatch".to_string()
+        ]
+    );
+
+    sqlx::query("INSERT INTO tags (name) VALUES ('favorito')")
+        .execute(&env.pool)
+        .await
+        .expect("manual tag should be created");
+    let manual_id: i64 = sqlx::query_scalar("SELECT id FROM tags WHERE name = 'favorito'")
+        .fetch_one(&env.pool)
+        .await
+        .expect("manual tag should exist");
+    sqlx::query("DELETE FROM media_tags WHERE media_id = ?")
+        .bind(clip.id)
+        .execute(&env.pool)
+        .await
+        .expect("auto tags should be cleared");
+    sqlx::query("INSERT INTO media_tags (media_id, tag_id) VALUES (?, ?)")
+        .bind(clip.id)
+        .bind(manual_id)
+        .execute(&env.pool)
+        .await
+        .expect("manual link should be created");
+
+    run_scan(&env.state, false)
+        .await
+        .expect("rescan should succeed");
+
+    let after: Vec<String> = sqlx::query_scalar(
+        "SELECT t.name FROM tags t JOIN media_tags mt ON mt.tag_id = t.id \
+         WHERE mt.media_id = ? ORDER BY t.name",
+    )
+    .bind(clip.id)
+    .fetch_all(&env.pool)
+    .await
+    .expect("tags after rescan should load");
+    assert_eq!(after, vec!["favorito".to_string()]);
+}
+
+#[tokio::test]
 async fn shorts_do_not_create_container() {
     let env = setup().await;
     write_file(&env.media_root, "shorts/a.mp4", b"dummy a");
