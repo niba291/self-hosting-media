@@ -1,0 +1,84 @@
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import {
+  ApiError,
+  continueWatching,
+  getMedia,
+  listMedia,
+  scan,
+  type ContinueWatchingResponse,
+  type MediaKind,
+  type NsfwFilter,
+} from "@/utils/api";
+
+export const MEDIA_PAGE_SIZE = 40;
+export const CONTINUE_WATCHING_LIMIT = 20;
+
+export interface MediaFilters {
+  kind?: MediaKind;
+  tag?: string;
+  q?: string;
+  nsfw: NsfwFilter;
+}
+
+export function useMediaList(filters: MediaFilters) {
+  const query = useInfiniteQuery({
+    queryKey: ["media", filters],
+    queryFn: ({ pageParam }) => listMedia({ ...filters, page: pageParam, pageSize: MEDIA_PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
+    placeholderData: keepPreviousData,
+  });
+
+  const items = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+  const total = query.data?.pages[0]?.total ?? 0;
+
+  return { ...query, items, total };
+}
+
+export function useContinueWatching() {
+  const query = useQuery({
+    queryKey: ["continue-watching"],
+    queryFn: async (): Promise<ContinueWatchingResponse> => {
+      try {
+        return await continueWatching(CONTINUE_WATCHING_LIMIT);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          return { items: [] };
+        }
+        throw error;
+      }
+    },
+    retry: false,
+  });
+
+  const items = useMemo(() => query.data?.items ?? [], [query.data]);
+
+  return { ...query, items };
+}
+
+export function useMediaDetail(id: number | null) {
+  return useQuery({
+    queryKey: ["media", "detail", id],
+    queryFn: () => {
+      if (id === null) {
+        throw new ApiError("Id de media inválido.", "invalid_id", 0);
+      }
+      return getMedia(id);
+    },
+    enabled: id !== null,
+  });
+}
+
+export function useScan() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (full: boolean) => scan(full),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["media"] });
+      void queryClient.invalidateQueries({ queryKey: ["tags"] });
+      void queryClient.invalidateQueries({ queryKey: ["continue-watching"] });
+    },
+  });
+}
