@@ -18,8 +18,6 @@ export interface ShortItemProps {
   isActive: boolean;
   isInWindow: boolean;
   isFocused: boolean;
-  muted: boolean;
-  onToggleMuted: () => void;
   onReportProgress: ReportShortProgress;
   onEnded?: () => boolean;
 }
@@ -28,8 +26,6 @@ interface ShortPlayerProps {
   item: MediaSummary;
   isActive: boolean;
   isFocused: boolean;
-  muted: boolean;
-  onToggleMuted: () => void;
   onReportProgress: ReportShortProgress;
   onEnded?: () => boolean;
 }
@@ -70,7 +66,7 @@ function PosterBackground({ item }: { item: MediaSummary }) {
   );
 }
 
-function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReportProgress, onEnded }: ShortPlayerProps) {
+function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: ShortPlayerProps) {
   const shouldPlay = isActive && isFocused;
   const [holdPaused, setHoldPaused] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
@@ -137,10 +133,6 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
       player.play();
     }
   });
-
-  useEffect(() => {
-    player.muted = muted;
-  }, [player, muted]);
 
   useEffect(() => {
     if (shouldPlay && !holdPaused) {
@@ -290,19 +282,6 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
         onPressOut={handlePressOut}
         className="absolute bottom-0 left-0 right-0 top-0"
       />
-      {isActive ? (
-        <View className="absolute right-4 top-24 gap-3">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={muted ? "Activar sonido" : "Silenciar video"}
-            accessibilityState={{ selected: !muted }}
-            onPress={onToggleMuted}
-            className="h-10 w-10 items-center justify-center rounded-full bg-neutral-950/60 active:bg-neutral-950/80"
-          >
-            <Text className="text-base">{muted ? "🔇" : "🔊"}</Text>
-          </Pressable>
-        </View>
-      ) : null}
       {seekFlash ? (
         <View
           key={seekFlash.id}
@@ -348,8 +327,6 @@ export function ShortItem({
   isActive,
   isInWindow,
   isFocused,
-  muted,
-  onToggleMuted,
   onReportProgress,
   onEnded,
 }: ShortItemProps) {
@@ -379,8 +356,6 @@ export function ShortItem({
           item={item}
           isActive={isActive}
           isFocused={isFocused}
-          muted={muted}
-          onToggleMuted={onToggleMuted}
           onReportProgress={onReportProgress}
           onEnded={onEnded}
         />

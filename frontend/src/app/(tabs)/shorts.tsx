@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  Switch,
   Text,
   useWindowDimensions,
   View,
@@ -21,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Loading } from "@/components/ui/loading";
 import { useReportShortProgress, useShorts } from "@/hooks/use-shorts";
-import { ApiError, type MediaSummary, type NsfwFilter } from "@/utils/api";
+import { ApiError, type MediaSummary } from "@/utils/api";
 
 export default function ShortsScreen() {
   const { height: windowHeight } = useWindowDimensions();
@@ -33,11 +32,6 @@ export default function ShortsScreen() {
 
   const [pageHeight, setPageHeight] = useState(windowHeight);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [includeNsfw, setIncludeNsfw] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
-
-  const nsfw = useMemo<NsfwFilter>(() => (includeNsfw ? "include" : "exclude"), [includeNsfw]);
-
   const {
     items,
     isLoading,
@@ -48,7 +42,7 @@ export default function ShortsScreen() {
     hasNextPage,
     fetchNextPage,
     refetch,
-  } = useShorts({ nsfw });
+  } = useShorts({ nsfw: "exclude" });
 
   const reportProgress = useReportShortProgress();
 
@@ -83,29 +77,6 @@ export default function ShortsScreen() {
       setPageHeight(measuredHeight);
     }
   }, []);
-
-  const handleToggleMuted = useCallback(() => {
-    setIsMuted((value) => !value);
-  }, []);
-
-  const resetToStart = useCallback(() => {
-    activeIndexRef.current = 0;
-    setActiveIndex(0);
-    listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, []);
-
-  const handleToggleNsfw = useCallback(
-    (value: boolean) => {
-      setIncludeNsfw(value);
-      resetToStart();
-    },
-    [resetToStart],
-  );
-
-  const handleReload = useCallback(() => {
-    resetToStart();
-    void refetch();
-  }, [refetch, resetToStart]);
 
   const handleEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
@@ -162,13 +133,11 @@ export default function ShortsScreen() {
         isActive={index === activeIndex}
         isInWindow={Math.abs(index - activeIndex) <= 1}
         isFocused={isFocused}
-        muted={isMuted}
-        onToggleMuted={handleToggleMuted}
         onReportProgress={reportProgress}
         onEnded={() => handleShortEnded(index)}
       />
     ),
-    [activeIndex, handleShortEnded, handleToggleMuted, isFocused, isMuted, pageHeight, reportProgress],
+    [activeIndex, handleShortEnded, isFocused, pageHeight, reportProgress],
   );
 
   const keyExtractor = useCallback((item: MediaSummary) => String(item.id), []);
@@ -179,39 +148,6 @@ export default function ShortsScreen() {
         ? "El servidor todavía no ofrece el feed de shorts. Probá de nuevo más tarde."
         : error.message
       : "Revisá que el backend esté disponible e intentá de nuevo.";
-
-  const controls = (
-    <View
-      pointerEvents="box-none"
-      className="absolute left-0 right-0 top-0 z-10 flex-row items-start justify-between px-4"
-      style={{ paddingTop: insets.top + 10 }}
-    >
-      <View className="rounded-full bg-neutral-950/60 px-3 py-2">
-        <Text className="text-sm font-bold text-white">Shorts</Text>
-      </View>
-      <View className="flex-row items-center gap-2">
-        <View className="flex-row items-center gap-1 rounded-full bg-neutral-950/60 py-1 pl-3 pr-2">
-          <Text className="text-xs font-semibold text-white">NSFW</Text>
-          <Switch
-            value={includeNsfw}
-            onValueChange={handleToggleNsfw}
-            trackColor={{ false: "#525252", true: "#2563eb" }}
-            thumbColor="#ffffff"
-            accessibilityLabel="Mostrar contenido NSFW"
-            style={{ transform: [{ scale: 0.75 }] }}
-          />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Actualizar shorts"
-          onPress={handleReload}
-          className="h-9 w-9 items-center justify-center rounded-full bg-neutral-950/60 active:bg-neutral-950/80"
-        >
-          <Text className="text-base text-white">⟳</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
 
   let content: React.ReactNode;
   if (items.length > 0) {
@@ -281,7 +217,6 @@ export default function ShortsScreen() {
   return (
     <View className="flex-1 bg-black" onLayout={handleLayout}>
       {content}
-      {controls}
       {isFetchingNextPage ? (
         <View className="absolute bottom-6 left-0 right-0 items-center" pointerEvents="none">
           <ActivityIndicator color="#ffffff" />
