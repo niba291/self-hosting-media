@@ -140,7 +140,7 @@ pub fn walk(
 
     for (index, raw) in raw_files.iter().enumerate() {
         let (is_short, _) = inference::classify(&raw.directory);
-        if is_short {
+        if is_short || inference::standalone_kind(raw.duration_secs) == Kind::Short {
             files.push(short_file(raw));
         } else {
             series_groups

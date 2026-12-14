@@ -438,7 +438,7 @@ fn write_real_video(base: &Path, relative: &str) {
 }
 
 #[tokio::test]
-async fn standalone_short_videos_become_shorts_and_series_stay_series() {
+async fn short_duration_wins_over_series_grouping() {
     if !media_tools_available() {
         return;
     }
@@ -457,13 +457,15 @@ async fn standalone_short_videos_become_shorts_and_series_stay_series() {
     assert_eq!(short.kind, "short");
     assert_eq!(short.parent_id, None);
 
-    let container = fetch_media(&env.pool, "SerieCorta").await;
-    assert_eq!(container.is_container, 1);
-    assert_eq!(container.kind, "series");
-
     let episode = fetch_media(&env.pool, "SerieCorta/Show.S01E01.mp4").await;
-    assert_eq!(episode.kind, "series");
-    assert_eq!(episode.parent_id, Some(container.id));
+    assert_eq!(episode.kind, "short");
+    assert_eq!(episode.parent_id, None);
+
+    let containers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE is_container = 1")
+        .fetch_one(&env.pool)
+        .await
+        .expect("count should work");
+    assert_eq!(containers, 0);
 }
 
 #[tokio::test]
