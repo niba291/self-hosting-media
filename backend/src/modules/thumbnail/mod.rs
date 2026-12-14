@@ -1,7 +1,236 @@
-use axum::Router;
+mod cache;
+mod generate;
+mod resolve;
+#[cfg(test)]
+mod tests;
 
+use std::path::Path;
+use std::time::UNIX_EPOCH;
+
+use axum::Router;
+use axum::body::Body;
+use axum::extract::{Path as AxumPath, Query, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::Response;
+use axum::routing::get;
+use serde::Deserialize;
+use tokio_util::io::ReaderStream;
+
+use crate::core::error::AppError;
 use crate::state::AppState;
+
+const BANNER_WIDTH: u32 = 1280;
+const BANNER_HEIGHT: u32 = 720;
+const THUMB_WIDTH_MIN: u32 = 64;
+const THUMB_WIDTH_MAX: u32 = 1024;
+const IMAGE_CACHE_CONTROL: &str = "public, max-age=86400";
+const BANNER_FILE: &str = "banner.jpg";
+const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv", "ts"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Variant {
+    Thumbnail,
+    Banner,
+}
+
+impl Variant {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            Self::Thumbnail => "thumbnail",
+            Self::Banner => "banner",
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct WidthQuery {
+    w: Option<String>,
+}
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/{id}/thumbnail", get(thumbnail))
+        .route("/{id}/banner", get(banner))
+}
+
+async fn thumbnail(
+    State(state): State<AppState>,
+    AxumPath(raw_id): AxumPath<String>,
+    Query(query): Query<WidthQuery>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    let width = parse_width(query.w.as_deref(), state.config().thumb_width)?;
+    serve(&state, &raw_id, Variant::Thumbnail, width, &headers).await
+}
+
+async fn banner(
+    State(state): State<AppState>,
+    AxumPath(raw_id): AxumPath<String>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    serve(&state, &raw_id, Variant::Banner, BANNER_WIDTH, &headers).await
+}
+
+async fn serve(
+    state: &AppState,
+    raw_id: &str,
+    variant: Variant,
+    width: u32,
+    headers: &HeaderMap,
+) -> Result<Response, AppError> {
+    let id = parse_id(raw_id)?;
+    let source = resolve::resolve(state, id).await?;
+    if !is_video(&source.path) {
+        return Err(AppError::NotFound(format!(
+            "media {id} has no {}",
+            variant.as_str()
+        )));
+    }
+
+    if variant == Variant::Banner
+        && let Some(response) = banner_override(state, &source.path, headers).await?
+    {
+        return Ok(response);
+    }
+
+    let cached = cache::get_or_generate(state, &source, variant, width).await?;
+    let if_none_match = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok());
+
+    image_response(&cached.path, &cached.etag, if_none_match).await
+}
+
+async fn banner_override(
+    state: &AppState,
+    video: &Path,
+    headers: &HeaderMap,
+) -> Result<Option<Response>, AppError> {
+    let Some(candidate) = video.parent().map(|parent| parent.join(BANNER_FILE)) else {
+        return Ok(None);
+    };
+    let Ok(metadata) = tokio::fs::metadata(&candidate).await else {
+        return Ok(None);
+    };
+    if !metadata.is_file() || metadata.len() == 0 {
+        return Ok(None);
+    }
+
+    let canonical = tokio::fs::canonicalize(&candidate)
+        .await
+        .map_err(|err| AppError::Internal(format!("failed to resolve banner: {err}")))?;
+    let root = resolve::media_root(state).await?;
+    if !canonical.starts_with(&root) {
+        return Err(AppError::Forbidden(
+            "banner path escapes MEDIA_ROOT".to_string(),
+        ));
+    }
+
+    let modified_nanos = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let etag = cache::file_etag(&canonical, modified_nanos, metadata.len());
+    let if_none_match = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok());
+
+    image_response(&canonical, &etag, if_none_match)
+        .await
+        .map(Some)
+}
+
+async fn image_response(
+    path: &Path,
+    etag: &str,
+    if_none_match: Option<&str>,
+) -> Result<Response, AppError> {
+    if if_none_match.is_some_and(|value| if_none_match_matches(value, etag)) {
+        let mut response = Response::new(Body::empty());
+        *response.status_mut() = StatusCode::NOT_MODIFIED;
+        set_image_headers(response.headers_mut(), etag)?;
+        return Ok(response);
+    }
+
+    let file = tokio::fs::File::open(path)
+        .await
+        .map_err(|err| AppError::Internal(format!("failed to open thumbnail: {err}")))?;
+    let length = file
+        .metadata()
+        .await
+        .map_err(|err| AppError::Internal(format!("failed to stat thumbnail: {err}")))?
+        .len();
+
+    let mut response = Response::new(Body::from_stream(ReaderStream::new(file)));
+    set_image_headers(response.headers_mut(), etag)?;
+    response.headers_mut().insert(
+        header::CONTENT_LENGTH,
+        HeaderValue::from_str(&length.to_string())
+            .map_err(|_| AppError::Internal("invalid content length header".to_string()))?,
+    );
+
+    Ok(response)
+}
+
+fn set_image_headers(headers: &mut HeaderMap, etag: &str) -> Result<(), AppError> {
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/jpeg"));
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static(IMAGE_CACHE_CONTROL),
+    );
+    headers.insert(
+        header::ETAG,
+        HeaderValue::from_str(etag)
+            .map_err(|_| AppError::Internal("invalid etag header".to_string()))?,
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+
+    Ok(())
+}
+
+fn parse_id(raw: &str) -> Result<i64, AppError> {
+    raw.parse::<i64>()
+        .map_err(|_| AppError::BadRequest(format!("invalid media id: {raw}")))
+}
+
+fn parse_width(raw: Option<&str>, default: u32) -> Result<u32, AppError> {
+    let Some(raw) = raw else {
+        return Ok(default);
+    };
+    let width = raw
+        .trim()
+        .parse::<u32>()
+        .map_err(|_| AppError::BadRequest(format!("invalid `w` query parameter: {raw}")))?;
+    if !(THUMB_WIDTH_MIN..=THUMB_WIDTH_MAX).contains(&width) {
+        return Err(AppError::BadRequest(format!(
+            "invalid `w` query parameter: {width} (expected {THUMB_WIDTH_MIN}..{THUMB_WIDTH_MAX})"
+        )));
+    }
+
+    Ok(width)
+}
+
+fn is_video(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            VIDEO_EXTENSIONS
+                .iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case(extension))
+        })
+}
+
+pub(super) fn if_none_match_matches(value: &str, etag: &str) -> bool {
+    let etag = etag.strip_prefix("W/").unwrap_or(etag);
+    value.split(',').map(str::trim).any(|candidate| {
+        if candidate == "*" {
+            return true;
+        }
+        candidate.strip_prefix("W/").unwrap_or(candidate) == etag
+    })
 }

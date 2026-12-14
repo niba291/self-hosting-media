@@ -1,0 +1,67 @@
+use serde::Serialize;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaSummary {
+    pub id: i64,
+    pub title: String,
+    pub kind: String,
+    pub year: Option<i64>,
+    pub nsfw: bool,
+    pub episode_number: Option<i64>,
+    pub parent_id: Option<i64>,
+    pub is_container: bool,
+    pub available: bool,
+    pub duration_secs: Option<f64>,
+    pub thumbnail_url: Option<String>,
+    pub tags: Vec<String>,
+    pub progress_pct: f64,
+    pub watch_status: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WatchStateBody {
+    pub position_secs: f64,
+    pub duration_secs: Option<f64>,
+    pub status: String,
+    pub favorite: bool,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaDetail {
+    #[serde(flatten)]
+    pub summary: MediaSummary,
+    pub description: Option<String>,
+    pub path: String,
+    pub rating_url: Option<String>,
+    pub banner_url: Option<String>,
+    pub size_bytes: Option<i64>,
+    pub watch_state: WatchStateBody,
+    pub episodes: Vec<MediaSummary>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaListResponse {
+    pub items: Vec<MediaSummary>,
+    pub total: i64,
+    pub page: i64,
+    pub page_size: i64,
+    pub has_more: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TagItem {
+    pub id: i64,
+    pub name: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TagsResponse {
+    pub items: Vec<TagItem>,
+}

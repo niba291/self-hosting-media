@@ -1,0 +1,332 @@
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
+use std::process::Command;
+use std::time::UNIX_EPOCH;
+
+use walkdir::{DirEntry, WalkDir};
+
+use super::inference::{self, Kind};
+
+const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv", "ts"];
+const IGNORED_DIRECTORIES: &[&str] = &["@eadir", "#recycle"];
+const TEMPORARY_SUFFIXES: &[&str] = &[".part", ".tmp", ".!qb"];
+
+#[derive(Debug, Clone)]
+pub struct ExistingFile {
+    pub mtime: Option<i64>,
+    pub size: Option<i64>,
+    pub duration: Option<f64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct FoundFile {
+    pub path: String,
+    pub kind: Kind,
+    pub title: String,
+    pub year: Option<i64>,
+    pub episode_number: Option<i64>,
+    pub parent_path: Option<String>,
+    pub duration_secs: Option<f64>,
+    pub size_bytes: i64,
+    pub mtime: Option<i64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct FoundContainer {
+    pub path: String,
+    pub kind: Kind,
+    pub title: String,
+    pub year: Option<i64>,
+}
+
+pub struct WalkResult {
+    pub files: Vec<FoundFile>,
+    pub containers: Vec<FoundContainer>,
+    pub errors: usize,
+}
+
+struct RawFile {
+    relative: String,
+    directory: String,
+    mtime: Option<i64>,
+    size_bytes: i64,
+    duration_secs: Option<f64>,
+}
+
+pub fn walk(
+    media_root: &Path,
+    max_depth: usize,
+    full: bool,
+    existing: &HashMap<String, ExistingFile>,
+) -> WalkResult {
+    let mut errors = 0usize;
+    let mut raw_files = Vec::new();
+
+    let walker = WalkDir::new(media_root)
+        .max_depth(max_depth)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(include_entry);
+
+    for entry in walker {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                errors += 1;
+                tracing::warn!(error = %error, "failed to read directory entry");
+                continue;
+            }
+        };
+
+        if !entry.file_type().is_file() || !is_video(entry.path()) {
+            continue;
+        }
+
+        let relative = match entry.path().strip_prefix(media_root) {
+            Ok(relative) => normalize(relative),
+            Err(_) => {
+                errors += 1;
+                tracing::warn!(path = %entry.path().display(), "file outside media root");
+                continue;
+            }
+        };
+
+        let metadata = match entry.metadata() {
+            Ok(metadata) => metadata,
+            Err(error) => {
+                errors += 1;
+                tracing::warn!(path = relative, error = %error, "failed to read file metadata");
+                continue;
+            }
+        };
+
+        let mtime = metadata
+            .modified()
+            .ok()
+            .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
+            .map(|duration| duration.as_secs() as i64);
+        let size_bytes = metadata.len() as i64;
+        let duration_secs = resolve_duration(
+            &relative,
+            entry.path(),
+            mtime,
+            size_bytes,
+            full,
+            existing,
+            &mut errors,
+        );
+        let directory = parent_directory(&relative);
+
+        raw_files.push(RawFile {
+            relative,
+            directory,
+            mtime,
+            size_bytes,
+            duration_secs,
+        });
+    }
+
+    let mut files = Vec::new();
+    let mut containers = Vec::new();
+    let mut series_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+
+    for (index, raw) in raw_files.iter().enumerate() {
+        let (is_short, _) = inference::classify(&raw.directory);
+        if is_short {
+            files.push(short_file(raw));
+        } else {
+            series_groups
+                .entry(raw.directory.clone())
+                .or_default()
+                .push(index);
+        }
+    }
+
+    for (directory, indices) in series_groups {
+        let (_, is_anime) = inference::classify(&directory);
+        if indices.len() >= 2 && !directory.is_empty() {
+            let kind = if is_anime { Kind::Anime } else { Kind::Series };
+            let name = directory.rsplit('/').next().unwrap_or(directory.as_str());
+            containers.push(FoundContainer {
+                path: directory.clone(),
+                kind,
+                title: inference::clean_title(name),
+                year: inference::detect_year(name),
+            });
+            for index in indices {
+                files.push(episode_file(&raw_files[index], kind, &directory));
+            }
+        } else {
+            for index in indices {
+                files.push(movie_file(&raw_files[index]));
+            }
+        }
+    }
+
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    containers.sort_by(|left, right| left.path.cmp(&right.path));
+
+    WalkResult {
+        files,
+        containers,
+        errors,
+    }
+}
+
+fn include_entry(entry: &DirEntry) -> bool {
+    if entry.depth() == 0 {
+        return true;
+    }
+
+    let name = entry.file_name().to_string_lossy();
+    if name.starts_with('.') {
+        return false;
+    }
+
+    let lower = name.to_ascii_lowercase();
+    if IGNORED_DIRECTORIES.contains(&lower.as_str()) {
+        return false;
+    }
+
+    !(entry.file_type().is_file()
+        && TEMPORARY_SUFFIXES
+            .iter()
+            .any(|suffix| lower.ends_with(suffix)))
+}
+
+fn is_video(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            VIDEO_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+        })
+}
+
+fn normalize(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+fn parent_directory(relative: &str) -> String {
+    relative
+        .rsplit_once('/')
+        .map(|(parent, _)| parent.to_string())
+        .unwrap_or_default()
+}
+
+fn file_stem(relative: &str) -> String {
+    Path::new(relative)
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn short_file(raw: &RawFile) -> FoundFile {
+    let (title, year) = inference::title_and_year(&file_stem(&raw.relative));
+    FoundFile {
+        path: raw.relative.clone(),
+        kind: Kind::Short,
+        title,
+        year,
+        episode_number: None,
+        parent_path: None,
+        duration_secs: raw.duration_secs,
+        size_bytes: raw.size_bytes,
+        mtime: raw.mtime,
+    }
+}
+
+fn movie_file(raw: &RawFile) -> FoundFile {
+    let (title, year) = inference::title_and_year(&file_stem(&raw.relative));
+    FoundFile {
+        path: raw.relative.clone(),
+        kind: Kind::Movie,
+        title,
+        year,
+        episode_number: None,
+        parent_path: None,
+        duration_secs: raw.duration_secs,
+        size_bytes: raw.size_bytes,
+        mtime: raw.mtime,
+    }
+}
+
+fn episode_file(raw: &RawFile, kind: Kind, directory: &str) -> FoundFile {
+    let stem = file_stem(&raw.relative);
+    let (title, year) = inference::title_and_year(&stem);
+    FoundFile {
+        path: raw.relative.clone(),
+        kind,
+        title,
+        year,
+        episode_number: inference::episode_number(&stem),
+        parent_path: Some(directory.to_string()),
+        duration_secs: raw.duration_secs,
+        size_bytes: raw.size_bytes,
+        mtime: raw.mtime,
+    }
+}
+
+fn resolve_duration(
+    relative: &str,
+    absolute: &Path,
+    mtime: Option<i64>,
+    size_bytes: i64,
+    full: bool,
+    existing: &HashMap<String, ExistingFile>,
+    errors: &mut usize,
+) -> Option<f64> {
+    if !full
+        && let Some(known) = existing.get(relative)
+        && known.mtime == mtime
+        && known.size == Some(size_bytes)
+        && known.duration.is_some()
+    {
+        return known.duration;
+    }
+
+    match probe_duration(absolute) {
+        Some(duration) => Some(duration),
+        None => {
+            *errors += 1;
+            tracing::warn!(path = relative, "could not read video duration");
+            None
+        }
+    }
+}
+
+fn probe_duration(path: &Path) -> Option<f64> {
+    let output = Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "csv=p=0",
+        ])
+        .arg(path)
+        .output()
+        .map_err(|error| {
+            tracing::warn!(path = %path.display(), error = %error, "failed to run ffprobe");
+        })
+        .ok()?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        tracing::warn!(
+            path = %path.display(),
+            status = ?output.status.code(),
+            stderr = stderr.trim(),
+            "ffprobe exited with an error"
+        );
+        return None;
+    }
+
+    let text = String::from_utf8_lossy(&output.stdout);
+    let value = text.trim().parse::<f64>().ok()?;
+    if value.is_finite() && value > 0.0 {
+        Some(value)
+    } else {
+        None
+    }
+}

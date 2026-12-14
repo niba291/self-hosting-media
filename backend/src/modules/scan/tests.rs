@@ -1,0 +1,529 @@
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use sqlx::SqlitePool;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use tower::ServiceExt;
+
+use crate::config::Config;
+use crate::state::AppState;
+
+use super::*;
+
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct TestEnv {
+    root: PathBuf,
+    media_root: PathBuf,
+    state: AppState,
+    pool: SqlitePool,
+}
+
+impl Drop for TestEnv {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct MediaRow {
+    id: i64,
+    kind: String,
+    title: String,
+    year: Option<i64>,
+    episode_number: Option<i64>,
+    parent_id: Option<i64>,
+    is_container: i64,
+    duration_secs: Option<f64>,
+    available: i64,
+    kind_source: String,
+    size_bytes: Option<i64>,
+    mtime: Option<i64>,
+}
+
+async fn setup() -> TestEnv {
+    let unique = TEMP_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let root = std::env::temp_dir().join(format!("scan-test-{}-{unique}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let media_root = root.join("media");
+    std::fs::create_dir_all(&media_root).expect("media root should be created");
+
+    let db_path = root.join("library.db");
+    let database_url = format!("sqlite://{}?mode=rwc", db_path.display());
+    let options = SqliteConnectOptions::from_str(&database_url)
+        .expect("database url should parse")
+        .create_if_missing(true)
+        .foreign_keys(true);
+    let pool = SqlitePoolOptions::new()
+        .max_connections(5)
+        .connect_with(options)
+        .await
+        .expect("database should connect");
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("migrations should run");
+
+    let config = Config {
+        bind_addr: "127.0.0.1:0".parse().expect("addr should parse"),
+        database_url,
+        media_root: media_root.clone(),
+        thumb_cache_dir: root.join("thumbnails"),
+        thumb_width: 320,
+        thumb_cache_limit_bytes: 512 * 1024 * 1024,
+        thumb_concurrency: 2,
+        thumb_timeout: Duration::from_secs(15),
+        scan_max_depth: 8,
+    };
+    let state = AppState::new(Arc::new(config), pool.clone());
+
+    TestEnv {
+        root,
+        media_root,
+        state,
+        pool,
+    }
+}
+
+fn write_file(base: &Path, relative: &str, bytes: &[u8]) {
+    let path = base.join(relative);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).expect("parent directory should be created");
+    }
+    std::fs::write(path, bytes).expect("file should be written");
+}
+
+fn seed_library(media_root: &Path) {
+    write_file(media_root, "Movies/The.Matrix.1999.mkv", b"dummy movie");
+    write_file(media_root, "Series/Show/Show.S01E01.mkv", b"dummy ep1");
+    write_file(media_root, "Series/Show/Show.S01E02.mkv", b"dummy ep2");
+    write_file(media_root, "shorts/funny.mp4", b"dummy short");
+    write_file(media_root, "shorts/other.webm", b"dummy short 2");
+    write_file(
+        media_root,
+        "anime/Some Anime/01 - Pilot.mkv",
+        b"dummy anime 1",
+    );
+    write_file(
+        media_root,
+        "anime/Some Anime/02 - Next.mkv",
+        b"dummy anime 2",
+    );
+    write_file(media_root, "Broken/bad.mp4", b"corrupt dummy");
+
+    write_file(media_root, ".hidden/secret.mp4", b"hidden");
+    write_file(media_root, "Movies/.hidden.mp4", b"hidden");
+    write_file(media_root, "Movies/trailer.mp4.part", b"downloading");
+    write_file(media_root, "Movies/clip.mp4.tmp", b"temporary");
+    write_file(media_root, "Movies/thing.mkv.!qb", b"torrent");
+    write_file(media_root, "@eaDir/preview.mp4", b"synology");
+    write_file(media_root, "#recycle/old.mp4", b"recycle");
+    write_file(media_root, "Movies/readme.txt", b"not a video");
+}
+
+async fn fetch_media(pool: &SqlitePool, path: &str) -> MediaRow {
+    sqlx::query_as::<_, MediaRow>(
+        "SELECT id, kind, title, year, episode_number, parent_id, is_container, \
+         duration_secs, available, kind_source, size_bytes, mtime FROM media WHERE path = ?",
+    )
+    .bind(path)
+    .fetch_one(pool)
+    .await
+    .expect("media row should exist")
+}
+
+async fn response_json(response: axum::response::Response) -> serde_json::Value {
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("body should be readable");
+    serde_json::from_slice(&bytes).expect("body should be JSON")
+}
+
+#[tokio::test]
+async fn scan_indexes_tree_and_infers_structure() {
+    let env = setup().await;
+    seed_library(&env.media_root);
+
+    let response = run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+
+    assert_eq!(response.found, 8);
+    assert_eq!(response.created, 10);
+    assert_eq!(response.updated, 0);
+    assert_eq!(response.missing, 0);
+    assert_eq!(response.errors, 8);
+    assert!(response.message.is_some());
+
+    let matrix = fetch_media(&env.pool, "Movies/The.Matrix.1999.mkv").await;
+    assert_eq!(matrix.kind, "movie");
+    assert_eq!(matrix.title, "The Matrix");
+    assert_eq!(matrix.year, Some(1999));
+    assert_eq!(matrix.episode_number, None);
+    assert_eq!(matrix.parent_id, None);
+    assert_eq!(matrix.is_container, 0);
+    assert_eq!(matrix.available, 1);
+    assert_eq!(matrix.kind_source, "scan");
+    assert_eq!(matrix.duration_secs, None);
+
+    let series = fetch_media(&env.pool, "Series/Show").await;
+    assert_eq!(series.kind, "series");
+    assert_eq!(series.is_container, 1);
+    assert_eq!(series.title, "Show");
+    assert_eq!(series.duration_secs, None);
+    assert_eq!(series.episode_number, None);
+    assert_eq!(series.parent_id, None);
+
+    let episode_one = fetch_media(&env.pool, "Series/Show/Show.S01E01.mkv").await;
+    let episode_two = fetch_media(&env.pool, "Series/Show/Show.S01E02.mkv").await;
+    assert_eq!(episode_one.parent_id, Some(series.id));
+    assert_eq!(episode_two.parent_id, Some(series.id));
+    assert_eq!(episode_one.episode_number, Some(1));
+    assert_eq!(episode_two.episode_number, Some(2));
+    assert_eq!(episode_one.kind, "series");
+    assert_eq!(episode_one.is_container, 0);
+
+    let anime = fetch_media(&env.pool, "anime/Some Anime").await;
+    assert_eq!(anime.kind, "anime");
+    assert_eq!(anime.is_container, 1);
+    assert_eq!(anime.title, "Some Anime");
+
+    let anime_episode_one = fetch_media(&env.pool, "anime/Some Anime/01 - Pilot.mkv").await;
+    let anime_episode_two = fetch_media(&env.pool, "anime/Some Anime/02 - Next.mkv").await;
+    assert_eq!(anime_episode_one.kind, "anime");
+    assert_eq!(anime_episode_two.kind, "anime");
+    assert_eq!(anime_episode_one.parent_id, Some(anime.id));
+    assert_eq!(anime_episode_two.parent_id, Some(anime.id));
+    assert_eq!(anime_episode_one.episode_number, Some(1));
+    assert_eq!(anime_episode_two.episode_number, Some(2));
+
+    let short_one = fetch_media(&env.pool, "shorts/funny.mp4").await;
+    let short_two = fetch_media(&env.pool, "shorts/other.webm").await;
+    assert_eq!(short_one.kind, "short");
+    assert_eq!(short_two.kind, "short");
+    assert_eq!(short_one.parent_id, None);
+    assert_eq!(short_two.parent_id, None);
+    assert_eq!(short_one.is_container, 0);
+    assert_eq!(short_two.is_container, 0);
+
+    let shorts_container: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM media WHERE path = 'shorts'")
+            .fetch_optional(&env.pool)
+            .await
+            .expect("query should work");
+    assert_eq!(shorts_container, None);
+
+    let broken = fetch_media(&env.pool, "Broken/bad.mp4").await;
+    assert_eq!(broken.kind, "movie");
+    assert_eq!(broken.available, 1);
+    assert_eq!(broken.duration_secs, None);
+}
+
+#[tokio::test]
+async fn second_scan_does_not_duplicate_rows() {
+    let env = setup().await;
+    seed_library(&env.media_root);
+
+    let first = run_scan(&env.state, false)
+        .await
+        .expect("first scan should succeed");
+    let count_after_first: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media")
+        .fetch_one(&env.pool)
+        .await
+        .expect("count should work");
+    assert_eq!(count_after_first, 10);
+
+    let second = run_scan(&env.state, false)
+        .await
+        .expect("second scan should succeed");
+
+    assert_eq!(second.run_id, first.run_id + 1);
+    assert_eq!(second.found, 8);
+    assert_eq!(second.created, 0);
+    assert_eq!(second.updated, 10);
+    assert_eq!(second.missing, 0);
+
+    let count_after_second: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media")
+        .fetch_one(&env.pool)
+        .await
+        .expect("count should work");
+    assert_eq!(count_after_second, count_after_first);
+
+    let distinct_paths: i64 = sqlx::query_scalar("SELECT COUNT(DISTINCT path) FROM media")
+        .fetch_one(&env.pool)
+        .await
+        .expect("count should work");
+    assert_eq!(distinct_paths, count_after_first);
+}
+
+#[tokio::test]
+async fn manual_edits_are_preserved_on_rescan() {
+    let env = setup().await;
+    seed_library(&env.media_root);
+    run_scan(&env.state, false)
+        .await
+        .expect("initial scan should succeed");
+
+    let matrix_id: i64 =
+        sqlx::query_scalar("SELECT id FROM media WHERE path = 'Movies/The.Matrix.1999.mkv'")
+            .fetch_one(&env.pool)
+            .await
+            .expect("movie id should exist");
+    sqlx::query(
+        "UPDATE media SET title = 'Custom Matrix', kind = 'series', kind_source = 'manual', \
+         description = 'keep me', nsfw = 1 WHERE id = ?",
+    )
+    .bind(matrix_id)
+    .execute(&env.pool)
+    .await
+    .expect("manual update should work");
+
+    let new_bytes = b"a much longer dummy payload for the manual edit test";
+    std::fs::write(env.media_root.join("Movies/The.Matrix.1999.mkv"), new_bytes)
+        .expect("file should be rewritten");
+
+    let response = run_scan(&env.state, false)
+        .await
+        .expect("rescan should succeed");
+    assert_eq!(response.created, 0);
+    assert_eq!(response.missing, 0);
+
+    let row = fetch_media(&env.pool, "Movies/The.Matrix.1999.mkv").await;
+    assert_eq!(row.id, matrix_id);
+    assert_eq!(row.title, "Custom Matrix");
+    assert_eq!(row.kind, "series");
+    assert_eq!(row.kind_source, "manual");
+    assert_eq!(row.available, 1);
+    assert_eq!(row.size_bytes, Some(new_bytes.len() as i64));
+    assert!(row.mtime.is_some());
+    assert_eq!(row.year, Some(1999));
+
+    let (description, nsfw): (Option<String>, i64) =
+        sqlx::query_as("SELECT description, nsfw FROM media WHERE id = ?")
+            .bind(matrix_id)
+            .fetch_one(&env.pool)
+            .await
+            .expect("metadata should be readable");
+    assert_eq!(description.as_deref(), Some("keep me"));
+    assert_eq!(nsfw, 1);
+}
+
+#[tokio::test]
+async fn manual_container_edits_are_preserved_on_rescan() {
+    let env = setup().await;
+    seed_library(&env.media_root);
+    run_scan(&env.state, false)
+        .await
+        .expect("initial scan should succeed");
+
+    let series_id: i64 = sqlx::query_scalar("SELECT id FROM media WHERE path = 'Series/Show'")
+        .fetch_one(&env.pool)
+        .await
+        .expect("series id should exist");
+    sqlx::query(
+        "UPDATE media SET title = 'Mi Serie', kind = 'anime', kind_source = 'manual' WHERE id = ?",
+    )
+    .bind(series_id)
+    .execute(&env.pool)
+    .await
+    .expect("manual update should work");
+
+    run_scan(&env.state, false)
+        .await
+        .expect("rescan should succeed");
+
+    let row = fetch_media(&env.pool, "Series/Show").await;
+    assert_eq!(row.title, "Mi Serie");
+    assert_eq!(row.kind, "anime");
+    assert_eq!(row.kind_source, "manual");
+    assert_eq!(row.is_container, 1);
+    assert_eq!(row.available, 1);
+}
+
+#[tokio::test]
+async fn renamed_file_marks_old_row_unavailable() {
+    let env = setup().await;
+    seed_library(&env.media_root);
+    run_scan(&env.state, false)
+        .await
+        .expect("initial scan should succeed");
+
+    std::fs::rename(
+        env.media_root.join("Movies/The.Matrix.1999.mkv"),
+        env.media_root.join("Movies/The.Matrix.Reloaded.mkv"),
+    )
+    .expect("rename should work");
+
+    let response = run_scan(&env.state, false)
+        .await
+        .expect("rescan should succeed");
+    assert_eq!(response.found, 8);
+    assert_eq!(response.created, 1);
+    assert_eq!(response.missing, 1);
+
+    let old = fetch_media(&env.pool, "Movies/The.Matrix.1999.mkv").await;
+    assert_eq!(old.available, 0);
+
+    let new = fetch_media(&env.pool, "Movies/The.Matrix.Reloaded.mkv").await;
+    assert_eq!(new.available, 1);
+    assert_eq!(new.title, "The Matrix Reloaded");
+    assert_eq!(new.kind, "movie");
+}
+
+#[tokio::test]
+async fn shorts_do_not_create_container() {
+    let env = setup().await;
+    write_file(&env.media_root, "shorts/a.mp4", b"dummy a");
+    write_file(&env.media_root, "shorts/b.mp4", b"dummy b");
+
+    let response = run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+
+    assert_eq!(response.found, 2);
+    assert_eq!(response.created, 2);
+
+    let containers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE is_container = 1")
+        .fetch_one(&env.pool)
+        .await
+        .expect("count should work");
+    assert_eq!(containers, 0);
+
+    let parented: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE parent_id IS NOT NULL")
+            .fetch_one(&env.pool)
+            .await
+            .expect("count should work");
+    assert_eq!(parented, 0);
+
+    let kinds: Vec<String> = sqlx::query_scalar("SELECT kind FROM media ORDER BY path")
+        .fetch_all(&env.pool)
+        .await
+        .expect("query should work");
+    assert_eq!(kinds, vec!["short".to_string(), "short".to_string()]);
+}
+
+#[tokio::test]
+async fn http_endpoints_report_scan_and_conflict() {
+    let env = setup().await;
+    seed_library(&env.media_root);
+    let app = router().with_state(env.state.clone());
+
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/")
+                .body(Body::empty())
+                .expect("request should build"),
+        )
+        .await
+        .expect("request should run");
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response_json(response).await;
+    let run_id = body["runId"].as_i64().expect("runId should be present");
+    assert!(run_id >= 1);
+    assert_eq!(body["found"], 8);
+    assert_eq!(body["created"], 10);
+    assert_eq!(body["updated"], 0);
+    assert_eq!(body["missing"], 0);
+    assert_eq!(body["errors"], 8);
+    assert!(body["durationMs"].is_u64());
+    assert!(body["message"].is_string());
+
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/status")
+                .body(Body::empty())
+                .expect("request should build"),
+        )
+        .await
+        .expect("request should run");
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response_json(response).await;
+    assert_eq!(body["running"], false);
+    assert_eq!(body["lastRun"]["id"], run_id);
+    assert_eq!(body["lastRun"]["found"], 8);
+    assert_eq!(body["lastRun"]["created"], 10);
+    assert_eq!(body["lastRun"]["errors"], 8);
+    assert!(body["lastRun"]["startedAt"].is_string());
+    assert!(body["lastRun"]["endedAt"].is_string());
+
+    let guard = ScanGuard::acquire(&SCAN_RUNNING).expect("test should acquire scan flag");
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/")
+                .body(Body::empty())
+                .expect("request should build"),
+        )
+        .await
+        .expect("request should run");
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let body = response_json(response).await;
+    assert_eq!(body["error"], "conflict");
+    drop(guard);
+
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/")
+                .header("content-type", "application/json")
+                .body(Body::from("{\"full\":true}"))
+                .expect("request should build"),
+        )
+        .await
+        .expect("request should run");
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response_json(response).await;
+    assert_eq!(body["runId"], run_id + 1);
+
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/")
+                .header("content-type", "application/json")
+                .body(Body::from("{bad"))
+                .expect("request should build"),
+        )
+        .await
+        .expect("request should run");
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+    let guard = ScanGuard::acquire(&SCAN_RUNNING).expect("test should acquire scan flag");
+    let active_id = sqlx::query(
+        "INSERT INTO scan_runs (started_at) VALUES (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
+    )
+    .execute(&env.pool)
+    .await
+    .expect("active run should insert")
+    .last_insert_rowid();
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/status")
+                .body(Body::empty())
+                .expect("request should build"),
+        )
+        .await
+        .expect("request should run");
+    let body = response_json(response).await;
+    assert_eq!(body["running"], true);
+    assert_eq!(body["lastRun"]["id"], active_id);
+    assert!(body["lastRun"]["endedAt"].is_null());
+    drop(guard);
+}
