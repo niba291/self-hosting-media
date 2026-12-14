@@ -1,8 +1,8 @@
 import { useEvent, useEventListener } from "expo";
 import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Dimensions, PanResponder, Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import type { ReportShortProgress } from "@/hooks/use-shorts";
 import { mediaStreamUrl, mediaThumbnailUrl, type MediaSummary, type WatchStatus } from "@/utils/api";
 
@@ -76,6 +76,10 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
   const positionRef = useRef(0);
   const durationRef = useRef(item.durationSecs ?? 0);
   const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
+  const barWidthRef = useRef(0);
+  const tapTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(null);
+  const [seekFlash, setSeekFlash] = useState<{ side: "left" | "right"; text: string; id: number } | null>(null);
   const reportRef = useRef(onReportProgress);
 
   const player = useVideoPlayer({ uri: mediaStreamUrl(item.id) }, (instance) => {
@@ -150,16 +154,100 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
     };
   }, [reportProgress]);
 
-  const handleTogglePlay = useCallback(() => {
-    if (!shouldPlay) {
+  const handleSeekBy = useCallback(
+    (deltaSecs: number) => {
+      const duration = player.duration > 0 ? player.duration : durationRef.current;
+      if (!(duration > 0)) {
+        return;
+      }
+      const next = Math.min(Math.max(player.currentTime + deltaSecs, 0), duration);
+      player.currentTime = next;
+      positionRef.current = next;
+      setProgressPct((next / duration) * 100);
+    },
+    [player],
+  );
+
+  const seekFromLocationX = useCallback(
+    (locationX: number) => {
+      const width = barWidthRef.current;
+      const duration = player.duration > 0 ? player.duration : durationRef.current;
+      if (!(width > 0) || !(duration > 0)) {
+        return;
+      }
+      const fraction = Math.min(Math.max(locationX / width, 0), 1);
+      const next = fraction * duration;
+      player.currentTime = next;
+      positionRef.current = next;
+      setProgressPct(fraction * 100);
+    },
+    [player],
+  );
+
+  const barPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (event) => seekFromLocationX(event.nativeEvent.locationX),
+        onPanResponderMove: (event) => seekFromLocationX(event.nativeEvent.locationX),
+        onPanResponderTerminationRequest: () => false,
+      }),
+    [seekFromLocationX],
+  );
+
+  const handlePress = useCallback(
+    (event: GestureResponderEvent) => {
+      if (!shouldPlay) {
+        return;
+      }
+      const width = Dimensions.get("window").width;
+      const side: "left" | "right" = event.nativeEvent.locationX < width / 2 ? "left" : "right";
+      const now = Date.now();
+      const last = lastTapRef.current;
+      if (last !== null && now - last.time < 300 && last.side === side) {
+        if (tapTimeoutRef.current !== null) {
+          clearTimeout(tapTimeoutRef.current);
+          tapTimeoutRef.current = null;
+        }
+        lastTapRef.current = null;
+        handleSeekBy(side === "left" ? -10 : 10);
+        setSeekFlash({ side, text: side === "left" ? "−10s" : "+10s", id: now });
+        return;
+      }
+      lastTapRef.current = { time: now, side };
+      if (tapTimeoutRef.current !== null) {
+        clearTimeout(tapTimeoutRef.current);
+      }
+      tapTimeoutRef.current = setTimeout(() => {
+        tapTimeoutRef.current = null;
+        lastTapRef.current = null;
+        if (player.playing) {
+          setUserPaused(true);
+        } else {
+          setUserPaused(false);
+        }
+      }, 260);
+    },
+    [player, shouldPlay, handleSeekBy],
+  );
+
+  useEffect(() => {
+    if (!seekFlash) {
       return;
     }
-    if (player.playing) {
-      setUserPaused(true);
-    } else {
-      setUserPaused(false);
-    }
-  }, [player, shouldPlay]);
+    const timer = setTimeout(() => setSeekFlash(null), 600);
+    return () => clearTimeout(timer);
+  }, [seekFlash]);
+
+  useEffect(() => {
+    return () => {
+      if (tapTimeoutRef.current !== null) {
+        clearTimeout(tapTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const handleFirstFrame = useCallback(() => {
     setHasFirstFrame(true);
@@ -186,7 +274,7 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
         accessibilityRole="button"
         accessibilityLabel={isPlaying ? "Pausar video" : "Reproducir video"}
         accessibilityState={{ disabled: !shouldPlay }}
-        onPress={handleTogglePlay}
+        onPress={handlePress}
         className="absolute bottom-0 left-0 right-0 top-0"
       />
       {isActive && !isPlaying ? (
@@ -195,18 +283,52 @@ function ShortPlayer({ item, isActive, isFocused, muted, onToggleMuted, onReport
         </View>
       ) : null}
       {isActive ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={muted ? "Activar sonido" : "Silenciar video"}
-          accessibilityState={{ selected: !muted }}
-          onPress={onToggleMuted}
-          className="absolute right-4 top-24 h-10 w-10 items-center justify-center rounded-full bg-neutral-950/60 active:bg-neutral-950/80"
-        >
-          <Text className="text-base">{muted ? "🔇" : "🔊"}</Text>
-        </Pressable>
+        <View className="absolute right-4 top-24 gap-3">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={muted ? "Activar sonido" : "Silenciar video"}
+            accessibilityState={{ selected: !muted }}
+            onPress={onToggleMuted}
+            className="h-10 w-10 items-center justify-center rounded-full bg-neutral-950/60 active:bg-neutral-950/80"
+          >
+            <Text className="text-base">{muted ? "🔇" : "🔊"}</Text>
+          </Pressable>
+        </View>
       ) : null}
-      <View className="absolute bottom-0 left-0 right-0 h-1 bg-white/30" pointerEvents="none">
-        <View className="h-1 bg-blue-500" style={{ width: `${progressPct}%` }} />
+      {seekFlash ? (
+        <View
+          key={seekFlash.id}
+          pointerEvents="none"
+          className={`absolute top-1/2 h-16 w-16 items-center justify-center rounded-full bg-neutral-950/60 ${seekFlash.side === "left" ? "left-8" : "right-8"}`}
+        >
+          <Text className="text-sm font-bold text-white">{seekFlash.text}</Text>
+        </View>
+      ) : null}
+      <View
+        accessibilityRole="adjustable"
+        accessibilityLabel="Buscar en el video"
+        accessibilityValue={{
+          min: 0,
+          max: 100,
+          now: Math.round(progressPct),
+          text: `${formatClock(positionRef.current)} de ${formatClock(durationRef.current || item.durationSecs)}`,
+        }}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === "increment") {
+            handleSeekBy(10);
+          } else if (event.nativeEvent.actionName === "decrement") {
+            handleSeekBy(-10);
+          }
+        }}
+        onLayout={(event) => {
+          barWidthRef.current = event.nativeEvent.layout.width;
+        }}
+        className="absolute bottom-0 left-0 right-0 h-6 justify-end"
+        {...barPanResponder.panHandlers}
+      >
+        <View className="h-1 bg-white/30">
+          <View className="h-1 bg-blue-500" style={{ width: `${progressPct}%` }} />
+        </View>
       </View>
     </View>
   );
