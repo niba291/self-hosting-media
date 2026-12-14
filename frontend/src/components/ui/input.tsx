@@ -1,27 +1,29 @@
-import { Text, TextInput, View, type TextInputProps } from "react-native";
-import { cn } from "@/utils/cn";
-
-export interface InputProps extends TextInputProps {
-  label?: string;
-  hint?: string;
-  containerClassName?: string;
-}
-
-export function Input({ label, hint, className, containerClassName, editable = true, ...props }: InputProps) {
+import { cn } from '@/utils/cn';
+import { Platform, TextInput } from 'react-native';
+ 
+function Input({ className, ...props }: React.ComponentProps<typeof TextInput> & React.RefAttributes<TextInput>) {
   return (
-    <View className={cn("gap-1.5", containerClassName)}>
-      {label ? <Text className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</Text> : null}
-      <TextInput
-        editable={editable}
-        placeholderTextColor="#a3a3a3"
-        className={cn(
-          "rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-base text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100",
-          !editable && "opacity-60",
-          className,
-        )}
-        {...props}
-      />
-      {hint ? <Text className="text-xs text-neutral-500 dark:text-neutral-400">{hint}</Text> : null}
-    </View>
+    <TextInput
+      className={cn(
+        'dark:bg-input/30 border-input bg-background text-foreground flex h-10 w-full min-w-0 flex-row items-center rounded-md border px-3 py-1 text-base leading-5 shadow-sm shadow-black/5 sm:h-9',
+        props.editable === false &&
+        cn(
+          'opacity-50',
+          Platform.select({ web: 'disabled:pointer-events-none disabled:cursor-not-allowed' })
+        ),
+        Platform.select({
+          web: cn(
+            'placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground outline-none transition-[color,box-shadow] md:text-sm',
+            'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+            'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive'
+          ),
+          native: 'placeholder:text-muted-foreground/50',
+        }),
+        className
+      )}
+      {...props}
+    />
   );
 }
+ 
+export { Input };

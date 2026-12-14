@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { ScrollView, Switch, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
+import { Switch } from "@/components/ui/switch";
 import { API_URL } from "@/config/env";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
@@ -81,12 +82,15 @@ export default function SettingsScreen() {
 
         <Card className="gap-3">
           <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.serverSection}</Text>
-          <Input
-            label={TEXTS.settings.backendUrlLabel}
-            value={API_URL}
-            editable={false}
-            hint={TEXTS.settings.backendUrlHint}
-          />
+          <View className="gap-1.5">
+            <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
+              {TEXTS.settings.backendUrlLabel}
+            </Text>
+            <Input value={API_URL} editable={false} />
+            <Text className="text-xs text-neutral-500 dark:text-neutral-400">
+              {TEXTS.settings.backendUrlHint}
+            </Text>
+          </View>
         </Card>
 
         <Card className="gap-3">
@@ -184,10 +188,8 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Switch
-              value={shuffleShorts}
-              onValueChange={setShuffleShorts}
-              trackColor={{ false: "#d4d4d4", true: "#2563eb" }}
-              thumbColor="#ffffff"
+              checked={shuffleShorts}
+              onCheckedChange={setShuffleShorts}
               accessibilityLabel={TEXTS.settings.shuffleA11y}
             />
           </View>
