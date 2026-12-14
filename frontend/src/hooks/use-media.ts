@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { TEXTS } from "@/config/texts";
 import {
   ApiError,
   continueWatching,
@@ -62,7 +63,7 @@ export function useMediaDetail(id: number | null) {
     queryKey: ["media", "detail", id],
     queryFn: () => {
       if (id === null) {
-        throw new ApiError("Id de media inválido.", "invalid_id", 0);
+        throw new ApiError(TEXTS.api.invalidMediaId, "invalid_id", 0);
       }
       return getMedia(id);
     },

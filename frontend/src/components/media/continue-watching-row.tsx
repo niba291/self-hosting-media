@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
+import { TEXTS } from "@/config/texts";
 import { mediaThumbnailUrl, type ContinueWatchingItem } from "@/utils/api";
 
 const CARD_WIDTH = 168;
@@ -13,7 +14,7 @@ export interface ContinueWatchingRowProps {
 export function ContinueWatchingRow({ items, onPressItem }: ContinueWatchingRowProps) {
   return (
     <View className="gap-2">
-      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Continuar viendo</Text>
+      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.continueWatching.title}</Text>
       <FlatList
         horizontal
         data={items}
@@ -39,7 +40,7 @@ function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Continuar viendo: ${item.media.title}`}
+      accessibilityLabel={TEXTS.continueWatching.itemA11y(item.media.title)}
       onPress={onPress ? () => onPress(item.media.id) : undefined}
       className="gap-1.5 active:opacity-80"
       style={{ width: CARD_WIDTH }}

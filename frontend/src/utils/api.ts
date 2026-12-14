@@ -1,4 +1,5 @@
 import { API_URL } from "@/config/env";
+import { TEXTS } from "@/config/texts";
 
 export type MediaKind = "movie" | "series" | "anime" | "short";
 export type WatchStatus = "none" | "watching" | "watched" | "dropped";
@@ -202,7 +203,7 @@ function isErrorPayload(value: unknown): value is { error: string; message?: str
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
-  const fallbackMessage = `Error ${response.status} al contactar la API.`;
+  const fallbackMessage = TEXTS.api.httpError(response.status);
   let code = `http_${response.status}`;
   let message = fallbackMessage;
   try {
@@ -259,12 +260,12 @@ async function request<T>(path: string, config: RequestConfig = {}): Promise<T> 
       throw error;
     }
     if (timedOut) {
-      throw new ApiError("La solicitud tardó demasiado. Revisá la conexión.", "timeout", 0);
+      throw new ApiError(TEXTS.api.timeout, "timeout", 0);
     }
     if (externalSignal?.aborted) {
-      throw new ApiError("Solicitud cancelada.", "aborted", 0);
+      throw new ApiError(TEXTS.api.aborted, "aborted", 0);
     }
-    throw new ApiError("No se pudo conectar con el servidor.", "network_error", 0);
+    throw new ApiError(TEXTS.api.networkError, "network_error", 0);
   } finally {
     clearTimeout(timeout);
     externalSignal?.removeEventListener("abort", forwardAbort);

@@ -1,5 +1,6 @@
 import { View } from "react-native";
 import { Chip } from "@/components/ui/chip";
+import { TEXTS } from "@/config/texts";
 import type { MediaKind } from "@/utils/api";
 
 interface KindOption {
@@ -8,11 +9,11 @@ interface KindOption {
 }
 
 const KIND_OPTIONS: ReadonlyArray<KindOption> = [
-  { label: "Todos", value: undefined },
-  { label: "Películas", value: "movie" },
-  { label: "Series", value: "series" },
-  { label: "Anime", value: "anime" },
-  { label: "Shorts", value: "short" },
+  { label: TEXTS.library.kindAll, value: undefined },
+  { label: TEXTS.library.kindMovies, value: "movie" },
+  { label: TEXTS.library.kindSeries, value: "series" },
+  { label: TEXTS.library.kindAnime, value: "anime" },
+  { label: TEXTS.library.kindShorts, value: "short" },
 ];
 
 export interface KindChipsProps {

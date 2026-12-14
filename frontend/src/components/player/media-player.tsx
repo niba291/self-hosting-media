@@ -4,6 +4,7 @@ import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { Button } from "@/components/ui/button";
+import { TEXTS } from "@/config/texts";
 import { usePutWatchState } from "@/hooks/use-watch-state";
 import {
   mediaStreamUrl,
@@ -111,7 +112,7 @@ export function MediaPlayer({ id, watchState, knownDurationSecs, title, autoPlay
   useEventListener(player, "statusChange", ({ status, error }) => {
     setPlayerStatus(status);
     if (status === "error") {
-      setPlayerError(error?.message ?? "No se pudo cargar el video.");
+      setPlayerError(error?.message ?? TEXTS.player.loadVideoError);
       return;
     }
     if (status === "readyToPlay" || status === "loading") {
@@ -206,7 +207,7 @@ export function MediaPlayer({ id, watchState, knownDurationSecs, title, autoPlay
         player.play();
       }
     } catch {
-      setPlayerError("No se pudo cargar el video.");
+      setPlayerError(TEXTS.player.loadVideoError);
       setPlayerStatus("error");
     } finally {
       setIsRetrying(false);
@@ -234,24 +235,24 @@ export function MediaPlayer({ id, watchState, knownDurationSecs, title, autoPlay
               style={{ width: "100%", height: "100%" }}
               contentFit="cover"
               transition={200}
-              accessibilityLabel={title ? `Portada de ${title}` : "Portada del video"}
+              accessibilityLabel={title ? TEXTS.player.coverOf(title) : TEXTS.player.cover}
             />
             {showLoading ? (
               <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-2 bg-neutral-950/40">
                 <ActivityIndicator size="large" color="#ffffff" />
-                <Text className="text-sm font-medium text-white">Cargando video…</Text>
+                <Text className="text-sm font-medium text-white">{TEXTS.player.loadingVideo}</Text>
               </View>
             ) : null}
           </View>
         ) : null}
         {playerError ? (
           <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-3 bg-neutral-950/85 p-4">
-            <Text className="text-center text-base font-semibold text-white">No se pudo reproducir el video</Text>
+            <Text className="text-center text-base font-semibold text-white">{TEXTS.player.playErrorTitle}</Text>
             <Text numberOfLines={3} className="text-center text-sm text-neutral-200">
               {playerError}
             </Text>
             <Button size="sm" onPress={() => void handleRetry()} loading={isRetrying} disabled={isRetrying}>
-              Reintentar
+              {TEXTS.common.retry}
             </Button>
           </View>
         ) : null}

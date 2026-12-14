@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
 import { API_URL } from "@/config/env";
+import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { useScan } from "@/hooks/use-media";
 import { ApiError, getHealth, scanStatus } from "@/utils/api";
@@ -18,7 +19,7 @@ function errorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
-  return "Ocurrió un error inesperado.";
+  return TEXTS.common.unexpectedError;
 }
 
 function formatDate(value: string | null): string {
@@ -72,81 +73,79 @@ export default function SettingsScreen() {
     <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
       <ScrollView contentContainerClassName="gap-4 p-4">
         <View className="gap-1">
-          <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">Ajustes</Text>
+          <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.settings.title}</Text>
           <Text className="text-sm text-neutral-600 dark:text-neutral-400">
-            Revisá la conexión con el servidor y dispará escaneos de la biblioteca.
+            {TEXTS.settings.subtitle}
           </Text>
         </View>
 
         <Card className="gap-3">
-          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Servidor</Text>
+          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.serverSection}</Text>
           <Input
-            label="URL del backend"
+            label={TEXTS.settings.backendUrlLabel}
             value={API_URL}
             editable={false}
-            hint="Se cambia definiendo EXPO_PUBLIC_API_URL antes de compilar o iniciar la app."
+            hint={TEXTS.settings.backendUrlHint}
           />
         </Card>
 
         <Card className="gap-3">
-          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Estado del servidor</Text>
+          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.serverStatusSection}</Text>
           {healthQuery.isPending ? (
-            <Loading message="Consultando el servidor…" />
+            <Loading message={TEXTS.settings.checkingServer} />
           ) : healthQuery.isError ? (
             <View className="gap-3">
               <Text className="text-sm text-red-600 dark:text-red-400">
-                No se pudo contactar el servidor en {API_URL}. {errorMessage(healthQuery.error)}
+                {TEXTS.settings.serverUnreachable(API_URL, errorMessage(healthQuery.error))}
               </Text>
               <Button variant="secondary" loading={healthQuery.isFetching} onPress={() => void healthQuery.refetch()}>
-                Reintentar
+                {TEXTS.common.retry}
               </Button>
             </View>
           ) : healthQuery.data ? (
             <View className="gap-3">
               <View className="gap-2">
-                <Row label="Estado" value={healthQuery.data.status} />
-                <Row label="Versión del servidor" value={healthQuery.data.version} />
-                <Row label="Base de datos" value={healthQuery.data.database} />
-                <Row label="Raíz de medios" value={healthQuery.data.mediaRoot} />
+                <Row label={TEXTS.settings.statusLabel} value={healthQuery.data.status} />
+                <Row label={TEXTS.settings.serverVersionLabel} value={healthQuery.data.version} />
+                <Row label={TEXTS.settings.databaseLabel} value={healthQuery.data.database} />
+                <Row label={TEXTS.settings.mediaRootLabel} value={healthQuery.data.mediaRoot} />
               </View>
               <Button variant="secondary" loading={healthQuery.isFetching} onPress={() => void healthQuery.refetch()}>
-                Actualizar
+                {TEXTS.common.update}
               </Button>
             </View>
           ) : null}
         </Card>
 
         <Card className="gap-3">
-          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Biblioteca</Text>
+          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.librarySection}</Text>
           <Button loading={scanMutation.isPending} onPress={() => handleScan(false)}>
-            Escanear biblioteca
+            {TEXTS.settings.scanLibrary}
           </Button>
           <Button variant="secondary" loading={scanMutation.isPending} onPress={() => handleScan(true)}>
-            Escaneo completo
+            {TEXTS.settings.scanFull}
           </Button>
 
           {scanMutation.isPending ? (
-            <Text className="text-sm text-neutral-600 dark:text-neutral-400">Escaneando la biblioteca…</Text>
+            <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.settings.scanning}</Text>
           ) : scanMutation.isError ? (
             <Text className="text-sm text-red-600 dark:text-red-400">
-              El escaneo falló. {errorMessage(scanMutation.error)}
+              {TEXTS.settings.scanFailed(errorMessage(scanMutation.error))}
             </Text>
           ) : scanMutation.isSuccess && scanMutation.data ? (
             <Text className="text-sm text-neutral-600 dark:text-neutral-400">
-              Escaneo terminado: {scanMutation.data.found} encontrados, {scanMutation.data.created} creados,{" "}
-              {scanMutation.data.updated} actualizados, {scanMutation.data.missing} faltantes,{" "}
-              {scanMutation.data.errors} errores.
+              {TEXTS.settings.scanFinished(scanMutation.data)}
             </Text>
           ) : null}
 
-          <Text className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Último escaneo</Text>
+          <Text className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.lastScanLabel}</Text>
 
           {scanStatusQuery.isPending ? (
-            <Text className="text-sm text-neutral-600 dark:text-neutral-400">Consultando el último escaneo…</Text>
+            <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.settings.checkingLastScan}</Text>
           ) : scanStatusQuery.isError ? (
             <View className="gap-2">
               <Text className="text-sm text-red-600 dark:text-red-400">
-                No se pudo consultar el último escaneo. {errorMessage(scanStatusQuery.error)}
+                {TEXTS.settings.lastScanError} {errorMessage(scanStatusQuery.error)}
               </Text>
               <Button
                 variant="secondary"
@@ -154,34 +153,34 @@ export default function SettingsScreen() {
                 loading={scanStatusQuery.isFetching}
                 onPress={() => void scanStatusQuery.refetch()}
               >
-                Reintentar
+                {TEXTS.common.retry}
               </Button>
             </View>
           ) : lastRun === null ? (
-            <Text className="text-sm text-neutral-600 dark:text-neutral-400">Todavía no se escaneó</Text>
+            <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.settings.notScannedYet}</Text>
           ) : (
             <View className="gap-2">
               {scanStatusQuery.data?.running ? (
-                <Text className="text-sm text-neutral-600 dark:text-neutral-400">Escaneo en curso…</Text>
+                <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.settings.scanRunning}</Text>
               ) : null}
-              <Row label="Fecha" value={formatDate(lastRun.endedAt ?? lastRun.startedAt)} />
-              <Row label="Encontrados" value={String(lastRun.found)} />
-              <Row label="Creados" value={String(lastRun.created)} />
-              <Row label="Actualizados" value={String(lastRun.updated)} />
-              <Row label="Faltantes" value={String(lastRun.missing)} />
-              <Row label="Errores" value={String(lastRun.errors)} />
-              {lastRun.message ? <Row label="Mensaje" value={lastRun.message} /> : null}
+              <Row label={TEXTS.settings.dateLabel} value={formatDate(lastRun.endedAt ?? lastRun.startedAt)} />
+              <Row label={TEXTS.settings.foundLabel} value={String(lastRun.found)} />
+              <Row label={TEXTS.settings.createdLabel} value={String(lastRun.created)} />
+              <Row label={TEXTS.settings.updatedLabel} value={String(lastRun.updated)} />
+              <Row label={TEXTS.settings.missingLabel} value={String(lastRun.missing)} />
+              <Row label={TEXTS.settings.errorsLabel} value={String(lastRun.errors)} />
+              {lastRun.message ? <Row label={TEXTS.settings.messageLabel} value={lastRun.message} /> : null}
             </View>
           )}
         </Card>
 
         <Card className="gap-3">
-          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Shorts</Text>
+          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.shortsSection}</Text>
           <View className="flex-row items-center justify-between gap-3">
             <View className="flex-1 gap-1">
-              <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Orden aleatorio</Text>
+              <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{TEXTS.settings.shuffleLabel}</Text>
               <Text className="text-xs text-neutral-600 dark:text-neutral-400">
-                Al scrollear o al terminar un video, salta a cualquier short.
+                {TEXTS.settings.shuffleDescription}
               </Text>
             </View>
             <Switch
@@ -189,14 +188,14 @@ export default function SettingsScreen() {
               onValueChange={setShuffleShorts}
               trackColor={{ false: "#d4d4d4", true: "#2563eb" }}
               thumbColor="#ffffff"
-              accessibilityLabel="Orden aleatorio en Shorts"
+              accessibilityLabel={TEXTS.settings.shuffleA11y}
             />
           </View>
         </Card>
 
         <Card className="gap-2">
-          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">Aplicación</Text>
-          <Row label="Versión de la app" value={version} />
+          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.appSection}</Text>
+          <Row label={TEXTS.settings.appVersionLabel} value={version} />
         </Card>
       </ScrollView>
     </SafeAreaView>

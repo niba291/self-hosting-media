@@ -18,6 +18,7 @@ import { TagChips } from "@/components/media/tag-chips";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { TEXTS } from "@/config/texts";
 import { useContinueWatching, useMediaList, useScan, type MediaFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
@@ -60,11 +61,11 @@ export default function LibraryScreen() {
   const scanMutation = useScan();
 
   const hasActiveFilters = kind !== undefined || tag !== undefined || debouncedQuery.length > 0;
-  const totalLabel = mediaQuery.total === 1 ? "1 título" : `${mediaQuery.total} títulos`;
+  const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
   const errorMessage =
     mediaQuery.error instanceof ApiError
       ? mediaQuery.error.message
-      : "Revisá que el backend esté disponible e intentá de nuevo.";
+      : TEXTS.common.backendUnavailable;
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -96,7 +97,7 @@ export default function LibraryScreen() {
     <View className="gap-3 pb-1">
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-row items-center gap-2">
-          <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">Biblioteca</Text>
+          <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.library.title}</Text>
           {mediaQuery.total > 0 ? (
             <Text className="text-xs text-neutral-500 dark:text-neutral-400">{totalLabel}</Text>
           ) : null}
@@ -107,7 +108,7 @@ export default function LibraryScreen() {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Actualizar biblioteca"
+            accessibilityLabel={TEXTS.library.refreshA11y}
             onPress={() => {
               void handleRefresh();
             }}
@@ -119,7 +120,7 @@ export default function LibraryScreen() {
       </View>
 
       <Input
-        placeholder="Buscar títulos..."
+        placeholder={TEXTS.library.searchPlaceholder}
         value={searchText}
         onChangeText={setSearchText}
         autoCapitalize="none"
@@ -140,7 +141,7 @@ export default function LibraryScreen() {
     <PosterGridSkeleton columns={columns} cardWidth={cardWidth} />
   ) : mediaQuery.isError ? (
     <EmptyState
-      title="No se pudo cargar la biblioteca"
+      title={TEXTS.library.loadErrorTitle}
       description={errorMessage}
       action={
         <Button
@@ -148,24 +149,24 @@ export default function LibraryScreen() {
             void mediaQuery.refetch();
           }}
         >
-          Reintentar
+          {TEXTS.common.retry}
         </Button>
       }
     />
   ) : hasActiveFilters ? (
     <EmptyState
-      title="Sin resultados"
-      description="Probá con otra búsqueda o quitá los filtros."
+      title={TEXTS.library.emptyFilteredTitle}
+      description={TEXTS.library.emptyFilteredDescription}
       action={
         <Button variant="secondary" onPress={clearFilters}>
-          Limpiar filtros
+          {TEXTS.library.clearFilters}
         </Button>
       }
     />
   ) : (
     <EmptyState
-      title="Todavía no hay contenido"
-      description="Escaneá la biblioteca para que aparezcan tus películas y series."
+      title={TEXTS.library.emptyTitle}
+      description={TEXTS.library.emptyDescription}
       action={
         <View className="items-center gap-2">
           <Button
@@ -175,13 +176,13 @@ export default function LibraryScreen() {
             loading={scanMutation.isPending}
             disabled={scanMutation.isPending}
           >
-            {scanMutation.isPending ? "Escaneando..." : "Escanear biblioteca"}
+            {scanMutation.isPending ? TEXTS.library.scanning : TEXTS.library.scanLibrary}
           </Button>
           {scanMutation.isError ? (
-            <Text className="text-xs text-red-600 dark:text-red-400">No se pudo iniciar el escaneo.</Text>
+            <Text className="text-xs text-red-600 dark:text-red-400">{TEXTS.library.scanError}</Text>
           ) : null}
           {scanMutation.isSuccess ? (
-            <Text className="text-xs text-neutral-500 dark:text-neutral-400">Escaneo completado.</Text>
+            <Text className="text-xs text-neutral-500 dark:text-neutral-400">{TEXTS.library.scanDone}</Text>
           ) : null}
         </View>
       }

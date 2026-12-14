@@ -1,22 +1,10 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { mediaThumbnailUrl, type MediaKind, type MediaSummary, type WatchStatus } from "@/utils/api";
+import { TEXTS } from "@/config/texts";
+import { mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
 import { cn } from "@/utils/cn";
 import { formatDuration } from "@/utils/format";
-
-const KIND_LABELS: Record<MediaKind, string> = {
-  movie: "Película",
-  series: "Serie",
-  anime: "Anime",
-  short: "Short",
-};
-
-const WATCH_LABELS: Partial<Record<WatchStatus, string>> = {
-  watching: "Viendo",
-  watched: "Visto",
-  dropped: "Abandonado",
-};
 
 export interface PosterCardProps {
   item: MediaSummary;
@@ -30,12 +18,12 @@ export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterC
   const blurred = item.nsfw && !revealNsfw;
   const showImage = item.available && failedId !== item.id;
   const progress = Math.min(100, Math.max(0, item.progressPct));
-  const watchLabel = WATCH_LABELS[item.watchStatus];
+  const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${KIND_LABELS[item.kind]}: ${item.title}`}
+      accessibilityLabel={`${TEXTS.kinds[item.kind]}: ${item.title}`}
       onPress={onPress}
       className="gap-1.5 active:opacity-80"
       style={{ width }}
@@ -62,7 +50,7 @@ export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterC
         )}
 
         <View className="absolute left-1.5 top-1.5 rounded-md bg-neutral-950/70 px-1.5 py-0.5">
-          <Text className="text-[10px] font-semibold text-white">{KIND_LABELS[item.kind]}</Text>
+          <Text className="text-[10px] font-semibold text-white">{TEXTS.kinds[item.kind]}</Text>
         </View>
 
         {watchLabel ? (
@@ -84,13 +72,13 @@ export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterC
 
         {blurred ? (
           <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center bg-neutral-950/40">
-            <Text className="rounded-full bg-neutral-950/70 px-2 py-0.5 text-[10px] font-semibold text-white">NSFW</Text>
+            <Text className="rounded-full bg-neutral-950/70 px-2 py-0.5 text-[10px] font-semibold text-white">{TEXTS.common.nsfw}</Text>
           </View>
         ) : null}
 
         {!item.available ? (
           <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center bg-neutral-950/60">
-            <Text className="rounded-md bg-neutral-950/80 px-2 py-1 text-xs font-semibold text-white">No disponible</Text>
+            <Text className="rounded-md bg-neutral-950/80 px-2 py-1 text-xs font-semibold text-white">{TEXTS.common.unavailable}</Text>
           </View>
         ) : null}
 

@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Loading } from "@/components/ui/loading";
 import { useReportShortProgress, useShorts } from "@/hooks/use-shorts";
+import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { ApiError, type MediaSummary } from "@/utils/api";
 
@@ -158,9 +159,9 @@ export default function ShortsScreen() {
   const errorMessage =
     error instanceof ApiError
       ? error.status === 404
-        ? "El servidor todavía no ofrece el feed de shorts. Probá de nuevo más tarde."
+        ? TEXTS.shorts.feedNotAvailable
         : error.message
-      : "Revisá que el backend esté disponible e intentá de nuevo.";
+      : TEXTS.common.backendUnavailable;
 
   let content: React.ReactNode;
   if (items.length > 0) {
@@ -187,12 +188,12 @@ export default function ShortsScreen() {
       />
     );
   } else if (isLoading) {
-    content = <Loading message="Cargando shorts…" />;
+    content = <Loading message={TEXTS.shorts.loading} />;
   } else if (isError) {
     content = (
       <View className="flex-1 items-center justify-center px-4">
         <EmptyState
-          title="No se pudieron cargar los shorts"
+          title={TEXTS.shorts.loadErrorTitle}
           description={errorMessage}
           action={
             <Button
@@ -200,7 +201,7 @@ export default function ShortsScreen() {
                 void refetch();
               }}
             >
-              Reintentar
+              {TEXTS.common.retry}
             </Button>
           }
         />
@@ -210,8 +211,8 @@ export default function ShortsScreen() {
     content = (
       <View className="flex-1 items-center justify-center px-4">
         <EmptyState
-          title="Todavía no hay shorts"
-          description="Cuando haya videos cortos en la biblioteca, van a aparecer en este feed."
+          title={TEXTS.shorts.emptyTitle}
+          description={TEXTS.shorts.emptyDescription}
           action={
             <Button
               variant="secondary"
@@ -219,7 +220,7 @@ export default function ShortsScreen() {
                 void refetch();
               }}
             >
-              Actualizar
+              {TEXTS.shorts.update}
             </Button>
           }
         />
@@ -238,11 +239,11 @@ export default function ShortsScreen() {
       {isFetchNextPageError && hasNextPage ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Reintentar carga de más shorts"
+          accessibilityLabel={TEXTS.shorts.retryMoreA11y}
           onPress={handleRetryNextPage}
           className="absolute bottom-6 self-center rounded-full bg-neutral-950/80 px-4 py-2 active:bg-neutral-950"
         >
-          <Text className="text-xs font-semibold text-white">Reintentar carga</Text>
+          <Text className="text-xs font-semibold text-white">{TEXTS.shorts.retryMore}</Text>
         </Pressable>
       ) : null}
     </View>

@@ -4,13 +4,8 @@ import { VideoView, useVideoPlayer } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dimensions, PanResponder, Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import type { ReportShortProgress } from "@/hooks/use-shorts";
-import { mediaStreamUrl, mediaThumbnailUrl, type MediaSummary, type WatchStatus } from "@/utils/api";
-
-const WATCH_LABELS: Partial<Record<WatchStatus, string>> = {
-  watching: "Viendo",
-  watched: "Visto",
-  dropped: "Abandonado",
-};
+import { TEXTS } from "@/config/texts";
+import { mediaStreamUrl, mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
 
 export interface ShortItemProps {
   item: MediaSummary;
@@ -210,7 +205,11 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       if (last !== null && now - last.time < 300 && last.side === side) {
         lastTapRef.current = null;
         handleSeekBy(side === "left" ? -10 : 10);
-        setSeekFlash({ side, text: side === "left" ? "−10s" : "+10s", id: now });
+        setSeekFlash({
+          side,
+          text: side === "left" ? TEXTS.shorts.seekBackLabel : TEXTS.shorts.seekForwardLabel,
+          id: now,
+        });
         return;
       }
       lastTapRef.current = { time: now, side };
@@ -270,12 +269,12 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       {!hasFirstFrame ? <PosterBackground item={item} /> : null}
       {status === "error" ? (
         <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center px-8" pointerEvents="none">
-          <Text className="text-center text-sm font-semibold text-white">No se pudo reproducir este short</Text>
+          <Text className="text-center text-sm font-semibold text-white">{TEXTS.shorts.playError}</Text>
         </View>
       ) : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Mantener presionado para pausar. Doble toque a los lados para adelantar o retroceder"
+        accessibilityLabel={TEXTS.shorts.holdToPauseA11y}
         accessibilityState={{ disabled: !shouldPlay }}
         onPress={handlePress}
         onPressIn={handlePressIn}
@@ -293,7 +292,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       ) : null}
       <View
         accessibilityRole="adjustable"
-        accessibilityLabel="Buscar en el video"
+        accessibilityLabel={TEXTS.shorts.seekBarA11y}
         accessibilityValue={{
           min: 0,
           max: 100,
@@ -331,19 +330,18 @@ export function ShortItem({
   onEnded,
 }: ShortItemProps) {
   const showPlayer = isInWindow && item.available;
-  const badges: string[] = ["Short"];
+  const badges: string[] = [TEXTS.kinds.short];
   if (item.durationSecs !== null) {
     badges.push(formatClock(item.durationSecs));
   }
   if (item.nsfw) {
-    badges.push("NSFW");
+    badges.push(TEXTS.common.nsfw);
   }
-  const watchLabel = WATCH_LABELS[item.watchStatus];
-  if (watchLabel) {
-    badges.push(watchLabel);
+  if (item.watchStatus !== "none") {
+    badges.push(TEXTS.watchStatus[item.watchStatus]);
   }
   if (item.progressPct > 0) {
-    badges.push(`${Math.round(item.progressPct)}% visto`);
+    badges.push(TEXTS.common.percentSeen(item.progressPct));
   }
   for (const tag of item.tags.slice(0, 2)) {
     badges.push(tag);
@@ -365,7 +363,7 @@ export function ShortItem({
       {!item.available ? (
         <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center" pointerEvents="none">
           <Text className="rounded-md bg-neutral-950/80 px-3 py-1.5 text-sm font-semibold text-white">
-            No disponible
+            {TEXTS.common.unavailable}
           </Text>
         </View>
       ) : null}

@@ -1,5 +1,6 @@
 import { ScrollView, Text, View } from "react-native";
 import { Chip } from "@/components/ui/chip";
+import { TEXTS } from "@/config/texts";
 import type { Tag } from "@/utils/api";
 
 export interface TagChipsProps {
@@ -18,7 +19,7 @@ export function TagChips({ tags, selected, onSelect }: TagChipsProps) {
   return (
     <View className="gap-1.5">
       <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-        Etiquetas
+        {TEXTS.common.tagsLabel}
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {visible.map((tag) => (

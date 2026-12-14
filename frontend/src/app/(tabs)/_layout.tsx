@@ -1,6 +1,7 @@
 import { Tabs } from "expo-router/js-tabs";
 import { useColorScheme } from "nativewind";
 import { Text } from "react-native";
+import { TEXTS } from "@/config/texts";
 import { cn } from "@/utils/cn";
 
 interface TabIconProps {
@@ -35,21 +36,21 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Biblioteca",
+          title: TEXTS.tabs.library,
           tabBarIcon: ({ focused }) => <TabIcon symbol="🎬" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="shorts"
         options={{
-          title: "Shorts",
+          title: TEXTS.tabs.shorts,
           tabBarIcon: ({ focused }) => <TabIcon symbol="⚡" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
-          title: "Ajustes",
+          title: TEXTS.tabs.settings,
           tabBarIcon: ({ focused }) => <TabIcon symbol="⚙️" focused={focused} />,
         }}
       />

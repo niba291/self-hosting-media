@@ -11,29 +11,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Loading } from "@/components/ui/loading";
 import { useMediaDetail } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
-import {
-  mediaBannerUrl,
-  mediaThumbnailUrl,
-  type MediaKind,
-  type MediaSummary,
-  type WatchStatePatch,
-  type WatchStatus,
-} from "@/utils/api";
+import { TEXTS } from "@/config/texts";
+import { mediaBannerUrl, mediaThumbnailUrl, type MediaSummary, type WatchStatePatch } from "@/utils/api";
 import { formatDuration, formatYear } from "@/utils/format";
-
-const KIND_LABELS: Record<MediaKind, string> = {
-  movie: "Película",
-  series: "Serie",
-  anime: "Anime",
-  short: "Short",
-};
-
-const STATUS_LABELS: Record<WatchStatus, string> = {
-  none: "Sin ver",
-  watching: "Viendo",
-  watched: "Visto",
-  dropped: "Abandonado",
-};
 
 function parseMediaId(raw: string | string[] | undefined): number | null {
   const value = Array.isArray(raw) ? raw[0] : raw;
@@ -109,7 +89,7 @@ interface EpisodeRowProps {
 function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const progress = Math.min(100, Math.max(0, episode.progressPct));
-  const numberLabel = episode.episodeNumber !== null ? `E${episode.episodeNumber}` : "Episodio";
+  const numberLabel = episode.episodeNumber !== null ? `E${episode.episodeNumber}` : TEXTS.detail.episodeFallbackLabel;
 
   return (
     <Pressable
@@ -142,11 +122,11 @@ function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
           <Text className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{numberLabel}</Text>
           {episode.watchStatus !== "none" ? (
             <Text className="text-xs font-medium text-blue-600 dark:text-blue-400">
-              {STATUS_LABELS[episode.watchStatus]}
+              {TEXTS.watchStatus[episode.watchStatus]}
             </Text>
           ) : null}
           {!episode.available ? (
-            <Text className="text-xs font-medium text-red-600 dark:text-red-400">No disponible</Text>
+            <Text className="text-xs font-medium text-red-600 dark:text-red-400">{TEXTS.common.unavailable}</Text>
           ) : null}
         </View>
         <Text numberOfLines={2} className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
@@ -159,7 +139,7 @@ function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
             </Text>
           ) : null}
           {progress > 0 ? (
-            <Text className="text-xs text-neutral-500 dark:text-neutral-400">{`${Math.round(progress)}% visto`}</Text>
+            <Text className="text-xs text-neutral-500 dark:text-neutral-400">{TEXTS.common.percentSeen(progress)}</Text>
           ) : null}
         </View>
         {progress > 0 ? (
@@ -201,7 +181,7 @@ export default function MediaDetailScreen() {
 
   const header = (
     <Button variant="secondary" size="sm" className="self-start" onPress={goBack}>
-      Volver
+      {TEXTS.common.back}
     </Button>
   );
 
@@ -211,8 +191,8 @@ export default function MediaDetailScreen() {
         <View className="flex-1 gap-4 p-4">
           {header}
           <EmptyState
-            title="Enlace no válido"
-            description="El identificador de este contenido no es válido."
+            title={TEXTS.detail.invalidLinkTitle}
+            description={TEXTS.detail.invalidLinkDescription}
           />
         </View>
       </SafeAreaView>
@@ -225,7 +205,7 @@ export default function MediaDetailScreen() {
         <View className="flex-1 gap-4 p-4">
           {header}
           <View className="aspect-video w-full rounded-xl bg-neutral-200 dark:bg-neutral-800" />
-          <Loading message="Cargando detalle…" />
+          <Loading message={TEXTS.detail.loadingDetail} />
         </View>
       </SafeAreaView>
     );
@@ -235,13 +215,13 @@ export default function MediaDetailScreen() {
     const message =
       detailQuery.error instanceof Error
         ? detailQuery.error.message
-        : "Revisá que el backend esté disponible e intentá de nuevo.";
+        : TEXTS.common.backendUnavailable;
     return (
       <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]}>
         <View className="flex-1 gap-4 p-4">
           {header}
           <EmptyState
-            title="No se pudo cargar el detalle"
+            title={TEXTS.detail.loadErrorTitle}
             description={message}
             action={
               <View className="flex-row gap-2">
@@ -252,10 +232,10 @@ export default function MediaDetailScreen() {
                   loading={detailQuery.isFetching}
                   disabled={detailQuery.isFetching}
                 >
-                  Reintentar
+                  {TEXTS.common.retry}
                 </Button>
                 <Button variant="secondary" onPress={goBack}>
-                  Volver
+                  {TEXTS.common.back}
                 </Button>
               </View>
             }
@@ -278,7 +258,7 @@ export default function MediaDetailScreen() {
     detail.watchState.positionSecs > 0 &&
     knownDuration !== null &&
     detail.watchState.positionSecs < knownDuration * 0.95;
-  const verLabel = status === "watched" ? "Ver de nuevo" : canResume ? "Continuar viendo" : "Ver";
+  const verLabel = status === "watched" ? TEXTS.detail.watchAgain : canResume ? TEXTS.detail.continueWatching : TEXTS.detail.watch;
 
   const handlePatch = (action: string, body: WatchStatePatch) => {
     setPendingAction(action);
@@ -298,7 +278,7 @@ export default function MediaDetailScreen() {
     }
     setExternalError(null);
     void openBrowserAsync(url).catch(() => {
-      setExternalError("No se pudo abrir el enlace externo.");
+      setExternalError(TEXTS.detail.externalOpenError);
     });
   };
 
@@ -317,31 +297,31 @@ export default function MediaDetailScreen() {
           <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{detail.title}</Text>
           {detail.episodeNumber !== null && detail.parentId !== null ? (
             <Text className="text-sm text-neutral-500 dark:text-neutral-400">
-              {`Episodio ${detail.episodeNumber}`}
+              {TEXTS.detail.episodeLabel(detail.episodeNumber)}
             </Text>
           ) : null}
           <View className="flex-row flex-wrap gap-1.5">
-            <Badge label={KIND_LABELS[detail.kind]} />
+            <Badge label={TEXTS.kinds[detail.kind]} />
             {detail.year !== null ? <Badge label={formatYear(detail.year)} /> : null}
             {!detail.isContainer && detail.durationSecs !== null ? (
               <Badge label={formatDuration(detail.durationSecs)} />
             ) : null}
             {detail.isContainer ? (
               <Badge
-                label={`${detail.episodes.length} ${detail.episodes.length === 1 ? "episodio" : "episodios"}`}
+                label={TEXTS.detail.episodesCount(detail.episodes.length)}
               />
             ) : null}
-            <Badge label={STATUS_LABELS[status]} />
-            {favorite ? <Badge label="Favorito" /> : null}
-            {detail.nsfw ? <Badge label="NSFW" /> : null}
-            {!detail.available ? <Badge label="No disponible" /> : null}
+            <Badge label={TEXTS.watchStatus[status]} />
+            {favorite ? <Badge label={TEXTS.detail.favoriteBadge} /> : null}
+            {detail.nsfw ? <Badge label={TEXTS.common.nsfw} /> : null}
+            {!detail.available ? <Badge label={TEXTS.common.unavailable} /> : null}
           </View>
           {progress > 0 ? (
             <View className="gap-1">
               <View className="h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
                 <View className="h-1.5 bg-blue-500" style={{ width: `${progress}%` }} />
               </View>
-              <Text className="text-xs text-neutral-500 dark:text-neutral-400">{`${Math.round(progress)}% visto`}</Text>
+              <Text className="text-xs text-neutral-500 dark:text-neutral-400">{TEXTS.common.percentSeen(progress)}</Text>
             </View>
           ) : null}
         </View>
@@ -362,16 +342,19 @@ export default function MediaDetailScreen() {
                 <Button onPress={() => setPlayerStarted(true)}>{verLabel}</Button>
                 {canResume && knownDuration !== null ? (
                   <Text className="text-center text-xs text-neutral-500 dark:text-neutral-400">
-                    {`Vas en ${formatDuration(detail.watchState.positionSecs)} de ${formatDuration(knownDuration)}`}
+                    {TEXTS.detail.resumeAt(
+                      formatDuration(detail.watchState.positionSecs),
+                      formatDuration(knownDuration),
+                    )}
                   </Text>
                 ) : null}
               </View>
             )
           ) : (
             <Card className="gap-1">
-              <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">No disponible</Text>
+              <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.common.unavailable}</Text>
               <Text className="text-sm text-neutral-600 dark:text-neutral-400">
-                Este contenido ya no está disponible en el servidor.
+                {TEXTS.detail.unavailableDescription}
               </Text>
             </Card>
           )
@@ -379,17 +362,17 @@ export default function MediaDetailScreen() {
 
         <View className="gap-1">
           <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            Sinopsis
+            {TEXTS.detail.synopsisLabel}
           </Text>
           <Text className="text-sm leading-5 text-neutral-700 dark:text-neutral-200">
-            {detail.description ?? "Sin descripción."}
+            {detail.description ?? TEXTS.detail.noDescription}
           </Text>
         </View>
 
         {detail.tags.length > 0 ? (
           <View className="gap-2">
             <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-              Etiquetas
+              {TEXTS.common.tagsLabel}
             </Text>
             <View className="flex-row flex-wrap gap-1.5">
               {detail.tags.map((tag) => (
@@ -406,7 +389,7 @@ export default function MediaDetailScreen() {
 
         <View className="gap-2">
           <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            Tu estado
+            {TEXTS.detail.statusSectionLabel}
           </Text>
           <View className="flex-row flex-wrap gap-2">
             <Button
@@ -418,7 +401,7 @@ export default function MediaDetailScreen() {
                 handlePatch("watch-status", { status: status === "watched" ? "none" : "watched" })
               }
             >
-              {status === "watched" ? "Quitar visto" : "Marcar visto"}
+              {status === "watched" ? TEXTS.detail.unmarkSeen : TEXTS.detail.markSeen}
             </Button>
             <Button
               size="sm"
@@ -427,7 +410,7 @@ export default function MediaDetailScreen() {
               loading={pendingAction === "favorite"}
               onPress={() => handlePatch("favorite", { favorite: !favorite })}
             >
-              {favorite ? "♥ Quitar favorito" : "♡ Favorito"}
+              {favorite ? TEXTS.detail.favoriteRemove : TEXTS.detail.favoriteAdd}
             </Button>
             <Button
               size="sm"
@@ -438,12 +421,12 @@ export default function MediaDetailScreen() {
                 handlePatch("dropped", { status: status === "dropped" ? "none" : "dropped" })
               }
             >
-              {status === "dropped" ? "Quitar abandonado" : "Abandonado"}
+              {status === "dropped" ? TEXTS.detail.droppedRemove : TEXTS.detail.droppedAdd}
             </Button>
           </View>
           {patchMutation.isError ? (
             <Text className="text-xs text-red-600 dark:text-red-400">
-              No se pudo guardar el cambio. Intentá de nuevo.
+              {TEXTS.detail.saveError}
             </Text>
           ) : null}
         </View>
@@ -453,17 +436,17 @@ export default function MediaDetailScreen() {
             {nsfwWarningVisible ? (
               <Card>
                 <Text className="text-sm text-neutral-700 dark:text-neutral-200">
-                  Contenido para adultos — se abrirá el enlace externo.
+                  {TEXTS.detail.nsfwExternalWarning}
                 </Text>
               </Card>
             ) : null}
             <View className="flex-row flex-wrap gap-2">
               <Button variant="secondary" size="sm" onPress={handleOpenRating}>
-                {nsfwWarningVisible ? "Abrir enlace externo" : "Ver calificación externa"}
+                {nsfwWarningVisible ? TEXTS.detail.openExternal : TEXTS.detail.viewExternalRating}
               </Button>
               {nsfwWarningVisible ? (
                 <Button variant="ghost" size="sm" onPress={() => setNsfwWarningVisible(false)}>
-                  Cancelar
+                  {TEXTS.common.cancel}
                 </Button>
               ) : null}
             </View>
@@ -475,11 +458,11 @@ export default function MediaDetailScreen() {
 
         {detail.isContainer ? (
           <View className="gap-2">
-            <Text className="text-lg font-bold text-neutral-900 dark:text-neutral-50">Episodios</Text>
+            <Text className="text-lg font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.detail.episodesTitle}</Text>
             {detail.episodes.length === 0 ? (
               <EmptyState
-                title="Sin episodios"
-                description="Este contenido todavía no tiene episodios disponibles."
+                title={TEXTS.detail.noEpisodesTitle}
+                description={TEXTS.detail.noEpisodesDescription}
               />
             ) : (
               detail.episodes.map((episode) => (
