@@ -15,7 +15,7 @@ RUN cargo build --release --locked
 FROM debian:bookworm-slim
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl \
+    && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl gosu \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --system --create-home --home-dir /home/app --shell /usr/sbin/nologin app \
@@ -23,10 +23,11 @@ RUN useradd --system --create-home --home-dir /home/app --shell /usr/sbin/nologi
     && chown app:app /data
 
 COPY --from=builder /app/target/release/backend /usr/local/bin/backend
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
-USER app
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 EXPOSE 8080
 
-ENTRYPOINT ["/usr/local/bin/backend"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD []
