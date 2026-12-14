@@ -74,7 +74,7 @@ export function useScan() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (full: boolean) => scan(full),
+    mutationFn: (full: boolean) => scan(full, { timeoutMs: 600_000 }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["media"] });
       void queryClient.invalidateQueries({ queryKey: ["tags"] });
