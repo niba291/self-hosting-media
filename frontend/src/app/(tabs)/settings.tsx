@@ -12,8 +12,7 @@ import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
-import { useScan } from "@/hooks/use-media";
-import { ApiError, getHealth, scanStatus } from "@/utils/api";
+import { ApiError, getHealth } from "@/utils/api";
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -23,17 +22,6 @@ function errorMessage(error: unknown): string {
     return error.message;
   }
   return TEXTS.common.unexpectedError;
-}
-
-function formatDate(value: string | null): string {
-  if (value === null) {
-    return "—";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return date.toLocaleString("es-AR");
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -54,24 +42,8 @@ export default function SettingsScreen() {
     retry: false,
   });
 
-  const scanStatusQuery = useQuery({
-    queryKey: ["scan", "status"],
-    queryFn: () => scanStatus(),
-    retry: false,
-  });
-
-  const scanMutation = useScan();
   const { shuffleShorts, setShuffleShorts, showNsfw, setShowNsfw } = useAppPreferences();
   const tabSwipe = useHorizontalTabSwipe();
-  const lastRun = scanStatusQuery.data?.lastRun ?? null;
-
-  const handleScan = (full: boolean) => {
-    scanMutation.mutate(full, {
-      onSuccess: () => {
-        void scanStatusQuery.refetch();
-      },
-    });
-  };
 
   return (
     <AnimatedScreen>
@@ -127,60 +99,6 @@ export default function SettingsScreen() {
 
         <Card className="gap-3">
           <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.librarySection}</Text>
-          <Button loading={scanMutation.isPending} onPress={() => handleScan(false)}>
-            {TEXTS.settings.scanLibrary}
-          </Button>
-          <Button variant="secondary" loading={scanMutation.isPending} onPress={() => handleScan(true)}>
-            {TEXTS.settings.scanFull}
-          </Button>
-
-          {scanMutation.isPending ? (
-            <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.settings.scanning}</Text>
-          ) : scanMutation.isError ? (
-            <Text className="text-sm text-red-600 dark:text-red-400">
-              {TEXTS.settings.scanFailed(errorMessage(scanMutation.error))}
-            </Text>
-          ) : scanMutation.isSuccess && scanMutation.data ? (
-            <Text className="text-sm text-neutral-600 dark:text-neutral-400">
-              {TEXTS.settings.scanFinished(scanMutation.data)}
-            </Text>
-          ) : null}
-
-          <Text className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.lastScanLabel}</Text>
-
-          {scanStatusQuery.isPending ? (
-            <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.settings.checkingLastScan}</Text>
-          ) : scanStatusQuery.isError ? (
-            <View className="gap-2">
-              <Text className="text-sm text-red-600 dark:text-red-400">
-                {TEXTS.settings.lastScanError} {errorMessage(scanStatusQuery.error)}
-              </Text>
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={scanStatusQuery.isFetching}
-                onPress={() => void scanStatusQuery.refetch()}
-              >
-                {TEXTS.common.retry}
-              </Button>
-            </View>
-          ) : lastRun === null ? (
-            <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.settings.notScannedYet}</Text>
-          ) : (
-            <View className="gap-2">
-              {scanStatusQuery.data?.running ? (
-                <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.settings.scanRunning}</Text>
-              ) : null}
-              <Row label={TEXTS.settings.dateLabel} value={formatDate(lastRun.endedAt ?? lastRun.startedAt)} />
-              <Row label={TEXTS.settings.foundLabel} value={String(lastRun.found)} />
-              <Row label={TEXTS.settings.createdLabel} value={String(lastRun.created)} />
-              <Row label={TEXTS.settings.updatedLabel} value={String(lastRun.updated)} />
-              <Row label={TEXTS.settings.missingLabel} value={String(lastRun.missing)} />
-              <Row label={TEXTS.settings.errorsLabel} value={String(lastRun.errors)} />
-              {lastRun.message ? <Row label={TEXTS.settings.messageLabel} value={lastRun.message} /> : null}
-            </View>
-          )}
-
           <View className="flex-row items-center justify-between gap-3">
             <View className="flex-1 gap-1">
               <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">

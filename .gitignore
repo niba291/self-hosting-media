@@ -54,3 +54,8 @@ data/
 target/
 
 AGENTS.md
+agents.md
+
+/dist
+
+frontend/.gitignore

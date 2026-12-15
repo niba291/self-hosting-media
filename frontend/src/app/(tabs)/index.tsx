@@ -18,7 +18,7 @@ import { TagChips } from "@/components/media/tag-chips";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
-import { useContinueWatching, useMediaList, useScan } from "@/hooks/use-media";
+import { useContinueWatching, useMediaList } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { ApiError } from "@/utils/api";
@@ -39,7 +39,6 @@ export default function HomeScreen() {
   const mediaQuery = useMediaList({ tag, nsfw: showNsfw ? "include" : "exclude" });
   const tagsQuery = useTags();
   const continueQuery = useContinueWatching();
-  const scanMutation = useScan();
 
   const openMedia = (id: number) => {
     router.push({ pathname: "/media/[id]", params: { id: String(id) } });
@@ -100,25 +99,6 @@ export default function HomeScreen() {
     <EmptyState
       title={TEXTS.library.emptyTitle}
       description={TEXTS.library.emptyDescription}
-      action={
-        <View className="items-center gap-2">
-          <Button
-            onPress={() => {
-              scanMutation.mutate(false);
-            }}
-            loading={scanMutation.isPending}
-            disabled={scanMutation.isPending}
-          >
-            {scanMutation.isPending ? TEXTS.library.scanning : TEXTS.library.scanLibrary}
-          </Button>
-          {scanMutation.isError ? (
-            <Text className="text-xs text-red-600 dark:text-red-400">{TEXTS.library.scanError}</Text>
-          ) : null}
-          {scanMutation.isSuccess ? (
-            <Text className="text-xs text-neutral-500 dark:text-neutral-400">{TEXTS.library.scanDone}</Text>
-          ) : null}
-        </View>
-      }
     />
   );
 

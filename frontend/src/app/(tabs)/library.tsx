@@ -21,7 +21,7 @@ import { TEXTS } from "@/config/texts";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useAppPreferences } from "@/context/app-preferences";
-import { useLibraryFolders, useLibraryList, useScan, type LibraryFilters } from "@/hooks/use-media";
+import { useLibraryFolders, useLibraryList, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
 
@@ -65,7 +65,6 @@ export default function LibraryScreen() {
   const mediaQuery = useLibraryList(filters);
   const foldersQuery = useLibraryFolders(nsfwFilter);
   const tagsQuery = useTags();
-  const scanMutation = useScan();
   const tabSwipe = useHorizontalTabSwipe();
 
   const hasActiveFilters =
@@ -178,25 +177,6 @@ export default function LibraryScreen() {
     <EmptyState
       title={TEXTS.library.emptyTitle}
       description={TEXTS.library.emptyDescription}
-      action={
-        <View className="items-center gap-2">
-          <Button
-            onPress={() => {
-              scanMutation.mutate(false);
-            }}
-            loading={scanMutation.isPending}
-            disabled={scanMutation.isPending}
-          >
-            {scanMutation.isPending ? TEXTS.library.scanning : TEXTS.library.scanLibrary}
-          </Button>
-          {scanMutation.isError ? (
-            <Text className="text-xs text-red-600 dark:text-red-400">{TEXTS.library.scanError}</Text>
-          ) : null}
-          {scanMutation.isSuccess ? (
-            <Text className="text-xs text-neutral-500 dark:text-neutral-400">{TEXTS.library.scanDone}</Text>
-          ) : null}
-        </View>
-      }
     />
   );
 
