@@ -144,6 +144,8 @@ pub fn walk(
     let mut rooted_seasons: HashMap<usize, Option<i64>> = HashMap::new();
     // `folders/peliculas/<movie>/…`: one movie per folder, titled by the folder.
     let mut movie_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    // `folders/<folder>/…` files sitting directly in a one-level folder.
+    let mut one_level_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     // Shorts/videos belonging to one collection folder (e.g. every "kiriko"
     // file under folders/overwatch/kiriko/…, folders/shorts/kiriko/… or
     // folders/videos/kiriko/…) pool together and parent to a single folder
@@ -256,8 +258,8 @@ pub fn walk(
         let root = inference::series_root(&raw.directory, &file_stem(&raw.relative));
         if root.is_none() {
             match inference::direct_folders_layout(&raw.directory) {
-                Some(inference::DirectFolder::Movie(folder)) => {
-                    movie_groups.entry(folder).or_default().push(index);
+                Some(inference::DirectFolder::OneLevel(folder)) => {
+                    one_level_groups.entry(folder).or_default().push(index);
                     continue;
                 }
                 Some(inference::DirectFolder::Collection { path, key }) => {
@@ -322,9 +324,6 @@ pub fn walk(
 
     for (folder, indices) in movie_groups {
         let name = folder.rsplit('/').next().unwrap_or(folder.as_str());
-        let (title, folder_year) = inference::title_and_year(name);
-        // The largest file carries the movie; any other file in the folder
-        // (extras, alternate versions) stays a standalone video.
         let mut sorted = indices;
         sorted.sort_by(|left, right| {
             raw_files[*right]
@@ -335,27 +334,41 @@ pub fn walk(
         for (position, index) in sorted.iter().enumerate() {
             let raw = &raw_files[*index];
             if position == 0 {
-                let generic = [
-                    "movie",
-                    "movies",
-                    "pelicula",
-                    "peliculas",
-                    "video",
-                    "videos",
-                    "file",
-                    "new",
-                    "misc",
-                ]
-                .contains(&inference::normalize_segment(name).as_str());
-                let override_title = if generic || title.is_empty() {
-                    None
-                } else {
-                    Some((title.clone(), folder_year))
-                };
+                let override_title = folder_title_override(name);
                 files.push(movie_file(raw, override_title));
             } else {
                 files.push(video_file(raw));
             }
+        }
+    }
+
+    for (folder, indices) in one_level_groups {
+        let name = folder.rsplit('/').next().unwrap_or(folder.as_str());
+        if indices.len() == 1 {
+            let raw = &raw_files[indices[0]];
+            match inference::standalone_kind(raw.duration_secs) {
+                Kind::Short => files.push(short_file(raw)),
+                _ => files.push(movie_file(raw, folder_title_override(name))),
+            }
+            continue;
+        }
+        let all_short = indices.iter().all(|&index| {
+            inference::standalone_kind(raw_files[index].duration_secs) == Kind::Short
+        });
+        let (title, year) = inference::title_and_year(name);
+        containers.push(FoundContainer {
+            path: folder.clone(),
+            kind: if all_short { Kind::Short } else { Kind::Video },
+            title,
+            year,
+        });
+        for index in indices {
+            let raw = &raw_files[index];
+            let kind = match inference::standalone_kind(raw.duration_secs) {
+                Kind::Short => Kind::Short,
+                _ => Kind::Video,
+            };
+            files.push(standalone_file(raw, kind, Some(folder.clone())));
         }
     }
 
@@ -449,6 +462,27 @@ fn file_stem(relative: &str) -> String {
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+fn folder_title_override(name: &str) -> Option<(String, Option<i64>)> {
+    let (title, year) = inference::title_and_year(name);
+    let generic = [
+        "movie",
+        "movies",
+        "pelicula",
+        "peliculas",
+        "video",
+        "videos",
+        "file",
+        "new",
+        "misc",
+    ]
+    .contains(&inference::normalize_segment(name).as_str());
+    if generic || title.is_empty() {
+        None
+    } else {
+        Some((title, year))
+    }
 }
 
 fn short_file(raw: &RawFile) -> FoundFile {

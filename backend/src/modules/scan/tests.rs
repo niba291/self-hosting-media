@@ -533,12 +533,26 @@ async fn scan_assigns_path_tags_and_preserves_existing_tags() {
         .execute(&env.pool)
         .await
         .expect("auto tags should be cleared");
-    sqlx::query("INSERT INTO media_tags (media_id, tag_id) VALUES (?, ?)")
+    sqlx::query("INSERT INTO media_tags (media_id, tag_id, source) VALUES (?, ?, 'manual')")
         .bind(clip.id)
         .bind(manual_id)
         .execute(&env.pool)
         .await
         .expect("manual link should be created");
+    sqlx::query("INSERT INTO tags (name) VALUES ('viejo')")
+        .execute(&env.pool)
+        .await
+        .expect("stale tag should be created");
+    let stale_id: i64 = sqlx::query_scalar("SELECT id FROM tags WHERE name = 'viejo'")
+        .fetch_one(&env.pool)
+        .await
+        .expect("stale tag should exist");
+    sqlx::query("INSERT INTO media_tags (media_id, tag_id, source) VALUES (?, ?, 'auto')")
+        .bind(clip.id)
+        .bind(stale_id)
+        .execute(&env.pool)
+        .await
+        .expect("stale auto link should be created");
 
     run_scan(&env.state, false)
         .await
@@ -552,7 +566,14 @@ async fn scan_assigns_path_tags_and_preserves_existing_tags() {
     .fetch_all(&env.pool)
     .await
     .expect("tags after rescan should load");
-    assert_eq!(after, vec!["favorito".to_string()]);
+    assert_eq!(
+        after,
+        vec![
+            "favorito".to_string(),
+            "furina".to_string(),
+            "genshinImpact".to_string()
+        ]
+    );
 }
 
 #[tokio::test]
@@ -1027,6 +1048,99 @@ async fn scan_indexes_direct_folder_structure() {
     assert_eq!(short_episode.parent_id, Some(short_series.id));
     assert_eq!(short_episode.season_number, Some(2));
     assert_eq!(short_episode.episode_number, Some(1));
+}
+
+#[tokio::test]
+async fn scan_one_level_folder_rule_uses_file_count() {
+    let env = setup().await;
+    write_file(
+        &env.media_root,
+        "folders/Mi.Pelicula.2021/feature.mp4",
+        b"movie",
+    );
+    write_file(&env.media_root, "folders/creador/clip1.mp4", b"clip one");
+    write_file(&env.media_root, "folders/creador/clip2.mp4", b"clip two");
+
+    run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+
+    let movie = fetch_media(&env.pool, "folders/Mi.Pelicula.2021/feature.mp4").await;
+    assert_eq!(movie.kind, "movie");
+    assert_eq!(movie.title, "Mi Pelicula");
+    assert_eq!(movie.year, Some(2021));
+    assert_eq!(movie.parent_id, None);
+    assert_eq!(movie.is_container, 0);
+
+    let container = fetch_media(&env.pool, "folders/creador").await;
+    assert_eq!(container.is_container, 1);
+    assert_eq!(container.kind, "video");
+    assert_eq!(container.title, "creador");
+    for path in ["folders/creador/clip1.mp4", "folders/creador/clip2.mp4"] {
+        let clip = fetch_media(&env.pool, path).await;
+        assert_eq!(clip.parent_id, Some(container.id));
+        assert_eq!(clip.kind, "video");
+        assert_eq!(clip.is_container, 0);
+    }
+}
+
+#[tokio::test]
+async fn scan_one_level_folder_short_videos_stay_shorts() {
+    if !media_tools_available() {
+        return;
+    }
+    let env = setup().await;
+    write_real_video(&env.media_root, "folders/un_solo/clip.mp4");
+    write_real_video(&env.media_root, "folders/varios/clip1.mp4");
+    write_real_video(&env.media_root, "folders/varios/clip2.mp4");
+
+    let response = run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+    assert_eq!(response.errors, 0);
+
+    let solo = fetch_media(&env.pool, "folders/un_solo/clip.mp4").await;
+    assert_eq!(solo.kind, "short");
+    assert_eq!(solo.parent_id, None);
+
+    let container = fetch_media(&env.pool, "folders/varios").await;
+    assert_eq!(container.is_container, 1);
+    assert_eq!(container.kind, "short");
+    for path in ["folders/varios/clip1.mp4", "folders/varios/clip2.mp4"] {
+        let clip = fetch_media(&env.pool, path).await;
+        assert_eq!(clip.parent_id, Some(container.id));
+        assert_eq!(clip.kind, "short");
+    }
+}
+
+#[tokio::test]
+async fn scan_resolution_suffix_does_not_create_series() {
+    let env = setup().await;
+    write_file(
+        &env.media_root,
+        "folders/x/[savetwt.com] couchpanda - 2057033736072339690 - 854x480.mp4",
+        b"clip one",
+    );
+    write_file(&env.media_root, "folders/x/otro.mp4", b"clip two");
+
+    run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+
+    let container = fetch_media(&env.pool, "folders/x").await;
+    assert_eq!(container.is_container, 1);
+    assert_eq!(container.kind, "video");
+    assert_eq!(container.title, "x");
+
+    let clip = fetch_media(
+        &env.pool,
+        "folders/x/[savetwt.com] couchpanda - 2057033736072339690 - 854x480.mp4",
+    )
+    .await;
+    assert_eq!(clip.kind, "video");
+    assert_eq!(clip.parent_id, Some(container.id));
+    assert_eq!(clip.season_number, None);
+    assert_eq!(clip.episode_number, None);
 }
 
 #[tokio::test]

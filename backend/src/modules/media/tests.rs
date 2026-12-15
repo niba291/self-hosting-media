@@ -828,6 +828,12 @@ async fn patch_updates_fields_and_replaces_tags() {
         .await
         .expect("links should count");
     assert_eq!(links, 1);
+    let sources: Vec<String> =
+        sqlx::query_scalar("SELECT source FROM media_tags WHERE media_id = 1")
+            .fetch_all(&app.pool)
+            .await
+            .expect("sources should load");
+    assert_eq!(sources, vec!["manual".to_string()]);
 
     let (status, body) = app.get("/api/tags").await;
     assert_eq!(status, StatusCode::OK);

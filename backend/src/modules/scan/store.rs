@@ -238,13 +238,10 @@ async fn ensure_path_tags(
     media_id: i64,
     directory: &str,
 ) -> Result<(), sqlx::Error> {
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_tags WHERE media_id = ?")
+    sqlx::query("DELETE FROM media_tags WHERE media_id = ? AND source = 'auto'")
         .bind(media_id)
-        .fetch_one(&mut **transaction)
+        .execute(&mut **transaction)
         .await?;
-    if count > 0 {
-        return Ok(());
-    }
     for tag in inference::path_tags(directory) {
         sqlx::query("INSERT OR IGNORE INTO tags (name) VALUES (?)")
             .bind(&tag)
@@ -254,11 +251,13 @@ async fn ensure_path_tags(
             .bind(&tag)
             .fetch_one(&mut **transaction)
             .await?;
-        sqlx::query("INSERT OR IGNORE INTO media_tags (media_id, tag_id) VALUES (?, ?)")
-            .bind(media_id)
-            .bind(tag_id)
-            .execute(&mut **transaction)
-            .await?;
+        sqlx::query(
+            "INSERT OR IGNORE INTO media_tags (media_id, tag_id, source) VALUES (?, ?, 'auto')",
+        )
+        .bind(media_id)
+        .bind(tag_id)
+        .execute(&mut **transaction)
+        .await?;
     }
     Ok(())
 }

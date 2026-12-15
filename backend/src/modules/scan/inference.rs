@@ -31,7 +31,7 @@ pub enum FolderCategory {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DirectFolder {
     Loose,
-    Movie(String),
+    OneLevel(String),
     Collection { path: String, key: String },
 }
 
@@ -73,7 +73,7 @@ pub fn direct_folders_layout(directory: &str) -> Option<DirectFolder> {
     let rest = &segments[1..];
     match rest.len() {
         0 => Some(DirectFolder::Loose),
-        1 => Some(DirectFolder::Movie(format!("folders/{}", rest[0]))),
+        1 => Some(DirectFolder::OneLevel(format!("folders/{}", rest[0]))),
         _ => Some(DirectFolder::Collection {
             path: format!("folders/{}/{}", rest[0], rest[1]),
             key: normalize_segment(rest[1]),
@@ -527,7 +527,9 @@ fn find_numeric_season_episode_pair(characters: &[char]) -> Option<(i64, i64)> {
             }
             let season = digits_to_number(&characters[season_start..index])?;
             let episode = digits_to_number(&characters[index + 1..cursor])?;
-            return Some((season, episode));
+            if season <= 99 && episode <= 999 {
+                return Some((season, episode));
+            }
         }
         index += 1;
     }
@@ -738,7 +740,7 @@ mod tests {
         assert_eq!(folder_category("folders"), None);
         assert_eq!(
             direct_folders_layout("folders/residentEvil0"),
-            Some(DirectFolder::Movie("folders/residentEvil0".to_string()))
+            Some(DirectFolder::OneLevel("folders/residentEvil0".to_string()))
         );
         assert_eq!(
             direct_folders_layout("folders/overwatch/kiriko/asmr"),
@@ -763,5 +765,16 @@ mod tests {
         assert_eq!(episode_number("07 - Pilot"), Some(7));
         assert_eq!(episode_number("Pilot"), None);
         assert_eq!(episode_number("Some Show"), None);
+        assert_eq!(
+            episode_number("[savetwt.com] couchpanda - 2057033736072339690 - 854x480"),
+            None
+        );
+        assert_eq!(
+            season_number("[savetwt.com] couchpanda - 2057033736072339690 - 854x480"),
+            None
+        );
+        assert!(!has_episode_marker(
+            "[savetwt.com] couchpanda - 2057033736072339690 - 854x480"
+        ));
     }
 }

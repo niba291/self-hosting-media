@@ -370,11 +370,13 @@ pub async fn update(
                 .bind(name)
                 .fetch_one(&mut *transaction)
                 .await?;
-            sqlx::query("INSERT OR IGNORE INTO media_tags (media_id, tag_id) VALUES (?, ?)")
-                .bind(id)
-                .bind(tag_id)
-                .execute(&mut *transaction)
-                .await?;
+            sqlx::query(
+                "INSERT OR IGNORE INTO media_tags (media_id, tag_id, source) VALUES (?, ?, 'manual')",
+            )
+            .bind(id)
+            .bind(tag_id)
+            .execute(&mut *transaction)
+            .await?;
         }
     }
 
