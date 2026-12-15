@@ -144,10 +144,11 @@ pub fn walk(
     let mut rooted_seasons: HashMap<usize, Option<i64>> = HashMap::new();
     // `folders/peliculas/<movie>/…`: one movie per folder, titled by the folder.
     let mut movie_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    // `folders/shorts/<folder>/…` and `folders/videos/<folder>/…`: files under
-    // a named subfolder parent to that folder's container (one card per folder).
-    let mut shorts_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    let mut videos_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    // Shorts/videos belonging to one collection folder (e.g. every "kiriko"
+    // file under folders/overwatch/kiriko/…, folders/shorts/kiriko/… or
+    // folders/videos/kiriko/…) pool together and parent to a single folder
+    // container, keeping each file's own kind. One card per collection.
+    let mut pooled_groups: BTreeMap<String, Vec<PoolEntry>> = BTreeMap::new();
     // Everything else falls back to the legacy rule: a directory holding two
     // or more long files (or one that already was a container) is a series.
     let mut pending_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
@@ -155,7 +156,7 @@ pub fn walk(
     for (index, raw) in raw_files.iter().enumerate() {
         let category = inference::folder_category(&raw.directory);
 
-        // Shorts in a named subfolder group under that folder; loose shorts first.
+        // Shorts in a named subfolder join that collection's pool; loose shorts first.
         if let Some((inference::FolderCategory::Shorts, below)) = category {
             let segments: Vec<&str> = raw
                 .directory
@@ -164,7 +165,14 @@ pub fn walk(
                 .collect();
             if below < segments.len() {
                 let folder = segments[..=below].join("/");
-                shorts_groups.entry(folder).or_default().push(index);
+                pooled_groups
+                    .entry(inference::normalize_segment(segments[below]))
+                    .or_default()
+                    .push(PoolEntry {
+                        index,
+                        kind: Kind::Short,
+                        candidate: folder,
+                    });
             } else {
                 files.push(short_file(raw));
             }
@@ -192,7 +200,14 @@ pub fn walk(
                     .collect();
                 if below < segments.len() {
                     let folder = segments[..=below].join("/");
-                    videos_groups.entry(folder).or_default().push(index);
+                    pooled_groups
+                        .entry(inference::normalize_segment(segments[below]))
+                        .or_default()
+                        .push(PoolEntry {
+                            index,
+                            kind: Kind::Video,
+                            candidate: folder,
+                        });
                 } else {
                     files.push(video_file(raw));
                 }
@@ -239,9 +254,26 @@ pub fn walk(
         // under a season folder, a series/anime library root, or carrying an
         // SxxExx marker is an episode, never a short card.
         let root = inference::series_root(&raw.directory, &file_stem(&raw.relative));
-        if root.is_none() && inference::standalone_kind(raw.duration_secs) == Kind::Short {
-            files.push(short_file(raw));
-            continue;
+        if root.is_none() {
+            // Standalone shorts/videos under `folders/<collection>/…` (e.g.
+            // folders/overwatch/kiriko/asrm/…) join that collection's pool.
+            if let Some((candidate, key)) = misc_collection_folder(&raw.directory) {
+                let kind = if inference::standalone_kind(raw.duration_secs) == Kind::Short {
+                    Kind::Short
+                } else {
+                    Kind::Video
+                };
+                pooled_groups.entry(key).or_default().push(PoolEntry {
+                    index,
+                    kind,
+                    candidate,
+                });
+                continue;
+            }
+            if inference::standalone_kind(raw.duration_secs) == Kind::Short {
+                files.push(short_file(raw));
+                continue;
+            }
         }
         match root {
             Some((root, season)) => {
@@ -273,24 +305,10 @@ pub fn walk(
         }
     }
 
-    for (folder, indices) in shorts_groups {
-        grouped_folder_files(
+    for (_key, entries) in pooled_groups {
+        pooled_folder_files(
             &raw_files,
-            &folder,
-            indices,
-            Kind::Short,
-            existing_containers,
-            &mut containers,
-            &mut files,
-        );
-    }
-
-    for (folder, indices) in videos_groups {
-        grouped_folder_files(
-            &raw_files,
-            &folder,
-            indices,
-            Kind::Video,
+            entries,
             existing_containers,
             &mut containers,
             &mut files,
@@ -481,34 +499,91 @@ fn video_file(raw: &RawFile) -> FoundFile {
     }
 }
 
-/// Shorts/videos under a named folder become children of that folder's
-/// container when the folder holds at least two files (or already was a
-/// container). A lone file in a folder stays a standalone card.
-fn grouped_folder_files(
-    raw_files: &[RawFile],
-    folder: &str,
-    indices: Vec<usize>,
+struct PoolEntry {
+    index: usize,
     kind: Kind,
+    candidate: String,
+}
+
+/// Collection folder for misc paths under `folders/`: `folders/<game>/<name>`
+/// when nested deeper (`folders/overwatch/kiriko/asrm/…` → kiriko), else
+/// `folders/<name>` for files directly inside it. Returns (candidate path,
+/// pool key = normalized collection segment). Loose files on `folders/`
+/// itself have no collection.
+fn misc_collection_folder(directory: &str) -> Option<(String, String)> {
+    let segments: Vec<&str> = directory
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    if segments
+        .first()
+        .is_none_or(|first| !first.eq_ignore_ascii_case("folders"))
+    {
+        return None;
+    }
+    let rest = &segments[1..];
+    match rest.len() {
+        0 => None,
+        1 => Some((
+            format!("folders/{}", rest[0]),
+            inference::normalize_segment(rest[0]),
+        )),
+        _ => Some((
+            format!("folders/{}/{}", rest[0], rest[1]),
+            inference::normalize_segment(rest[1]),
+        )),
+    }
+}
+
+/// Pooled shorts/videos become children of one folder container when the
+/// pool holds at least two files (or a candidate already was a container).
+/// A lone pooled file stays a standalone card. The container is `video`
+/// when any child is a video, else `short`; children keep their own kind.
+fn pooled_folder_files(
+    raw_files: &[RawFile],
+    entries: Vec<PoolEntry>,
     existing_containers: &HashSet<String>,
     containers: &mut Vec<FoundContainer>,
     files: &mut Vec<FoundFile>,
 ) {
-    let grouped = indices.len() >= 2 || existing_containers.contains(folder);
+    let chosen = entries
+        .iter()
+        .map(|entry| entry.candidate.clone())
+        .min_by(|left, right| {
+            (!existing_containers.contains(left))
+                .cmp(&!existing_containers.contains(right))
+                .then_with(|| {
+                    left.matches('/')
+                        .count()
+                        .cmp(&right.matches('/').count())
+                        .then_with(|| left.cmp(right))
+                })
+        })
+        .unwrap_or_default();
+    let grouped = entries.len() >= 2
+        || entries
+            .iter()
+            .any(|entry| existing_containers.contains(&entry.candidate));
     if grouped {
-        let name = folder.rsplit('/').next().unwrap_or(folder);
+        let kind = if entries.iter().any(|entry| entry.kind == Kind::Video) {
+            Kind::Video
+        } else {
+            Kind::Short
+        };
+        let name = chosen.rsplit('/').next().unwrap_or(chosen.as_str());
         let (title, year) = inference::title_and_year(name);
         containers.push(FoundContainer {
-            path: folder.to_string(),
+            path: chosen.clone(),
             kind,
             title,
             year,
         });
     }
-    for index in indices {
+    for entry in entries {
         files.push(standalone_file(
-            &raw_files[index],
-            kind,
-            grouped.then(|| folder.to_string()),
+            &raw_files[entry.index],
+            entry.kind,
+            grouped.then(|| chosen.clone()),
         ));
     }
 }

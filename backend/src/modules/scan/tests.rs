@@ -852,6 +852,78 @@ async fn scan_parents_shorts_and_videos_to_their_folder() {
 }
 
 #[tokio::test]
+async fn scan_pools_mixed_shorts_and_videos_under_one_folder() {
+    let env = setup().await;
+    // Same collection ("kiriko") spread over misc nesting and both categories.
+    write_file(
+        &env.media_root,
+        "folders/overwatch/kiriko/asrm/short1.mp4",
+        b"dummy k1",
+    );
+    write_file(
+        &env.media_root,
+        "folders/overwatch/kiriko/asrm/short2.mp4",
+        b"dummy k2",
+    );
+    write_file(
+        &env.media_root,
+        "folders/overwatch/kiriko/long1.mkv",
+        b"dummy k3",
+    );
+    write_file(
+        &env.media_root,
+        "folders/shorts/kiriko/clip.mp4",
+        b"dummy k4",
+    );
+    write_file(
+        &env.media_root,
+        "folders/videos/kiriko/long2.mkv",
+        b"dummy k5",
+    );
+    write_file(
+        &env.media_root,
+        "folders/overwatch/other.mp4",
+        b"dummy other",
+    );
+
+    let response = run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+    assert_eq!(response.found, 6);
+
+    // Exactly one kiriko container englobes all five files.
+    let containers: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM media WHERE is_container = 1 AND (path LIKE '%kiriko%' OR title = 'kiriko')",
+    )
+    .fetch_one(&env.pool)
+    .await
+    .expect("container count should work");
+    assert_eq!(containers, 1);
+
+    let folder = fetch_media(&env.pool, "folders/overwatch/kiriko").await;
+    assert_eq!(folder.is_container, 1);
+    assert_eq!(folder.kind, "video");
+    assert_eq!(folder.title, "kiriko");
+
+    for path in [
+        "folders/overwatch/kiriko/asrm/short1.mp4",
+        "folders/overwatch/kiriko/asrm/short2.mp4",
+        "folders/overwatch/kiriko/long1.mkv",
+        "folders/shorts/kiriko/clip.mp4",
+        "folders/videos/kiriko/long2.mkv",
+    ] {
+        let file = fetch_media(&env.pool, path).await;
+        assert_eq!(file.parent_id, Some(folder.id), "path {path}");
+    }
+
+    let clip = fetch_media(&env.pool, "folders/shorts/kiriko/clip.mp4").await;
+    assert_eq!(clip.kind, "short");
+
+    let other = fetch_media(&env.pool, "folders/overwatch/other.mp4").await;
+    assert_eq!(other.parent_id, None);
+}
+
+#[tokio::test]
 async fn http_endpoints_report_scan_and_conflict() {
     let env = setup().await;
     seed_library(&env.media_root);
