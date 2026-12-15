@@ -7,7 +7,6 @@ use anyhow::{Context, Result, bail};
 
 const DEFAULT_BIND_ADDR: &str = "0.0.0.0:8080";
 const DEFAULT_DATABASE_URL: &str = "sqlite:///data/library.db?mode=rwc";
-const DEFAULT_MEDIA_ROOT: &str = "/media";
 const DEFAULT_THUMB_CACHE_DIR: &str = "/data/thumbnails";
 const DEFAULT_LIBRARY_JSON_PATH: &str = "/data/library.json";
 const DEFAULT_IMPORT_ON_STARTUP: bool = true;
@@ -25,7 +24,6 @@ const THUMB_CONCURRENCY_RANGE: std::ops::RangeInclusive<usize> = 1..=8;
 pub struct Config {
     pub bind_addr: SocketAddr,
     pub database_url: String,
-    pub media_root: PathBuf,
     pub thumb_cache_dir: PathBuf,
     pub library_json_path: PathBuf,
     pub import_on_startup: bool,
@@ -94,7 +92,6 @@ impl Config {
         Ok(Self {
             bind_addr,
             database_url: string_var(&lookup, "DATABASE_URL", DEFAULT_DATABASE_URL),
-            media_root: PathBuf::from(string_var(&lookup, "MEDIA_ROOT", DEFAULT_MEDIA_ROOT)),
             thumb_cache_dir: PathBuf::from(string_var(
                 &lookup,
                 "THUMB_CACHE_DIR",
@@ -182,7 +179,6 @@ mod tests {
 
         assert_eq!(config.bind_addr, "0.0.0.0:8080".parse().unwrap());
         assert_eq!(config.database_url, "sqlite:///data/library.db?mode=rwc");
-        assert_eq!(config.media_root, PathBuf::from("/media"));
         assert_eq!(config.thumb_cache_dir, PathBuf::from("/data/thumbnails"));
         assert_eq!(
             config.library_json_path,
@@ -240,7 +236,6 @@ mod tests {
             ("THUMB_CACHE_MB", "64"),
             ("THUMB_CONCURRENCY", "4"),
             ("THUMB_TIMEOUT_SECS", "30"),
-            ("MEDIA_ROOT", "/srv/media"),
             ("LIBRARY_JSON_PATH", "/srv/library.json"),
             ("IMPORT_ON_STARTUP", "false"),
             ("CLEAR_THUMB_CACHE_ON_IMPORT", "0"),
@@ -251,7 +246,6 @@ mod tests {
         assert_eq!(config.thumb_cache_limit_bytes, 64 * 1024 * 1024);
         assert_eq!(config.thumb_concurrency, 4);
         assert_eq!(config.thumb_timeout, Duration::from_secs(30));
-        assert_eq!(config.media_root, PathBuf::from("/srv/media"));
         assert_eq!(config.library_json_path, PathBuf::from("/srv/library.json"));
         assert!(!config.import_on_startup);
         assert!(!config.clear_thumb_cache_on_import);

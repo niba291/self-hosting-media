@@ -171,7 +171,7 @@ async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
 
     let document = parser::parse_library(&bytes)?;
     let json_hash = sha256_hex(&bytes);
-    let prepared = store::prepare(document, state.media_root()).await;
+    let prepared = store::prepare(document, state.library_base()).await;
 
     for prepared_item in &prepared.items {
         if let Some(warning) = &prepared_item.warning {

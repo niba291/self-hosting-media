@@ -37,8 +37,8 @@ pub struct PersistOutcome {
     pub message: Option<String>,
 }
 
-pub async fn prepare(document: LibraryDocument, media_root: &Path) -> PreparedImport {
-    let root = tokio::fs::canonicalize(media_root).await.ok();
+pub async fn prepare(document: LibraryDocument, base: &Path) -> PreparedImport {
+    let root = tokio::fs::canonicalize(base).await.ok();
     let mut source_items = document.items;
     let mut warnings = 0i64;
     let mut expanded = 0i64;
@@ -58,7 +58,7 @@ pub async fn prepare(document: LibraryDocument, media_root: &Path) -> PreparedIm
 
         match &root {
             None => {
-                warning = Some("MEDIA_ROOT is unavailable".to_string());
+                warning = Some("library base directory is unavailable".to_string());
             }
             Some(root) => {
                 let candidate = root.join(&item.path);

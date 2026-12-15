@@ -29,9 +29,9 @@ pub(super) async fn resolve(state: &AppState, id: i64) -> Result<ResolvedMedia, 
         return Err(AppError::NotFound(format!("media {id} is unavailable")));
     }
 
-    let root = tokio::fs::canonicalize(state.media_root())
+    let root = tokio::fs::canonicalize(state.library_base())
         .await
-        .map_err(|err| AppError::Internal(format!("media root unavailable: {err}")))?;
+        .map_err(|err| AppError::Internal(format!("library base unavailable: {err}")))?;
     let candidate = root.join(&path);
     let canonical = tokio::fs::canonicalize(&candidate)
         .await

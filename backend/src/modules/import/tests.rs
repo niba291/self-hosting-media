@@ -39,7 +39,7 @@ impl TestEnv {
         ));
         let root = dir.join("media");
         let cache = dir.join("thumbs");
-        let json_path = dir.join("library.json");
+        let json_path = root.join("library.json");
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(&cache).unwrap();
 
@@ -51,7 +51,6 @@ impl TestEnv {
             Arc::new(Config {
                 bind_addr: "127.0.0.1:0".parse().unwrap(),
                 database_url,
-                media_root: root.clone(),
                 thumb_cache_dir: cache.clone(),
                 library_json_path: json_path.clone(),
                 import_on_startup: false,
@@ -1247,7 +1246,7 @@ async fn second_import_preserves_expanded_child_ids_and_watch_state() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn expansion_follows_symlinked_container_outside_media_root() {
+async fn expansion_follows_symlinked_container_outside_library_base() {
     use std::os::unix::fs::symlink;
 
     let env = TestEnv::new().await;
@@ -1283,7 +1282,7 @@ async fn expansion_follows_symlinked_container_outside_media_root() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn expansion_includes_symlinked_files_and_dirs_outside_media_root() {
+async fn expansion_includes_symlinked_files_and_dirs_outside_library_base() {
     use std::os::unix::fs::symlink;
 
     let env = TestEnv::new().await;
@@ -1344,4 +1343,38 @@ async fn expansion_includes_symlinked_files_and_dirs_outside_media_root() {
         .await
         .unwrap();
     assert_eq!(broken_count, 0);
+}
+
+#[tokio::test]
+async fn expansion_uses_absolute_container_path_as_is() {
+    let env = TestEnv::new().await;
+    let outside_dir = env.dir.join("srv-data/folders/game-h");
+    std::fs::create_dir_all(&outside_dir).unwrap();
+    std::fs::write(outside_dir.join("clip.mp4"), b"clip").unwrap();
+    let container_path = outside_dir.to_string_lossy().replace('\\', "/");
+    env.write_json(&json!({
+        "version": 1,
+        "items": [{
+            "path": container_path.clone(),
+            "kind": "video",
+            "title": "game-h",
+            "isContainer": true,
+            "expandChildren": "direct"
+        }]
+    }));
+
+    let (status, body) = env.post("/api/import").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["found"], 2);
+    assert_eq!(body["expanded"], 1);
+    assert_eq!(body["warnings"], 0);
+
+    let child_path = format!("{container_path}/clip.mp4");
+    let child_id = env.media_id(&child_path).await;
+    let available: i64 = sqlx::query_scalar("SELECT available FROM media WHERE id = ?")
+        .bind(child_id)
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    assert_eq!(available, 1);
 }

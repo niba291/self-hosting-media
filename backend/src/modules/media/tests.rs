@@ -39,7 +39,6 @@ impl TestApp {
         let config = Arc::new(Config {
             bind_addr: "127.0.0.1:0".parse().expect("bind addr"),
             database_url: "sqlite::memory:".to_string(),
-            media_root: temp_base(),
             thumb_cache_dir: temp_base().join("thumbnails"),
             thumb_width: 320,
             thumb_cache_limit_bytes: 512 * 1024 * 1024,

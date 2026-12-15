@@ -96,7 +96,6 @@ fn log_config(config: &Config) {
     tracing::info!(
         bind_addr = %config.bind_addr,
         database_url = %config.database_url,
-        media_root = %config.media_root.display(),
         thumb_cache_dir = %config.thumb_cache_dir.display(),
         library_json_path = %config.library_json_path.display(),
         import_on_startup = config.import_on_startup,

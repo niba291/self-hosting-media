@@ -44,13 +44,12 @@ impl TestEnv {
             Arc::new(Config {
                 bind_addr: "127.0.0.1:0".parse().unwrap(),
                 database_url,
-                media_root: root.clone(),
                 thumb_cache_dir: cache.clone(),
                 thumb_width: 320,
                 thumb_cache_limit_bytes: 64 * 1024 * 1024,
                 thumb_concurrency: 2,
                 thumb_timeout: Duration::from_secs(10),
-                library_json_path: dir.join("library.json"),
+                library_json_path: root.join("library.json"),
                 import_on_startup: false,
                 clear_thumb_cache_on_import: true,
             }),
@@ -505,7 +504,7 @@ async fn missing_or_empty_explicit_artwork_falls_back_to_sidecar() {
 }
 
 #[tokio::test]
-async fn explicit_artwork_outside_media_root_is_served() {
+async fn explicit_artwork_outside_library_base_is_served() {
     let env = TestEnv::new().await;
     std::fs::create_dir_all(env.root.join("Show")).unwrap();
     let outside = env.dir.join("outside.png");

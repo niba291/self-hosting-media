@@ -13,10 +13,10 @@ pub(super) struct MediaSource {
     pub duration_secs: Option<f64>,
 }
 
-pub(super) async fn media_root(state: &AppState) -> Result<PathBuf, AppError> {
-    tokio::fs::canonicalize(state.media_root())
+pub(super) async fn base_dir(state: &AppState) -> Result<PathBuf, AppError> {
+    tokio::fs::canonicalize(state.library_base())
         .await
-        .map_err(|err| AppError::Internal(format!("media root unavailable: {err}")))
+        .map_err(|err| AppError::Internal(format!("library base unavailable: {err}")))
 }
 
 pub(super) async fn resolve(state: &AppState, id: i64) -> Result<MediaSource, AppError> {
@@ -37,7 +37,7 @@ pub(super) async fn resolve(state: &AppState, id: i64) -> Result<MediaSource, Ap
         return Err(AppError::NotFound(format!("media {id} is unavailable")));
     }
 
-    let root = media_root(state).await?;
+    let root = base_dir(state).await?;
     let candidate = root.join(&path);
     let canonical = tokio::fs::canonicalize(&candidate)
         .await

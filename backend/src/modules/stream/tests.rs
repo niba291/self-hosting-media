@@ -41,13 +41,12 @@ impl TestEnv {
             Arc::new(Config {
                 bind_addr: "127.0.0.1:0".parse().unwrap(),
                 database_url,
-                media_root: root.clone(),
                 thumb_cache_dir: cache,
                 thumb_width: 320,
                 thumb_cache_limit_bytes: 64 * 1024 * 1024,
                 thumb_concurrency: 1,
                 thumb_timeout: Duration::from_secs(5),
-                library_json_path: dir.join("library.json"),
+                library_json_path: root.join("library.json"),
                 import_on_startup: false,
                 clear_thumb_cache_on_import: true,
             }),
@@ -338,7 +337,7 @@ async fn container_and_unavailable_and_missing_are_404() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn symlink_outside_media_root_streams() {
+async fn symlink_outside_library_base_streams() {
     use std::os::unix::fs::symlink;
 
     let env = TestEnv::new().await;

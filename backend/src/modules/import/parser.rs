@@ -108,7 +108,7 @@ fn parse_item(raw: RawItem, index: usize) -> Result<LibraryItem, AppError> {
     let path = raw
         .path
         .ok_or_else(|| bad_request(format!("item {index}: path is required")))?;
-    validate_relative_path(&path, &format!("item {index} path"))?;
+    validate_path(&path, &format!("item {index} path"))?;
 
     let kind = raw
         .kind
@@ -133,7 +133,7 @@ fn parse_item(raw: RawItem, index: usize) -> Result<LibraryItem, AppError> {
     let parent_path = match raw.parent_path {
         None => None,
         Some(parent_path) => {
-            validate_relative_path(&parent_path, &format!("item {index} parentPath"))?;
+            validate_path(&parent_path, &format!("item {index} parentPath"))?;
             Some(parent_path)
         }
     };
@@ -210,14 +210,14 @@ fn parse_item(raw: RawItem, index: usize) -> Result<LibraryItem, AppError> {
     let poster_path = match raw.poster_path {
         None => None,
         Some(value) => {
-            validate_relative_path(&value, &format!("item {index} posterPath"))?;
+            validate_path(&value, &format!("item {index} posterPath"))?;
             Some(value)
         }
     };
     let banner_path = match raw.banner_path {
         None => None,
         Some(value) => {
-            validate_relative_path(&value, &format!("item {index} bannerPath"))?;
+            validate_path(&value, &format!("item {index} bannerPath"))?;
             Some(value)
         }
     };
@@ -303,17 +303,18 @@ fn validate_parents(items: &[LibraryItem]) -> Result<(), AppError> {
     Ok(())
 }
 
-fn validate_relative_path(value: &str, field: &str) -> Result<(), AppError> {
+fn validate_path(value: &str, field: &str) -> Result<(), AppError> {
     if value.trim().is_empty() {
         return Err(bad_request(format!("{field} must not be empty")));
     }
-    if value.starts_with('/') || value.contains('\\') || value.contains('\0') {
+    if value.contains('\\') || value.contains('\0') {
         return Err(bad_request(format!(
-            "{field} must be a relative path with / separators"
+            "{field} must be a path with / separators"
         )));
     }
-    for segment in value.split('/') {
-        if segment.is_empty() || segment == "." || segment == ".." {
+    for (index, segment) in value.split('/').enumerate() {
+        let is_leading = index == 0 && value.starts_with('/');
+        if segment == "." || segment == ".." || (segment.is_empty() && !is_leading) {
             return Err(bad_request(format!(
                 "{field} must not be empty, contain . segments, or contain .. segments"
             )));
@@ -509,7 +510,7 @@ mod tests {
             }),
             json!({
                 "version": 1,
-                "items": [{ "path": "/abs.mp4", "kind": "movie", "title": "A" }]
+                "items": [{ "path": "/srv/../abs.mp4", "kind": "movie", "title": "A" }]
             }),
             json!({
                 "version": 1,
@@ -530,6 +531,24 @@ mod tests {
         ] {
             assert!(parse(value).is_err());
         }
+    }
+
+    #[test]
+    fn accepts_absolute_paths() {
+        let document = parse(json!({
+            "version": 1,
+            "items": [
+                { "path": "/srv/data/folders", "kind": "video", "title": "Folders", "isContainer": true },
+                { "path": "/srv/data/folders/a.mp4", "parentPath": "/srv/data/folders", "kind": "video", "title": "A" }
+            ]
+        }))
+        .expect("absolute paths should parse");
+        assert_eq!(document.items.len(), 2);
+        assert_eq!(document.items[0].path, "/srv/data/folders");
+        assert_eq!(
+            document.items[1].parent_path.as_deref(),
+            Some("/srv/data/folders")
+        );
     }
 
     #[test]

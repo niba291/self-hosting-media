@@ -24,21 +24,21 @@ pub async fn health(State(state): State<AppState>) -> Response {
         tracing::warn!("health check: database unavailable");
     }
 
-    let media_root = state.media_root();
-    let media_ok = media_root.is_dir();
-    if !media_ok {
+    let base = state.library_base();
+    let base_ok = base.is_dir();
+    if !base_ok {
         tracing::warn!(
-            path = %media_root.display(),
-            "health check: media root missing"
+            path = %base.display(),
+            "health check: library base missing"
         );
     }
 
-    let ok = database_ok && media_ok;
+    let ok = database_ok && base_ok;
     let body = HealthBody {
         status: if ok { "ok" } else { "degraded" },
         version: env!("CARGO_PKG_VERSION"),
         database: if database_ok { "ok" } else { "error" },
-        media_root: media_root.display().to_string(),
+        media_root: base.display().to_string(),
     };
     let status = if ok {
         StatusCode::OK

@@ -31,7 +31,7 @@ const ENDPOINTS: &[&str] = &[
 
 pub fn create_app(state: AppState) -> Router {
     tracing::debug!(
-        media_root = %state.media_root().display(),
+        library_base = %state.library_base().display(),
         thumb_cache_dir = %state.config().thumb_cache_dir.display(),
         "building application router"
     );

@@ -30,8 +30,12 @@ impl AppState {
         &self.pool
     }
 
-    pub fn media_root(&self) -> &Path {
-        &self.config.media_root
+    pub fn library_base(&self) -> &Path {
+        self.config
+            .library_json_path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."))
     }
 
     pub fn import_runtime(&self) -> &ImportRuntime {

@@ -145,7 +145,7 @@ async fn serve(
     }
 
     if is_container != 0 {
-        let root = resolve::media_root(state).await?;
+        let root = resolve::base_dir(state).await?;
         let dir_candidate = root.join(&path);
         if let Ok(dir) = tokio::fs::canonicalize(&dir_candidate).await
             && let Some(response) = sidecar_response(state, &dir, variant, headers).await?
@@ -208,7 +208,7 @@ async fn explicit_artwork_response(
     relative: &str,
     headers: &HeaderMap,
 ) -> Result<Option<Response>, AppError> {
-    let root = resolve::media_root(state).await?;
+    let root = resolve::base_dir(state).await?;
     let candidate = root.join(relative);
     let canonical = match tokio::fs::canonicalize(&candidate).await {
         Ok(path) => path,
