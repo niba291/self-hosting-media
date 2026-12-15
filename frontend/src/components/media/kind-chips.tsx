@@ -8,12 +8,14 @@ interface KindOption {
   value: MediaKind | undefined;
 }
 
+// Shorts deliberately have no chip: they live only in the Shorts feed,
+// never in the library grid.
 const KIND_OPTIONS: ReadonlyArray<KindOption> = [
   { label: TEXTS.library.kindAll, value: undefined },
   { label: TEXTS.library.kindMovies, value: "movie" },
   { label: TEXTS.library.kindSeries, value: "series" },
   { label: TEXTS.library.kindAnime, value: "anime" },
-  { label: TEXTS.library.kindShorts, value: "short" },
+  { label: TEXTS.library.kindVideos, value: "video" },
 ];
 
 export interface KindChipsProps {

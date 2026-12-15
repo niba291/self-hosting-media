@@ -24,6 +24,7 @@ export const TEXTS = {
     series: "Serie",
     anime: "Anime",
     short: "Short",
+    video: "Video",
   } satisfies Record<MediaKind, string>,
   watchStatus: {
     none: "Sin ver",
@@ -50,7 +51,7 @@ export const TEXTS = {
     kindMovies: "Películas",
     kindSeries: "Series",
     kindAnime: "Anime",
-    kindShorts: "Shorts",
+    kindVideos: "Videos",
   },
   home: {
     title: "Inicio",

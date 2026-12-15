@@ -1,7 +1,7 @@
 import { API_URL } from "@/config/env";
 import { TEXTS } from "@/config/texts";
 
-export type MediaKind = "movie" | "series" | "anime" | "short";
+export type MediaKind = "movie" | "series" | "anime" | "short" | "video";
 export type WatchStatus = "none" | "watching" | "watched" | "dropped";
 export type NsfwFilter = "include" | "only" | "exclude";
 export type MediaSort = "title" | "added" | "year" | "lastWatched";
