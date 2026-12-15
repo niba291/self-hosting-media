@@ -896,20 +896,21 @@ async fn expand_children_recursive_skips_explicit_nested_containers() {
 
     let (status, body) = env.post("/api/import").await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["found"], 4);
-    assert_eq!(body["created"], 4);
-    assert_eq!(body["expanded"], 2);
+    assert_eq!(body["found"], 5);
+    assert_eq!(body["created"], 5);
+    assert_eq!(body["expanded"], 3);
     assert_eq!(body["warnings"], 0);
 
     env.media_id("Collections/Recursive/top.mp4").await;
     env.media_id("Collections/Recursive/Sub/deep.webm").await;
-    env.media_id("Collections/Recursive/Keep").await;
-    let skipped_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE path = ?")
-        .bind("Collections/Recursive/Keep/nested.mp4")
+    let keep_id = env.media_id("Collections/Recursive/Keep").await;
+    let nested_id = env.media_id("Collections/Recursive/Keep/nested.mp4").await;
+    let nested_parent: Option<i64> = sqlx::query_scalar("SELECT parent_id FROM media WHERE id = ?")
+        .bind(nested_id)
         .fetch_one(&env.pool)
         .await
         .unwrap();
-    assert_eq!(skipped_count, 0);
+    assert_eq!(nested_parent, Some(keep_id));
 }
 
 #[tokio::test]
@@ -1377,4 +1378,46 @@ async fn expansion_uses_absolute_container_path_as_is() {
         .await
         .unwrap();
     assert_eq!(available, 1);
+}
+
+#[tokio::test]
+async fn containers_expand_recursively_without_expand_children() {
+    let env = TestEnv::new().await;
+    env.file("folders/game-h/top.mp4", b"top");
+    env.file("folders/game-h/sub/deep.mp4", b"deep");
+    env.file("Series/Show/episode.mkv", b"episode");
+    env.write_json(&json!({
+        "version": 1,
+        "items": [
+            {
+                "path": "folders/game-h",
+                "kind": "video",
+                "title": "game-h",
+                "isContainer": true
+            },
+            {
+                "path": "Series/Show",
+                "kind": "series",
+                "title": "Show",
+                "isContainer": true
+            }
+        ]
+    }));
+
+    let (status, body) = env.post("/api/import").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["found"], 4);
+    assert_eq!(body["created"], 4);
+    assert_eq!(body["expanded"], 2);
+    assert_eq!(body["warnings"], 0);
+
+    env.media_id("folders/game-h/top.mp4").await;
+    env.media_id("folders/game-h/sub/deep.mp4").await;
+
+    let series_child_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE path = ?")
+        .bind("Series/Show/episode.mkv")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    assert_eq!(series_child_count, 0);
 }

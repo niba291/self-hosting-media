@@ -6,15 +6,14 @@ services:
       - "8081:8080"
     environment:
       DATABASE_URL: sqlite:///data/library.db?mode=rwc
-      MEDIA_ROOT: /media
       THUMB_CACHE_DIR: /data/thumbnails
       LIBRARY_JSON_PATH: /data/library.json
       IMPORT_ON_STARTUP: "true"
       CLEAR_THUMB_CACHE_ON_IMPORT: "true"
       RUST_LOG: info
     volumes:
-      - ${MEDIA_ROOT:?define MEDIA_ROOT en .env}:/media:ro
       - ./data:/data
+      - ${MEDIA_ROOT:-/srv/data}:/srv/data:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8081/api/health"]
       interval: 30s

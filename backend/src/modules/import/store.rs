@@ -137,14 +137,19 @@ async fn expand_children(items: &mut Vec<LibraryItem>, root: &Path) -> Expansion
     let jobs: Vec<(String, String, Vec<String>, ExpandMode)> = items
         .iter()
         .filter_map(|item| {
-            item.expand_children.map(|mode| {
-                (
-                    item.path.clone(),
-                    item.kind.clone(),
-                    item.tags.clone(),
-                    mode,
-                )
-            })
+            let mode = item.expand_children.or_else(|| {
+                if item.is_container && (item.kind == "short" || item.kind == "video") {
+                    Some(ExpandMode::Recursive)
+                } else {
+                    None
+                }
+            })?;
+            Some((
+                item.path.clone(),
+                item.kind.clone(),
+                item.tags.clone(),
+                mode,
+            ))
         })
         .collect();
 
