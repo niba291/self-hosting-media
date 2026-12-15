@@ -17,7 +17,7 @@ import { PosterCard } from "@/components/media/poster-card";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
-import { useContinueWatching, useLibraryList, useScan } from "@/hooks/use-media";
+import { useContinueWatching, useMediaList, useScan } from "@/hooks/use-media";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { ApiError } from "@/utils/api";
 
@@ -33,7 +33,7 @@ export default function HomeScreen() {
   const tabSwipe = useHorizontalTabSwipe();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const mediaQuery = useLibraryList({ nsfw: showNsfw ? "include" : "exclude" });
+  const mediaQuery = useMediaList({ nsfw: showNsfw ? "include" : "exclude" });
   const continueQuery = useContinueWatching();
   const scanMutation = useScan();
 

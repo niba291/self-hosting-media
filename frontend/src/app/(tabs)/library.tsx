@@ -9,7 +9,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ContinueWatchingRow } from "@/components/media/continue-watching-row";
 import { KindChips } from "@/components/media/kind-chips";
 import { PosterCard } from "@/components/media/poster-card";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
@@ -21,7 +20,7 @@ import { TEXTS } from "@/config/texts";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useAppPreferences } from "@/context/app-preferences";
-import { useContinueWatching, useLibraryList, useScan, type LibraryFilters } from "@/hooks/use-media";
+import { useLibraryList, useScan, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
 
@@ -62,7 +61,6 @@ export default function LibraryScreen() {
 
   const mediaQuery = useLibraryList(filters);
   const tagsQuery = useTags();
-  const continueQuery = useContinueWatching();
   const scanMutation = useScan();
   const tabSwipe = useHorizontalTabSwipe();
 
@@ -76,7 +74,7 @@ export default function LibraryScreen() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      await Promise.all([mediaQuery.refetch(), tagsQuery.refetch(), continueQuery.refetch()]);
+      await Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
     } finally {
       setIsRefreshing(false);
     }
@@ -126,10 +124,6 @@ export default function LibraryScreen() {
 
       <KindChips value={kind} onChange={setKind} />
       <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
-
-      {continueQuery.items.length > 0 ? (
-        <ContinueWatchingRow items={continueQuery.items} onPressItem={openMedia} />
-      ) : null}
     </View>
   );
 
@@ -200,7 +194,14 @@ export default function LibraryScreen() {
         keyExtractor={(item) => String(item.id)}
         numColumns={columns}
         renderItem={({ item }) => (
-          <PosterCard item={item} width={cardWidth} revealNsfw={showNsfw} onPress={() => openMedia(item.id)} />
+          <PosterCard
+            item={item}
+            width={cardWidth}
+            revealNsfw={showNsfw}
+            showYear
+            showEpisodeCount
+            onPress={() => openMedia(item.id)}
+          />
         )}
         columnWrapperStyle={{ gap: GRID_GAP }}
         contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}

@@ -11,9 +11,20 @@ export interface PosterCardProps {
   width: number;
   revealNsfw?: boolean;
   onPress?: () => void;
+  /** Library grid only: show the year line under the title. */
+  showYear?: boolean;
+  /** Library grid only: container cards show episode count instead of duration. */
+  showEpisodeCount?: boolean;
 }
 
-export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterCardProps) {
+export function PosterCard({
+  item,
+  width,
+  revealNsfw = false,
+  onPress,
+  showYear = false,
+  showEpisodeCount = false,
+}: PosterCardProps) {
   const [failedId, setFailedId] = useState<number | null>(null);
   const blurred = item.nsfw && !revealNsfw;
   const showImage = item.available && failedId !== item.id;
@@ -21,7 +32,7 @@ export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterC
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
   const posterUri = absoluteMediaUrl(item.posterUrl) ?? mediaThumbnailUrl(item.id);
   const bottomChip =
-    item.isContainer && item.episodeCount !== null
+    showEpisodeCount && item.isContainer && item.episodeCount !== null
       ? TEXTS.detail.episodesCount(item.episodeCount)
       : item.durationSecs !== null
         ? formatDuration(item.durationSecs)
@@ -98,7 +109,7 @@ export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterC
       <Text numberOfLines={2} className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
         {item.title}
       </Text>
-      {item.year !== null ? (
+      {showYear && item.year !== null ? (
         <Text className="text-xs text-neutral-500 dark:text-neutral-400">{formatYear(item.year)}</Text>
       ) : null}
     </Pressable>
