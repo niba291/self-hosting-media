@@ -34,8 +34,6 @@ pub struct MediaRow {
     pub watch_updated_at: Option<String>,
 }
 
-/// Roll-up of a series/anime container over its episodes, used for the
-/// library card (counts, availability, derived progress/status).
 #[derive(Debug, Clone)]
 pub struct ContainerAggregate {
     pub episode_count: i64,
@@ -61,8 +59,6 @@ impl MediaRow {
                 progress_pct: 0.0,
                 watch_status: "none".to_string(),
             });
-            // A container's own watch_state (manual visto/favorito) wins;
-            // otherwise derive progress/status from its episodes.
             let own_status = self.watch_status();
             (
                 if agg.episode_count > 0 {
@@ -249,9 +245,6 @@ pub async fn fetch_episodes(
         .collect())
 }
 
-/// Episode roll-ups for every container in `ids` (counts, availability and
-/// mean per-episode progress). Containers without episodes still get a row
-/// with zeroes so callers can distinguish "series" from "file".
 pub async fn load_container_aggregates(
     pool: &SqlitePool,
     ids: &[i64],
@@ -356,8 +349,6 @@ impl ContainerAccumulator {
     }
 }
 
-/// Group already-fetched episodes by season (specials = 0 last), attaching
-/// optional titles from the `seasons` table.
 pub async fn fetch_seasons(
     pool: &SqlitePool,
     parent_id: i64,

@@ -16,15 +16,10 @@ pub struct MediaSummary {
     pub available: bool,
     pub duration_secs: Option<f64>,
     pub description: Option<String>,
-    /// Poster (vertical). Served by the thumbnail endpoint, which resolves
-    /// sidecar `poster.jpg` files and, for containers, the first episode.
     pub thumbnail_url: Option<String>,
     pub poster_url: Option<String>,
-    /// Backdrop (16:9) for detail headers. Same endpoint family as banner.
     pub backdrop_url: Option<String>,
-    /// Only set on series/anime containers: total episodes across seasons.
     pub episode_count: Option<i64>,
-    /// Only set on series/anime containers: number of seasons with episodes.
     pub season_count: Option<i64>,
     pub tags: Vec<String>,
     pub progress_pct: f64,
@@ -59,9 +54,7 @@ pub struct MediaDetail {
     pub banner_url: Option<String>,
     pub size_bytes: Option<i64>,
     pub watch_state: WatchStateBody,
-    /// Flat episode list (kept for compatibility), season-major order.
     pub episodes: Vec<MediaSummary>,
-    /// Episodes grouped by season; empty unless this is a series/anime.
     pub seasons: Vec<SeasonSummary>,
 }
 

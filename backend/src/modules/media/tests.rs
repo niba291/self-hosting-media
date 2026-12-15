@@ -715,7 +715,6 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert_eq!(episodes[0]["parentTitle"], "Show");
     assert_eq!(episodes[0]["episodeCount"], Value::Null);
 
-    // Legacy episodes without season_number group into a single season 1.
     let seasons = body["seasons"].as_array().expect("seasons");
     assert_eq!(seasons.len(), 1);
     assert_eq!(seasons[0]["seasonNumber"], 1);
@@ -763,7 +762,6 @@ async fn library_includes_shorts_and_videos() {
     insert_media(&app.pool, Seed::new(10, "series", "Show").container()).await;
     insert_media(&app.pool, Seed::new(11, "series", "Ep").episode(1, 10)).await;
 
-    // Shorts and videos show in the grid like any other kind; episodes never do.
     let (status, body) = app.get("/api/library").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 4);
@@ -777,7 +775,6 @@ async fn library_includes_shorts_and_videos() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![2]);
 
-    // Compat: the flat media list serves the same kinds.
     let (status, body) = app.get("/api/media?kind=short").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![2]);
@@ -996,7 +993,6 @@ async fn library_list_returns_only_entities_with_container_aggregates() {
     assert_eq!(movie["episodeCount"], Value::Null);
     assert_eq!(movie["seasonCount"], Value::Null);
 
-    // Kind filter still applies to entities only.
     let (status, body) = app.get("/api/library?kind=series").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![10]);

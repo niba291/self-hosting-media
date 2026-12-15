@@ -218,11 +218,8 @@ pub fn apply_filters(builder: &mut QueryBuilder<'_, Sqlite>, filters: &MediaFilt
     apply_folder_filter(builder, filters.folder.as_deref());
 }
 
-/// Folder category sentinel for files sitting directly on the library base.
 pub const ROOT_FOLDER: &str = "__root__";
 
-/// Filter by folder category (see `folder_category_of_path`): a path prefix
-/// for named folders, direct-children-only for `folders`, no slash for root.
 fn apply_folder_filter(builder: &mut QueryBuilder<'_, Sqlite>, folder: Option<&str>) {
     let Some(folder) = folder else {
         return;
@@ -243,10 +240,6 @@ fn apply_folder_filter(builder: &mut QueryBuilder<'_, Sqlite>, folder: Option<&s
     }
 }
 
-/// Folder category of an entity path: `folders/<category>` when the first
-/// segment is `folders` and a category segment follows, the first segment
-/// otherwise, and `__root__` for files directly on the library base. Containers
-/// keep every segment (their path is a directory); files drop the filename.
 pub fn folder_category_of_path(path: &str, is_container: bool) -> String {
     let mut segments: Vec<&str> = path
         .split('/')
