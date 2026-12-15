@@ -1,9 +1,11 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
-import { useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useColorScheme } from "nativewind";
+import { useId, useMemo, useState } from "react";
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { MediaPlayer } from "@/components/player/media-player";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { Button } from "@/components/ui/button";
@@ -55,34 +57,46 @@ interface DetailBannerProps {
   bannerUri: string | null;
   fallbackUri: string | null;
   title: string;
+  fadeColor: string;
 }
 
-function DetailBanner({ bannerUri, fallbackUri, title }: DetailBannerProps) {
+function DetailBanner({ bannerUri, fallbackUri, title, fadeColor }: DetailBannerProps) {
   const [useFallback, setUseFallback] = useState(false);
+  const { height } = useWindowDimensions();
+  const gradientId = useId().replace(/:/g, "");
 
   const uri = useFallback ? fallbackUri : bannerUri;
-  if (uri === null) {
-    return (
-      <View className="aspect-video w-full items-center justify-center gap-1 overflow-hidden rounded-xl bg-neutral-200 px-6 dark:bg-neutral-800">
-        <Text className="text-4xl font-bold text-neutral-500 dark:text-neutral-400">{initialOf(title)}</Text>
-        <Text numberOfLines={1} className="text-sm font-medium text-neutral-500 dark:text-neutral-400">
-          {title}
-        </Text>
-      </View>
-    );
-  }
+  const heroHeight = Math.round(height * 0.42);
 
   return (
-    <View className="aspect-video w-full overflow-hidden rounded-xl bg-neutral-200 dark:bg-neutral-800">
-      <Image
-        source={{ uri }}
-        style={{ width: "100%", height: "100%" }}
-        contentFit="cover"
-        transition={200}
-        recyclingKey={uri}
-        accessibilityLabel={title}
-        onError={() => setUseFallback(true)}
-      />
+    <View style={{ height: heroHeight }} className="w-full overflow-hidden bg-neutral-200 dark:bg-neutral-800">
+      {uri !== null ? (
+        <Image
+          source={{ uri }}
+          style={{ width: "100%", height: "100%" }}
+          contentFit="cover"
+          transition={200}
+          recyclingKey={uri}
+          accessibilityLabel={title}
+          onError={() => setUseFallback(true)}
+        />
+      ) : (
+        <View className="h-full w-full items-center justify-center gap-1 px-6">
+          <Text className="text-4xl font-bold text-neutral-500 dark:text-neutral-400">{initialOf(title)}</Text>
+          <Text numberOfLines={1} className="text-sm font-medium text-neutral-500 dark:text-neutral-400">
+            {title}
+          </Text>
+        </View>
+      )}
+      <Svg style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="none">
+        <Defs>
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0.45" stopColor={fadeColor} stopOpacity="0" />
+            <Stop offset="1" stopColor={fadeColor} stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
+      </Svg>
     </View>
   );
 }
@@ -199,6 +213,9 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
   const detailQuery = useLibraryDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
   const tabSwipe = useHorizontalTabSwipe();
+  const insets = useSafeAreaInsets();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
 
   const [playerStarted, setPlayerStarted] = useState(wantPlay);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -366,20 +383,21 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
 
   return (
     <AnimatedScreen>
-      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]} {...tabSwipe}>
+      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["bottom"]} {...tabSwipe}>
         <ScrollView
           className="flex-1"
           contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
           showsVerticalScrollIndicator={false}
         >
-          {header}
-
-          <DetailBanner
-            key={`${detail.id}-${bannerUri ?? ""}-${fallbackUri ?? ""}`}
-            bannerUri={bannerUri}
-            fallbackUri={fallbackUri}
-            title={detail.title}
-          />
+          <View style={{ marginHorizontal: -16, marginTop: -16 }}>
+            <DetailBanner
+              key={`${detail.id}-${bannerUri ?? ""}-${fallbackUri ?? ""}`}
+              bannerUri={bannerUri}
+              fallbackUri={fallbackUri}
+              title={detail.title}
+              fadeColor={isDark ? "#0a0a0a" : "#fafafa"}
+            />
+          </View>
 
           <View className="gap-2">
             {parentId !== null && detail.parentTitle ? (
@@ -611,6 +629,12 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
             </View>
           ) : null}
         </ScrollView>
+        <View
+          pointerEvents="box-none"
+          style={{ position: "absolute", left: 16, right: 16, top: insets.top + 8 }}
+        >
+          {header}
+        </View>
       </SafeAreaView>
     </AnimatedScreen>
   );

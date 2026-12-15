@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { FolderChips } from "@/components/media/folder-chips";
 import { KindChips } from "@/components/media/kind-chips";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { SeriesCard } from "@/components/media/series-card";
@@ -21,7 +20,7 @@ import { TEXTS } from "@/config/texts";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useAppPreferences } from "@/context/app-preferences";
-import { useLibraryFolders, useLibraryList, type LibraryFilters } from "@/hooks/use-media";
+import { useLibraryList, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
 
@@ -37,7 +36,6 @@ export default function LibraryScreen() {
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [kind, setKind] = useState<MediaKind | undefined>(undefined);
-  const [folder, setFolder] = useState<string | undefined>(undefined);
   const [tag, setTag] = useState<string | undefined>(undefined);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -56,21 +54,18 @@ export default function LibraryScreen() {
     () => ({
       kind,
       tag,
-      folder,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
       nsfw: nsfwFilter,
     }),
-    [kind, tag, folder, debouncedQuery, nsfwFilter],
+    [kind, tag, debouncedQuery, nsfwFilter],
   );
 
   const mediaQuery = useLibraryList(filters);
-  const foldersQuery = useLibraryFolders(nsfwFilter);
   const tagsQuery = useTags();
   const tabSwipe = useHorizontalTabSwipe();
 
   const hasActiveFilters =
     kind !== undefined ||
-    folder !== undefined ||
     tag !== undefined ||
     debouncedQuery.length > 0;
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
@@ -82,7 +77,7 @@ export default function LibraryScreen() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      await Promise.all([mediaQuery.refetch(), foldersQuery.refetch(), tagsQuery.refetch()]);
+      await Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
     } finally {
       setIsRefreshing(false);
     }
@@ -100,7 +95,6 @@ export default function LibraryScreen() {
 
   const clearFilters = () => {
     setKind(undefined);
-    setFolder(undefined);
     setTag(undefined);
     setSearchText("");
     setDebouncedQuery("");
@@ -132,7 +126,6 @@ export default function LibraryScreen() {
       />
 
       <KindChips value={kind} onChange={setKind} />
-      <FolderChips folders={foldersQuery.items} selected={folder} onSelect={setFolder} />
       <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
     </View>
   );
