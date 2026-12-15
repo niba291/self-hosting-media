@@ -1,7 +1,7 @@
 import { API_URL } from "@/config/env";
 import { TEXTS } from "@/config/texts";
 
-export type MediaKind = "movie" | "series" | "anime" | "short" | "video";
+export type MediaKind = "movie" | "series" | "short" | "video";
 export type WatchStatus = "none" | "watching" | "watched" | "dropped";
 export type NsfwFilter = "include" | "only" | "exclude";
 export type MediaSort = "title" | "added" | "year" | "lastWatched";
@@ -40,9 +40,9 @@ export interface MediaSummary {
   posterUrl: string | null;
   /** Backdrop endpoint (relative to API_URL) for detail headers. */
   backdropUrl: string | null;
-  /** Series/anime containers only: total episodes across seasons. */
+  /** Series containers only: total episodes across seasons. */
   episodeCount: number | null;
-  /** Series/anime containers only: seasons that have episodes. */
+  /** Series containers only: seasons that have episodes. */
   seasonCount: number | null;
   tags: string[];
   progressPct: number;
@@ -333,7 +333,7 @@ export function getMedia(id: number, options?: RequestOptions): Promise<MediaDet
 
 export type ListLibraryParams = Omit<ListMediaParams, "topLevel" | "parentId" | "includeContainers">;
 
-/** Library of top-level entities (movies, series/anime, shorts) — never episodes. */
+/** Library of top-level entities (movies, series, shorts, videos) — never episodes. */
 export function listLibrary(params: ListLibraryParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({
     kind: params.kind,

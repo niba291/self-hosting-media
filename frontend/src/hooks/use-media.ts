@@ -62,7 +62,7 @@ export function useLibraryFolders(nsfw: NsfwFilter) {
   return { ...query, items };
 }
 
-/** Top-level library entities only (posters of movies/series/anime/shorts). */
+/** Top-level library entities only (posters of movies/series/shorts/videos). */
 export function useLibraryList(filters: LibraryFilters) {
   const query = useInfiniteQuery({
     queryKey: ["library", filters],
@@ -116,7 +116,7 @@ export function useMediaDetail(id: number | null) {
   });
 }
 
-/** Entity detail with seasons grouped (series/anime) — same payload as media detail. */
+/** Entity detail with seasons grouped (series) — same payload as media detail. */
 export function useLibraryDetail(id: number | null) {
   return useQuery({
     queryKey: ["library", "detail", id],

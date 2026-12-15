@@ -12,7 +12,6 @@ const KIND_OPTIONS: ReadonlyArray<KindOption> = [
   { label: TEXTS.library.kindAll, value: undefined },
   { label: TEXTS.library.kindMovies, value: "movie" },
   { label: TEXTS.library.kindSeries, value: "series" },
-  { label: TEXTS.library.kindAnime, value: "anime" },
   { label: TEXTS.library.kindVideos, value: "video" },
   { label: TEXTS.library.kindShorts, value: "short" },
 ];

@@ -190,9 +190,12 @@ function episodeLabel(episode: MediaSummary): string {
 interface MediaDetailInnerProps {
   numericId: number | null;
   wantPlay: boolean;
+  onBack?: () => void;
+  onSelectMedia?: (id: number) => void;
+  hidePlayer: boolean;
 }
 
-function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
+function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlayer }: MediaDetailInnerProps) {
   const detailQuery = useLibraryDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
   const tabSwipe = useHorizontalTabSwipe();
@@ -212,6 +215,10 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
   }, [detailQuery.data]);
 
   const goBack = () => {
+    if (onBack) {
+      onBack();
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;
@@ -220,6 +227,10 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
   };
 
   const openEpisode = (episode: MediaSummary, play = false) => {
+    if (onSelectMedia) {
+      onSelectMedia(episode.id);
+      return;
+    }
     router.push({
       pathname: "/media/[id]",
       params: play ? { id: String(episode.id), play: "1" } : { id: String(episode.id) },
@@ -351,6 +362,7 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
 
   const bannerUri = absoluteMediaUrl(detail.backdropUrl) ?? mediaBannerUrl(detail.id);
   const fallbackUri = absoluteMediaUrl(detail.posterUrl) ?? mediaThumbnailUrl(detail.id);
+  const parentId = detail.parentId;
 
   return (
     <AnimatedScreen>
@@ -370,11 +382,17 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
           />
 
           <View className="gap-2">
-            {detail.parentId !== null && detail.parentTitle ? (
+            {parentId !== null && detail.parentTitle ? (
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={detail.parentTitle}
-                onPress={() => router.push({ pathname: "/media/[id]", params: { id: String(detail.parentId) } })}
+                onPress={() => {
+                  if (onSelectMedia) {
+                    onSelectMedia(parentId);
+                    return;
+                  }
+                  router.push({ pathname: "/media/[id]", params: { id: String(parentId) } });
+                }}
               >
                 <Text className="text-sm font-semibold text-blue-600 dark:text-blue-400">{detail.parentTitle}</Text>
               </Pressable>
@@ -416,7 +434,7 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
             ) : null}
           </View>
 
-          {detail.isContainer ? (
+          {hidePlayer && detail.parentId === null && detail.isContainer ? null : detail.isContainer ? (
             seriesPlayTarget ? (
               <Button onPress={() => openEpisode(seriesPlayTarget, true)}>{seriesPlayLabel}</Button>
             ) : (
@@ -426,7 +444,7 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
               </Card>
             )
           ) : detail.available ? (
-            playerStarted ? (
+            playerStarted || (hidePlayer && detail.parentId !== null) ? (
               <MediaPlayer
                 key={detail.id}
                 id={detail.id}
@@ -598,13 +616,32 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
   );
 }
 
-export default function MediaDetailScreen() {
-  const params = useLocalSearchParams<{ id: string | string[]; play?: string | string[] }>();
-  const numericId = parseMediaId(params.id);
-  const playParam = Array.isArray(params.play) ? params.play[0] : params.play;
-  const wantPlay = playParam === "1";
+interface MediaDetailScreenProps {
+  embeddedId?: number | null;
+  onBack?: () => void;
+  onSelectMedia?: (id: number) => void;
+  hidePlayer?: boolean;
+}
 
-  // Remount per media id / autoplay request so local UI state never leaks
-  // between a series and its episodes.
-  return <MediaDetailInner key={`${numericId ?? "invalid"}-${wantPlay ? "play" : "idle"}`} numericId={numericId} wantPlay={wantPlay} />;
+export default function MediaDetailScreen({
+  embeddedId,
+  onBack,
+  onSelectMedia,
+  hidePlayer = false,
+}: MediaDetailScreenProps = {}) {
+  const params = useLocalSearchParams<{ id: string | string[]; play?: string | string[] }>();
+  const numericId = embeddedId !== undefined ? embeddedId : parseMediaId(params.id);
+  const playParam = Array.isArray(params.play) ? params.play[0] : params.play;
+  const wantPlay = embeddedId !== undefined ? false : playParam === "1";
+
+  return (
+    <MediaDetailInner
+      key={`${numericId ?? "invalid"}-${wantPlay ? "play" : "idle"}`}
+      numericId={numericId}
+      wantPlay={wantPlay}
+      onBack={onBack}
+      onSelectMedia={onSelectMedia}
+      hidePlayer={hidePlayer}
+    />
+  );
 }

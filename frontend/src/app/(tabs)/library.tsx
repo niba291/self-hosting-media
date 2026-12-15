@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -9,9 +8,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import MediaDetailScreen from "@/app/media/[id]";
 import { KindChips } from "@/components/media/kind-chips";
-import { PosterCard } from "@/components/media/poster-card";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
+import { SeriesCard } from "@/components/media/series-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -28,9 +28,8 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export default function LibraryScreen() {
   const { width } = useWindowDimensions();
-  const columns = width < 500 ? 3 : width < 800 ? 4 : 6;
+  const columns = width < 768 ? 2 : 3;
   const cardWidth = Math.max(0, Math.floor((width - GRID_PADDING * 2 - GRID_GAP * (columns - 1)) / columns));
-  const router = useRouter();
 
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -44,7 +43,7 @@ export default function LibraryScreen() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  const { showNsfw } = useAppPreferences();
+  const { showNsfw, selectedMediaId, setSelectedMediaId } = useAppPreferences();
 
   const filters = useMemo<LibraryFilters>(
     () => ({
@@ -82,7 +81,7 @@ export default function LibraryScreen() {
   };
 
   const openMedia = (id: number) => {
-    router.push({ pathname: "/media/[id]", params: { id: String(id) } });
+    setSelectedMediaId(id);
   };
 
   const clearFilters = () => {
@@ -90,6 +89,17 @@ export default function LibraryScreen() {
     setSearchText("");
     setDebouncedQuery("");
   };
+
+  if (selectedMediaId !== null) {
+    return (
+      <MediaDetailScreen
+        embeddedId={selectedMediaId}
+        onBack={() => setSelectedMediaId(null)}
+        onSelectMedia={setSelectedMediaId}
+        hidePlayer
+      />
+    );
+  }
 
   const header = (
     <View className="gap-3 pb-1">
@@ -187,12 +197,10 @@ export default function LibraryScreen() {
         keyExtractor={(item) => String(item.id)}
         numColumns={columns}
         renderItem={({ item }) => (
-          <PosterCard
+          <SeriesCard
             item={item}
             width={cardWidth}
             revealNsfw={showNsfw}
-            showYear
-            showEpisodeCount
             onPress={() => openMedia(item.id)}
           />
         )}

@@ -22,7 +22,6 @@ export const TEXTS = {
   kinds: {
     movie: "Película",
     series: "Serie",
-    anime: "Anime",
     short: "Short",
     video: "Video",
   } satisfies Record<MediaKind, string>,
@@ -50,7 +49,6 @@ export const TEXTS = {
     kindAll: "Todos",
     kindMovies: "Películas",
     kindSeries: "Series",
-    kindAnime: "Anime",
     kindVideos: "Videos",
     kindShorts: "Shorts",
     foldersLabel: "Carpetas",
