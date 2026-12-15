@@ -555,6 +555,60 @@ async fn container_without_sidecar_uses_first_episode_frame() {
 }
 
 #[tokio::test]
+async fn container_without_direct_episodes_uses_descendant_frame() {
+    if !media_tools_available() {
+        return;
+    }
+    let env = TestEnv::new().await;
+    std::fs::create_dir_all(env.root.join("Anime/Neo")).unwrap();
+    make_video(&env.root.join("Anime/Neo/E01.mp4"), "320x240");
+    env.insert(1, "Anime", true, true, None).await;
+    env.insert(2, "Anime/Neo", true, true, None).await;
+    env.insert(3, "Anime/Neo/E01.mp4", false, true, Some(1.0))
+        .await;
+    sqlx::query("UPDATE media SET parent_id = 1 WHERE id = 2")
+        .execute(&env.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE media SET parent_id = 2, episode_number = 1 WHERE id = 3")
+        .execute(&env.pool)
+        .await
+        .unwrap();
+
+    let thumb = app(&env.state).oneshot(get("/1/thumbnail")).await.unwrap();
+    assert_eq!(thumb.status(), StatusCode::OK);
+    assert_eq!(
+        thumb.headers().get(header::CONTENT_TYPE).unwrap(),
+        "image/jpeg"
+    );
+}
+
+#[tokio::test]
+async fn container_thumbnail_falls_back_when_first_episode_fails() {
+    if !media_tools_available() {
+        return;
+    }
+    let env = TestEnv::new().await;
+    std::fs::create_dir_all(env.root.join("Show")).unwrap();
+    env.file("Show/bad.mp4", b"not a video");
+    make_video(&env.root.join("Show/good.mp4"), "320x240");
+    env.insert(1, "Show", true, true, None).await;
+    env.insert(2, "Show/bad.mp4", false, true, Some(1.0)).await;
+    env.insert(3, "Show/good.mp4", false, true, Some(1.0)).await;
+    sqlx::query("UPDATE media SET parent_id = 1 WHERE id IN (2, 3)")
+        .execute(&env.pool)
+        .await
+        .unwrap();
+
+    let thumb = app(&env.state).oneshot(get("/1/thumbnail")).await.unwrap();
+    assert_eq!(thumb.status(), StatusCode::OK);
+    assert_eq!(
+        thumb.headers().get(header::CONTENT_TYPE).unwrap(),
+        "image/jpeg"
+    );
+}
+
+#[tokio::test]
 async fn missing_media_unsupported_types_and_containers_are_404() {
     let env = TestEnv::new().await;
     env.file("note.txt", b"hello");

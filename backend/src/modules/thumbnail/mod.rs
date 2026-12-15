@@ -152,23 +152,54 @@ async fn serve(
         {
             return Ok(response);
         }
-        let episode_id: Option<i64> = sqlx::query_scalar(
-            "SELECT id FROM media WHERE parent_id = ? AND available = 1 \
+        let direct_ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM media WHERE parent_id = ? AND available = 1 AND is_container = 0 \
              ORDER BY CASE WHEN COALESCE(season_number, 1) = 0 THEN 1 ELSE 0 END, \
              COALESCE(season_number, 1) ASC, episode_number IS NULL ASC, \
-             episode_number ASC, id ASC LIMIT 1",
+             episode_number ASC, id ASC LIMIT 4",
         )
         .bind(id)
-        .fetch_optional(state.pool())
+        .fetch_all(state.pool())
         .await?;
-        let Some(episode_id) = episode_id else {
-            return Err(AppError::NotFound(format!(
-                "media {id} has no {}",
-                variant.as_str()
-            )));
-        };
-        let source = resolve::resolve(state, episode_id).await?;
-        return serve_source(state, &source, variant, width, headers, id).await;
+        let descendant_ids: Vec<i64> = sqlx::query_scalar(
+            "WITH RECURSIVE descendants(id) AS (\
+             SELECT id FROM media WHERE parent_id = ? \
+             UNION ALL \
+             SELECT m.id FROM media m JOIN descendants d ON m.parent_id = d.id) \
+             SELECT m.id FROM media m JOIN descendants d ON d.id = m.id \
+             WHERE m.is_container = 0 AND m.available = 1 \
+             ORDER BY CASE WHEN COALESCE(m.season_number, 1) = 0 THEN 1 ELSE 0 END, \
+             COALESCE(m.season_number, 1) ASC, m.episode_number IS NULL ASC, \
+             m.episode_number ASC, m.id ASC LIMIT 8",
+        )
+        .bind(id)
+        .fetch_all(state.pool())
+        .await?;
+
+        let mut candidates: Vec<i64> = Vec::new();
+        for candidate in direct_ids.into_iter().chain(descendant_ids) {
+            if !candidates.contains(&candidate) {
+                candidates.push(candidate);
+            }
+        }
+
+        let mut last_error: Option<AppError> = None;
+        for candidate_id in candidates {
+            let source = match resolve::resolve(state, candidate_id).await {
+                Ok(source) => source,
+                Err(error) => {
+                    last_error = Some(error);
+                    continue;
+                }
+            };
+            match serve_source(state, &source, variant, width, headers, id).await {
+                Ok(response) => return Ok(response),
+                Err(error) => last_error = Some(error),
+            }
+        }
+        return Err(last_error.unwrap_or_else(|| {
+            AppError::NotFound(format!("media {id} has no {}", variant.as_str()))
+        }));
     }
 
     let source = resolve::resolve(state, id).await?;

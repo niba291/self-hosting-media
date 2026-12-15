@@ -15,7 +15,7 @@ use super::Variant;
 use super::generate::{self, GenerationError};
 use super::resolve::MediaSource;
 
-const FAILURE_TTL: Duration = Duration::from_secs(3600);
+const FAILURE_TTL: Duration = Duration::from_secs(300);
 const RETRY_TTL: Duration = Duration::from_secs(60);
 const TMP_TTL: Duration = Duration::from_secs(300);
 const CLEANUP_MIN_AGE: Duration = Duration::from_secs(60);
