@@ -1001,6 +1001,29 @@ async fn library_list_returns_only_entities_with_container_aggregates() {
 }
 
 #[tokio::test]
+async fn media_list_only_containers_returns_only_containers() {
+    let app = TestApp::new().await;
+    insert_tag(&app.pool, 1, "kiriko").await;
+    insert_media(&app.pool, Seed::new(10, "video", "Kiriko").container()).await;
+    insert_media(
+        &app.pool,
+        Seed::new(11, "video", "Clip").child_without_number(10),
+    )
+    .await;
+    attach_tag(&app.pool, 10, 1).await;
+    attach_tag(&app.pool, 11, 1).await;
+
+    let (status, body) = app.get("/api/media?tag=kiriko").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(body["total"], 2);
+
+    let (status, body) = app.get("/api/media?tag=kiriko&onlyContainers=true").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(body["total"], 1);
+    assert_eq!(body["items"][0]["id"], 10);
+}
+
+#[tokio::test]
 async fn library_detail_orders_unnumbered_episodes_newest_first() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(10, "video", "Collection").container()).await;
