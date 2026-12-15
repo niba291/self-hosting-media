@@ -160,6 +160,7 @@ export const TEXTS = {
     viewExternalRating: "Ver calificación externa",
     externalOpenError: "No se pudo abrir el enlace externo.",
     episodesTitle: "Episodios",
+    folderContentsTitle: "En esta carpeta",
     noEpisodesTitle: "Sin episodios",
     noEpisodesDescription: "Este contenido todavía no tiene episodios disponibles.",
     seasonLabel: (num: number) => (num === 0 ? "Especiales" : `Temporada ${num}`),

@@ -317,9 +317,15 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
   const resumeEpisode = detail.episodes.find((episode) => episode.watchStatus === "watching" && episode.available);
   const firstAvailableEpisode = detail.episodes.find((episode) => episode.available) ?? null;
   const seriesPlayTarget = resumeEpisode ?? firstAvailableEpisode;
-  const seriesPlayLabel = resumeEpisode
-    ? TEXTS.detail.continueEpisode(episodeLabel(resumeEpisode))
-    : TEXTS.detail.playFirstEpisode;
+  const isFolderContainer =
+    detail.isContainer && (detail.kind === "short" || detail.kind === "video");
+  const seriesPlayLabel = isFolderContainer
+    ? resumeEpisode
+      ? TEXTS.detail.continueWatching
+      : TEXTS.detail.watch
+    : resumeEpisode
+      ? TEXTS.detail.continueEpisode(episodeLabel(resumeEpisode))
+      : TEXTS.detail.playFirstEpisode;
 
   const handlePatch = (action: string, body: WatchStatePatch) => {
     setPendingAction(action);
@@ -384,7 +390,13 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
                 <Badge label={formatDuration(detail.durationSecs)} />
               ) : null}
               {detail.isContainer ? (
-                <Badge label={TEXTS.detail.episodesCount(detail.episodeCount ?? detail.episodes.length)} />
+                <Badge
+                  label={
+                    detail.kind === "short" || detail.kind === "video"
+                      ? `${detail.episodeCount ?? detail.episodes.length} videos`
+                      : TEXTS.detail.episodesCount(detail.episodeCount ?? detail.episodes.length)
+                  }
+                />
               ) : null}
               {detail.isContainer && detail.seasonCount !== null && detail.seasonCount > 1 ? (
                 <Badge label={`${detail.seasonCount} ${detail.seasonCount === 1 ? "temporada" : "temporadas"}`} />
@@ -548,8 +560,10 @@ function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
           {detail.isContainer ? (
             <View className="gap-3">
               <View className="flex-row flex-wrap items-baseline gap-2">
-                <Text className="text-lg font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.detail.episodesTitle}</Text>
-                {activeSeasonData ? (
+                <Text className="text-lg font-bold text-neutral-900 dark:text-neutral-50">
+                  {isFolderContainer ? TEXTS.detail.folderContentsTitle : TEXTS.detail.episodesTitle}
+                </Text>
+                {activeSeasonData && !isFolderContainer ? (
                   <Text className="text-sm text-neutral-500 dark:text-neutral-400">
                     {activeSeasonData.title ?? TEXTS.detail.seasonLabel(activeSeasonData.seasonNumber)}
                   </Text>

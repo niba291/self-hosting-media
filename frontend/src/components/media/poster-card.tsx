@@ -33,7 +33,9 @@ export function PosterCard({
   const posterUri = absoluteMediaUrl(item.posterUrl) ?? mediaThumbnailUrl(item.id);
   const bottomChip =
     showEpisodeCount && item.isContainer && item.episodeCount !== null
-      ? TEXTS.detail.episodesCount(item.episodeCount)
+      ? item.kind === "short" || item.kind === "video"
+        ? `${item.episodeCount} videos`
+        : TEXTS.detail.episodesCount(item.episodeCount)
       : item.durationSecs !== null
         ? formatDuration(item.durationSecs)
         : null;
