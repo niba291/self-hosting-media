@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::{Component, Path};
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use sqlx::{Sqlite, SqlitePool, Transaction};
@@ -63,41 +63,35 @@ pub async fn prepare(document: LibraryDocument, media_root: &Path) -> PreparedIm
             Some(root) => {
                 let candidate = root.join(&item.path);
                 match tokio::fs::canonicalize(&candidate).await {
-                    Ok(canonical) => {
-                        if !canonical.starts_with(root) {
-                            warning = Some("path escapes MEDIA_ROOT".to_string());
-                        } else {
-                            match tokio::fs::metadata(&canonical).await {
-                                Ok(metadata) => {
-                                    let type_ok = if item.is_container {
-                                        metadata.is_dir()
-                                    } else {
-                                        metadata.is_file()
-                                    };
-                                    if !type_ok {
-                                        warning = Some(if item.is_container {
-                                            "path is not a directory".to_string()
-                                        } else {
-                                            "path is not a file".to_string()
-                                        });
-                                    } else {
-                                        available = true;
-                                        if !item.is_container {
-                                            size_bytes = Some(metadata.len() as i64);
-                                        }
-                                        mtime = metadata
-                                            .modified()
-                                            .ok()
-                                            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-                                            .map(|duration| duration.as_secs() as i64);
-                                    }
+                    Ok(canonical) => match tokio::fs::metadata(&canonical).await {
+                        Ok(metadata) => {
+                            let type_ok = if item.is_container {
+                                metadata.is_dir()
+                            } else {
+                                metadata.is_file()
+                            };
+                            if !type_ok {
+                                warning = Some(if item.is_container {
+                                    "path is not a directory".to_string()
+                                } else {
+                                    "path is not a file".to_string()
+                                });
+                            } else {
+                                available = true;
+                                if !item.is_container {
+                                    size_bytes = Some(metadata.len() as i64);
                                 }
-                                Err(error) => {
-                                    warning = Some(format!("failed to read metadata: {error}"));
-                                }
+                                mtime = metadata
+                                    .modified()
+                                    .ok()
+                                    .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                                    .map(|duration| duration.as_secs() as i64);
                             }
                         }
-                    }
+                        Err(error) => {
+                            warning = Some(format!("failed to read metadata: {error}"));
+                        }
+                    },
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                         warning = Some("path not found".to_string());
                     }
@@ -204,24 +198,22 @@ async fn scan_container(
     explicit_containers: &HashSet<String>,
 ) -> (Vec<String>, bool) {
     let candidate = root.join(container_path);
-    let Ok(metadata) = tokio::fs::symlink_metadata(&candidate).await else {
+    let Ok(canonical) = tokio::fs::canonicalize(&candidate).await else {
+        return (Vec::new(), false);
+    };
+    let Ok(metadata) = tokio::fs::metadata(&canonical).await else {
         return (Vec::new(), false);
     };
     if !metadata.is_dir() {
         return (Vec::new(), false);
     }
-    let Ok(canonical) = tokio::fs::canonicalize(&candidate).await else {
-        return (Vec::new(), false);
-    };
-    if !canonical.starts_with(root) {
-        return (Vec::new(), false);
-    }
 
-    let mut pending = vec![canonical];
+    let mut pending: Vec<(PathBuf, String)> = vec![(canonical.clone(), String::new())];
+    let mut visited: HashSet<PathBuf> = HashSet::from([canonical]);
     let mut children = Vec::new();
     let mut unreadable = false;
 
-    while let Some(directory) = pending.pop() {
+    while let Some((directory, relative_dir)) = pending.pop() {
         let mut entries = match tokio::fs::read_dir(&directory).await {
             Ok(entries) => entries,
             Err(_) => {
@@ -253,39 +245,50 @@ async fn scan_container(
                     continue;
                 }
             };
-            if file_type.is_symlink() {
-                continue;
-            }
 
             let path = entry.path();
-            if file_type.is_dir() {
+            let is_dir = if file_type.is_symlink() {
+                match tokio::fs::metadata(&path).await {
+                    Ok(metadata) if metadata.is_dir() => true,
+                    Ok(metadata) if metadata.is_file() => false,
+                    _ => continue,
+                }
+            } else if file_type.is_dir() {
+                true
+            } else if file_type.is_file() {
+                false
+            } else {
+                continue;
+            };
+
+            if is_dir {
                 if mode == ExpandMode::Direct {
                     continue;
                 }
-                let Some(relative) = relative_path(root, &path) else {
+                let child_relative = join_slash(&relative_dir, file_name);
+                let child_path = join_slash(container_path, &child_relative);
+                if explicit_containers.contains(&child_path) {
+                    continue;
+                }
+                let Ok(canonical_dir) = tokio::fs::canonicalize(&path).await else {
                     continue;
                 };
-                if !explicit_containers.contains(&relative) {
-                    pending.push(path);
+                if !visited.insert(canonical_dir.clone()) {
+                    continue;
                 }
-                continue;
-            }
-            if !file_type.is_file()
-                || is_ignored_file_name(file_name)
-                || !has_video_extension(file_name)
-            {
+                pending.push((canonical_dir, child_relative));
                 continue;
             }
 
-            let Ok(canonical_file) = tokio::fs::canonicalize(&path).await else {
-                continue;
-            };
-            if !canonical_file.starts_with(root) {
+            if is_ignored_file_name(file_name) || !has_video_extension(file_name) {
                 continue;
             }
-            if let Some(relative) = relative_path(root, &path) {
-                children.push(relative);
+            match tokio::fs::metadata(&path).await {
+                Ok(metadata) if metadata.is_file() => {}
+                _ => continue,
             }
+            let child_relative = join_slash(&relative_dir, file_name);
+            children.push(join_slash(container_path, &child_relative));
         }
     }
 
@@ -293,19 +296,11 @@ async fn scan_container(
     (children, unreadable)
 }
 
-fn relative_path(root: &Path, path: &Path) -> Option<String> {
-    let relative = path.strip_prefix(root).ok()?;
-    let mut parts = Vec::new();
-    for component in relative.components() {
-        match component {
-            Component::Normal(part) => parts.push(part.to_str()?.to_string()),
-            _ => return None,
-        }
-    }
-    if parts.is_empty() {
-        None
+fn join_slash(base: &str, name: &str) -> String {
+    if base.is_empty() {
+        name.to_string()
     } else {
-        Some(parts.join("/"))
+        format!("{base}/{name}")
     }
 }
 

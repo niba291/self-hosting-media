@@ -1244,3 +1244,104 @@ async fn second_import_preserves_expanded_child_ids_and_watch_state() {
     assert_eq!(body["watchState"]["positionSecs"], 10.0);
     assert_eq!(body["watchState"]["status"], "watching");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn expansion_follows_symlinked_container_outside_media_root() {
+    use std::os::unix::fs::symlink;
+
+    let env = TestEnv::new().await;
+    let real_dir = env.dir.join("real-kiriko");
+    std::fs::create_dir_all(&real_dir).unwrap();
+    std::fs::write(real_dir.join("clip.mp4"), b"clip").unwrap();
+    symlink(&real_dir, env.root.join("folders-link")).unwrap();
+    env.write_json(&json!({
+        "version": 1,
+        "items": [{
+            "path": "folders-link",
+            "kind": "video",
+            "title": "Kiriko",
+            "isContainer": true,
+            "expandChildren": "direct"
+        }]
+    }));
+
+    let (status, body) = env.post("/api/import").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["found"], 2);
+    assert_eq!(body["expanded"], 1);
+    assert_eq!(body["warnings"], 0);
+
+    let child_id = env.media_id("folders-link/clip.mp4").await;
+    let available: i64 = sqlx::query_scalar("SELECT available FROM media WHERE id = ?")
+        .bind(child_id)
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    assert_eq!(available, 1);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn expansion_includes_symlinked_files_and_dirs_outside_media_root() {
+    use std::os::unix::fs::symlink;
+
+    let env = TestEnv::new().await;
+    let pool_dir = env.dir.join("pool");
+    std::fs::create_dir_all(&pool_dir).unwrap();
+    std::fs::write(pool_dir.join("real.mp4"), b"real").unwrap();
+    let sub_dir = env.dir.join("pool-sub");
+    std::fs::create_dir_all(&sub_dir).unwrap();
+    std::fs::write(sub_dir.join("deep.mp4"), b"deep").unwrap();
+
+    env.dir("Collections/Linked");
+    symlink(
+        pool_dir.join("real.mp4"),
+        env.root.join("Collections/Linked/linked.mp4"),
+    )
+    .unwrap();
+    symlink(
+        env.dir.join("pool/missing.mp4"),
+        env.root.join("Collections/Linked/broken.mp4"),
+    )
+    .unwrap();
+    symlink(&sub_dir, env.root.join("Collections/Linked/sub")).unwrap();
+
+    env.write_json(&json!({
+        "version": 1,
+        "items": [{
+            "path": "Collections/Linked",
+            "kind": "video",
+            "title": "Linked",
+            "isContainer": true,
+            "expandChildren": "recursive"
+        }]
+    }));
+
+    let (status, body) = env.post("/api/import").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["found"], 3);
+    assert_eq!(body["created"], 3);
+    assert_eq!(body["expanded"], 2);
+    assert_eq!(body["warnings"], 0);
+
+    for path in [
+        "Collections/Linked/linked.mp4",
+        "Collections/Linked/sub/deep.mp4",
+    ] {
+        let id = env.media_id(path).await;
+        let available: i64 = sqlx::query_scalar("SELECT available FROM media WHERE id = ?")
+            .bind(id)
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+        assert_eq!(available, 1, "{path}");
+    }
+
+    let broken_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE path = ?")
+        .bind("Collections/Linked/broken.mp4")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    assert_eq!(broken_count, 0);
+}

@@ -147,15 +147,10 @@ async fn serve(
     if is_container != 0 {
         let root = resolve::media_root(state).await?;
         let dir_candidate = root.join(&path);
-        if let Ok(dir) = tokio::fs::canonicalize(&dir_candidate).await {
-            if !dir.starts_with(&root) {
-                return Err(AppError::Forbidden(
-                    "media path escapes MEDIA_ROOT".to_string(),
-                ));
-            }
-            if let Some(response) = sidecar_response(state, &dir, variant, headers).await? {
-                return Ok(response);
-            }
+        if let Ok(dir) = tokio::fs::canonicalize(&dir_candidate).await
+            && let Some(response) = sidecar_response(state, &dir, variant, headers).await?
+        {
+            return Ok(response);
         }
         let episode_id: Option<i64> = sqlx::query_scalar(
             "SELECT id FROM media WHERE parent_id = ? AND available = 1 \
@@ -220,11 +215,6 @@ async fn explicit_artwork_response(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(_) => return Ok(None),
     };
-    if !canonical.starts_with(&root) {
-        return Err(AppError::Forbidden(
-            "artwork path escapes MEDIA_ROOT".to_string(),
-        ));
-    }
     let metadata = match tokio::fs::metadata(&canonical).await {
         Ok(metadata) => metadata,
         Err(_) => return Ok(None),
@@ -238,7 +228,7 @@ async fn explicit_artwork_response(
 }
 
 async fn sidecar_response(
-    state: &AppState,
+    _state: &AppState,
     dir: &Path,
     variant: Variant,
     headers: &HeaderMap,
@@ -247,7 +237,6 @@ async fn sidecar_response(
         Variant::Thumbnail => POSTER_FILES,
         Variant::Banner => BANNER_FILES,
     };
-    let root = resolve::media_root(state).await?;
     for name in names {
         let candidate = dir.join(name);
         let Ok(metadata) = tokio::fs::metadata(&candidate).await else {
@@ -259,11 +248,6 @@ async fn sidecar_response(
         let canonical = tokio::fs::canonicalize(&candidate)
             .await
             .map_err(|err| AppError::Internal(format!("failed to resolve artwork: {err}")))?;
-        if !canonical.starts_with(&root) {
-            return Err(AppError::Forbidden(
-                "artwork path escapes MEDIA_ROOT".to_string(),
-            ));
-        }
         return artwork_response(&canonical, &metadata, headers)
             .await
             .map(Some);

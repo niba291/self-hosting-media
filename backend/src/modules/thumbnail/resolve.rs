@@ -51,12 +51,6 @@ pub(super) async fn resolve(state: &AppState, id: i64) -> Result<MediaSource, Ap
             _ => AppError::Internal(format!("failed to resolve media {id}: {err}")),
         })?;
 
-    if !canonical.starts_with(&root) {
-        return Err(AppError::Forbidden(format!(
-            "media {id} path escapes MEDIA_ROOT"
-        )));
-    }
-
     let metadata = tokio::fs::metadata(&canonical)
         .await
         .map_err(|err| match err.kind() {

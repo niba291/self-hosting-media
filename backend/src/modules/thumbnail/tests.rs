@@ -505,7 +505,7 @@ async fn missing_or_empty_explicit_artwork_falls_back_to_sidecar() {
 }
 
 #[tokio::test]
-async fn explicit_artwork_outside_media_root_is_forbidden() {
+async fn explicit_artwork_outside_media_root_is_served() {
     let env = TestEnv::new().await;
     std::fs::create_dir_all(env.root.join("Show")).unwrap();
     let outside = env.dir.join("outside.png");
@@ -517,7 +517,8 @@ async fn explicit_artwork_outside_media_root_is_forbidden() {
         .unwrap();
 
     let response = app(&env.state).oneshot(get("/1/thumbnail")).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body_bytes(response).await, b"outside".to_vec());
 }
 
 #[tokio::test]

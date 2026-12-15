@@ -338,7 +338,7 @@ async fn container_and_unavailable_and_missing_are_404() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn symlink_outside_media_root_is_403() {
+async fn symlink_outside_media_root_streams() {
     use std::os::unix::fs::symlink;
 
     let env = TestEnv::new().await;
@@ -349,10 +349,8 @@ async fn symlink_outside_media_root_is_403() {
 
     let response = app(&env.state).oneshot(get("/1/stream")).await.unwrap();
 
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    let body = body_bytes(response).await;
-    let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(json["error"], "forbidden");
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body_bytes(response).await, sample_bytes());
 }
 
 #[tokio::test]
