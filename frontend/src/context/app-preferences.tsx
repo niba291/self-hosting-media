@@ -5,8 +5,6 @@ interface AppPreferencesValue {
   setShuffleShorts: (value: boolean) => void;
   showNsfw: boolean;
   setShowNsfw: (value: boolean) => void;
-  selectedMediaId: number | null;
-  setSelectedMediaId: (value: number | null) => void;
 }
 
 const AppPreferencesContext = createContext<AppPreferencesValue | null>(null);
@@ -14,12 +12,9 @@ const AppPreferencesContext = createContext<AppPreferencesValue | null>(null);
 export function AppPreferencesProvider({ children }: { children: ReactNode }) {
   const [shuffleShorts, setShuffleShorts] = useState(false);
   const [showNsfw, setShowNsfw] = useState(false);
-  const [selectedMediaId, setSelectedMediaId] = useState<number | null>(null);
 
   return (
-    <AppPreferencesContext.Provider
-      value={{ shuffleShorts, setShuffleShorts, showNsfw, setShowNsfw, selectedMediaId, setSelectedMediaId }}
-    >
+    <AppPreferencesContext.Provider value={{ shuffleShorts, setShuffleShorts, showNsfw, setShowNsfw }}>
       {children}
     </AppPreferencesContext.Provider>
   );

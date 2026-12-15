@@ -73,6 +73,16 @@ function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
       <Text numberOfLines={2} className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
         {item.media.title}
       </Text>
+      {item.media.parentTitle ? (
+        <Text numberOfLines={1} className="text-[11px] text-neutral-500 dark:text-neutral-400">
+          {item.media.parentTitle}
+          {item.media.seasonNumber !== null && item.media.episodeNumber !== null
+            ? ` · ${TEXTS.detail.seasonEpisodeLabel(item.media.seasonNumber, item.media.episodeNumber)}`
+            : item.media.episodeNumber !== null
+              ? ` · ${TEXTS.detail.episodeLabel(item.media.episodeNumber)}`
+              : ""}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }

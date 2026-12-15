@@ -158,6 +158,12 @@ export const TEXTS = {
     episodesTitle: "Episodios",
     noEpisodesTitle: "Sin episodios",
     noEpisodesDescription: "Este contenido todavía no tiene episodios disponibles.",
+    seasonLabel: (num: number) => (num === 0 ? "Especiales" : `Temporada ${num}`),
+    seasonEpisodeLabel: (season: number, episode: number) =>
+      season === 0 ? `Especial ${episode}` : `T${season} · E${episode}`,
+    playFirstEpisode: "Reproducir primer episodio",
+    continueEpisode: (label: string) => `Continuar ${label}`,
+    playEpisode: (label: string) => `Reproducir ${label}`,
   },
   player: {
     loadingVideo: "Cargando video…",

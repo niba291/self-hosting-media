@@ -28,15 +28,31 @@ export interface MediaSummary {
   year: number | null;
   nsfw: boolean;
   episodeNumber: number | null;
+  seasonNumber: number | null;
   parentId: number | null;
+  parentTitle: string | null;
   isContainer: boolean;
   available: boolean;
   durationSecs: number | null;
   description: string | null;
   thumbnailUrl: string | null;
+  /** Poster endpoint (relative to API_URL); same target as thumbnailUrl. */
+  posterUrl: string | null;
+  /** Backdrop endpoint (relative to API_URL) for detail headers. */
+  backdropUrl: string | null;
+  /** Series/anime containers only: total episodes across seasons. */
+  episodeCount: number | null;
+  /** Series/anime containers only: seasons that have episodes. */
+  seasonCount: number | null;
   tags: string[];
   progressPct: number;
   watchStatus: WatchStatus;
+}
+
+export interface SeasonSummary {
+  seasonNumber: number;
+  title: string | null;
+  episodes: MediaSummary[];
 }
 
 export interface MediaDetail extends MediaSummary {
@@ -46,6 +62,7 @@ export interface MediaDetail extends MediaSummary {
   sizeBytes: number | null;
   watchState: WatchState;
   episodes: MediaSummary[];
+  seasons: SeasonSummary[];
 }
 
 export interface PaginatedMedia {
@@ -122,6 +139,8 @@ export interface UpdateMediaInput {
   nsfw?: boolean;
   ratingUrl?: string;
   tags?: string[];
+  seasonNumber?: number | null;
+  episodeNumber?: number | null;
 }
 
 export interface WatchStatePatch {
@@ -300,6 +319,33 @@ export function getMedia(id: number, options?: RequestOptions): Promise<MediaDet
   return request<MediaDetail>(`/api/media/${id}`, options);
 }
 
+export type ListLibraryParams = Omit<ListMediaParams, "topLevel" | "parentId" | "includeContainers">;
+
+/** Library of top-level entities (movies, series/anime, shorts) — never episodes. */
+export function listLibrary(params: ListLibraryParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
+  const query = buildQuery({
+    kind: params.kind,
+    tag: params.tag,
+    q: params.q,
+    status: params.status,
+    favorite: params.favorite,
+    nsfw: params.nsfw,
+    sort: params.sort,
+    order: params.order,
+    page: params.page,
+    pageSize: params.pageSize,
+  });
+  return request<PaginatedMedia>(`/api/library${query}`, options);
+}
+
+export function getLibrary(id: number, options?: RequestOptions): Promise<MediaDetail> {
+  return request<MediaDetail>(`/api/library/${id}`, options);
+}
+
+export function listLibrarySeasons(id: number, options?: RequestOptions): Promise<SeasonSummary[]> {
+  return request<SeasonSummary[]>(`/api/library/${id}/seasons`, options);
+}
+
 export function updateMedia(id: number, body: UpdateMediaInput, options?: RequestOptions): Promise<MediaDetail> {
   return request<MediaDetail>(`/api/media/${id}`, { ...options, method: "PATCH", body });
 }
@@ -353,6 +399,17 @@ export function patchWatchState(id: number, body: WatchStatePatch, options?: Req
 
 export function listTags(options?: RequestOptions): Promise<TagList> {
   return request<TagList>("/api/tags", options);
+}
+
+/** Resolve a server-relative media URL (poster/backdrop) to an absolute one. */
+export function absoluteMediaUrl(url: string | null | undefined): string | null {
+  if (!url) {
+    return null;
+  }
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+  return url.startsWith("/") ? `${API_URL}${url}` : `${API_URL}/${url}`;
 }
 
 export function mediaThumbnailUrl(id: number): string {

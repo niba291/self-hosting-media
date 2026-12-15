@@ -28,6 +28,7 @@ export function usePatchWatchState(id: number) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["media"] }),
         queryClient.invalidateQueries({ queryKey: ["media", "detail", id] }),
+        queryClient.invalidateQueries({ queryKey: ["library"] }),
         queryClient.invalidateQueries({ queryKey: ["continue-watching"] }),
       ]);
     },

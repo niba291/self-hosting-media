@@ -5,7 +5,9 @@ import { useAppPreferences } from "@/context/app-preferences";
 import {
   ApiError,
   continueWatching,
+  getLibrary,
   getMedia,
+  listLibrary,
   listMedia,
   scan,
   type ContinueWatchingResponse,
@@ -28,6 +30,29 @@ export function useMediaList(filters: MediaFilters) {
   const query = useInfiniteQuery({
     queryKey: ["media", filters],
     queryFn: ({ pageParam }) => listMedia({ ...filters, page: pageParam, pageSize: MEDIA_PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
+    placeholderData: keepPreviousData,
+  });
+
+  const items = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+  const total = query.data?.pages[0]?.total ?? 0;
+
+  return { ...query, items, total };
+}
+
+export interface LibraryFilters {
+  kind?: MediaKind;
+  tag?: string;
+  q?: string;
+  nsfw: NsfwFilter;
+}
+
+/** Top-level library entities only (posters of movies/series/anime/shorts). */
+export function useLibraryList(filters: LibraryFilters) {
+  const query = useInfiniteQuery({
+    queryKey: ["library", filters],
+    queryFn: ({ pageParam }) => listLibrary({ ...filters, page: pageParam, pageSize: MEDIA_PAGE_SIZE }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
     placeholderData: keepPreviousData,
@@ -77,6 +102,20 @@ export function useMediaDetail(id: number | null) {
   });
 }
 
+/** Entity detail with seasons grouped (series/anime) — same payload as media detail. */
+export function useLibraryDetail(id: number | null) {
+  return useQuery({
+    queryKey: ["library", "detail", id],
+    queryFn: () => {
+      if (id === null) {
+        throw new ApiError(TEXTS.api.invalidMediaId, "invalid_id", 0);
+      }
+      return getLibrary(id);
+    },
+    enabled: id !== null,
+  });
+}
+
 export function useScan() {
   const queryClient = useQueryClient();
 
@@ -84,6 +123,7 @@ export function useScan() {
     mutationFn: (full: boolean) => scan(full, { timeoutMs: 600_000 }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["media"] });
+      void queryClient.invalidateQueries({ queryKey: ["library"] });
       void queryClient.invalidateQueries({ queryKey: ["tags"] });
       void queryClient.invalidateQueries({ queryKey: ["continue-watching"] });
     },

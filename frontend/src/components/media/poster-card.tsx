@@ -2,9 +2,9 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { TEXTS } from "@/config/texts";
-import { mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
+import { absoluteMediaUrl, mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
 import { cn } from "@/utils/cn";
-import { formatDuration } from "@/utils/format";
+import { formatDuration, formatYear } from "@/utils/format";
 
 export interface PosterCardProps {
   item: MediaSummary;
@@ -19,6 +19,13 @@ export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterC
   const showImage = item.available && failedId !== item.id;
   const progress = Math.min(100, Math.max(0, item.progressPct));
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
+  const posterUri = absoluteMediaUrl(item.posterUrl) ?? mediaThumbnailUrl(item.id);
+  const bottomChip =
+    item.isContainer && item.episodeCount !== null
+      ? TEXTS.detail.episodesCount(item.episodeCount)
+      : item.durationSecs !== null
+        ? formatDuration(item.durationSecs)
+        : null;
 
   return (
     <Pressable
@@ -34,7 +41,7 @@ export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterC
       >
         {showImage ? (
           <Image
-            source={{ uri: mediaThumbnailUrl(item.id) }}
+            source={{ uri: posterUri }}
             style={{ width: "100%", height: "100%" }}
             contentFit="cover"
             transition={200}
@@ -59,14 +66,14 @@ export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterC
           </View>
         ) : null}
 
-        {item.durationSecs !== null ? (
+        {bottomChip ? (
           <View
             className={cn(
               "absolute left-1.5 rounded-md bg-neutral-950/70 px-1.5 py-0.5",
               progress > 0 ? "bottom-2.5" : "bottom-1.5",
             )}
           >
-            <Text className="text-[10px] font-semibold text-white">{formatDuration(item.durationSecs)}</Text>
+            <Text className="text-[10px] font-semibold text-white">{bottomChip}</Text>
           </View>
         ) : null}
 
@@ -91,6 +98,9 @@ export function PosterCard({ item, width, revealNsfw = false, onPress }: PosterC
       <Text numberOfLines={2} className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
         {item.title}
       </Text>
+      {item.year !== null ? (
+        <Text className="text-xs text-neutral-500 dark:text-neutral-400">{formatYear(item.year)}</Text>
+      ) : null}
     </Pressable>
   );
 }

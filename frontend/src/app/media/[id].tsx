@@ -1,21 +1,29 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MediaPlayer } from "@/components/player/media-player";
+import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Loading } from "@/components/ui/loading";
-import { useMediaDetail } from "@/hooks/use-media";
-import { usePatchWatchState } from "@/hooks/use-watch-state";
-import { TEXTS } from "@/config/texts";
-import { AnimatedScreen } from "@/components/ui/animated-screen";
-import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { Icon } from "@/components/ui/icon";
-import { mediaBannerUrl, mediaThumbnailUrl, type MediaSummary, type WatchStatePatch } from "@/utils/api";
+import { Loading } from "@/components/ui/loading";
+import { TEXTS } from "@/config/texts";
+import { useLibraryDetail } from "@/hooks/use-media";
+import { usePatchWatchState } from "@/hooks/use-watch-state";
+import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
+import {
+  absoluteMediaUrl,
+  mediaBannerUrl,
+  mediaThumbnailUrl,
+  type MediaSummary,
+  type SeasonSummary,
+  type WatchStatePatch,
+} from "@/utils/api";
 import { formatDuration, formatYear } from "@/utils/format";
 
 function parseMediaId(raw: string | string[] | undefined): number | null {
@@ -44,21 +52,16 @@ function Badge({ label }: { label: string }) {
 }
 
 interface DetailBannerProps {
-  mediaId: number;
-  bannerId: number | null;
+  bannerUri: string | null;
+  fallbackUri: string | null;
   title: string;
 }
 
-function DetailBanner({ mediaId, bannerId, title }: DetailBannerProps) {
-  const [stage, setStage] = useState<"banner" | "thumbnail" | "none">(
-    bannerId !== null ? "banner" : "none",
-  );
+function DetailBanner({ bannerUri, fallbackUri, title }: DetailBannerProps) {
+  const [useFallback, setUseFallback] = useState(false);
 
-  useEffect(() => {
-    setStage(bannerId !== null ? "banner" : "none");
-  }, [bannerId, mediaId]);
-
-  if (bannerId === null || stage === "none") {
+  const uri = useFallback ? fallbackUri : bannerUri;
+  if (uri === null) {
     return (
       <View className="aspect-video w-full items-center justify-center gap-1 overflow-hidden rounded-xl bg-neutral-200 px-6 dark:bg-neutral-800">
         <Text className="text-4xl font-bold text-neutral-500 dark:text-neutral-400">{initialOf(title)}</Text>
@@ -72,13 +75,13 @@ function DetailBanner({ mediaId, bannerId, title }: DetailBannerProps) {
   return (
     <View className="aspect-video w-full overflow-hidden rounded-xl bg-neutral-200 dark:bg-neutral-800">
       <Image
-        source={{ uri: stage === "banner" ? mediaBannerUrl(bannerId) : mediaThumbnailUrl(bannerId) }}
+        source={{ uri }}
         style={{ width: "100%", height: "100%" }}
         contentFit="cover"
         transition={200}
-        recyclingKey={`${mediaId}-${bannerId}-${stage}`}
+        recyclingKey={uri}
         accessibilityLabel={title}
-        onError={() => setStage(stage === "banner" ? "thumbnail" : "none")}
+        onError={() => setUseFallback(true)}
       />
     </View>
   );
@@ -92,7 +95,12 @@ interface EpisodeRowProps {
 function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const progress = Math.min(100, Math.max(0, episode.progressPct));
-  const numberLabel = episode.episodeNumber !== null ? `E${episode.episodeNumber}` : TEXTS.detail.episodeFallbackLabel;
+  const numberLabel =
+    episode.seasonNumber !== null && episode.episodeNumber !== null
+      ? TEXTS.detail.seasonEpisodeLabel(episode.seasonNumber, episode.episodeNumber)
+      : episode.episodeNumber !== null
+        ? TEXTS.detail.episodeLabel(episode.episodeNumber)
+        : TEXTS.detail.episodeFallbackLabel;
 
   return (
     <Pressable
@@ -104,7 +112,7 @@ function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
       <View className="aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-neutral-200 dark:bg-neutral-800">
         {!imageFailed ? (
           <Image
-            source={{ uri: mediaThumbnailUrl(episode.id) }}
+            source={{ uri: absoluteMediaUrl(episode.posterUrl) ?? mediaThumbnailUrl(episode.id) }}
             style={{ width: "100%", height: "100%" }}
             contentFit="cover"
             transition={200}
@@ -156,37 +164,54 @@ function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
   );
 }
 
-interface MediaDetailScreenProps {
-  embeddedId?: number | null;
-  onBack?: () => void;
-  onSelectMedia?: (id: number) => void;
-  hidePlayer?: boolean;
+function groupEpisodesBySeason(episodes: MediaSummary[]): SeasonSummary[] {
+  const grouped = new Map<number, MediaSummary[]>();
+  for (const episode of episodes) {
+    const season = episode.seasonNumber ?? 1;
+    const list = grouped.get(season) ?? [];
+    list.push(episode);
+    grouped.set(season, list);
+  }
+  return [...grouped.entries()]
+    .sort(([a], [b]) => Number(a === 0) - Number(b === 0) || a - b)
+    .map(([seasonNumber, seasonEpisodes]) => ({ seasonNumber, title: null, episodes: seasonEpisodes }));
 }
 
-export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, hidePlayer = false }: MediaDetailScreenProps = {}) {
-  const params = useLocalSearchParams<{ id: string | string[] }>();
-  const numericId = embeddedId !== undefined ? embeddedId : parseMediaId(params.id);
-  const detailQuery = useMediaDetail(numericId);
+function episodeLabel(episode: MediaSummary): string {
+  if (episode.seasonNumber !== null && episode.episodeNumber !== null) {
+    return TEXTS.detail.seasonEpisodeLabel(episode.seasonNumber, episode.episodeNumber);
+  }
+  if (episode.episodeNumber !== null) {
+    return TEXTS.detail.episodeLabel(episode.episodeNumber);
+  }
+  return TEXTS.detail.episodeFallbackLabel;
+}
+
+interface MediaDetailInnerProps {
+  numericId: number | null;
+  wantPlay: boolean;
+}
+
+function MediaDetailInner({ numericId, wantPlay }: MediaDetailInnerProps) {
+  const detailQuery = useLibraryDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
   const tabSwipe = useHorizontalTabSwipe();
 
-  const [playerStarted, setPlayerStarted] = useState(false);
+  const [playerStarted, setPlayerStarted] = useState(wantPlay);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [nsfwWarningVisible, setNsfwWarningVisible] = useState(false);
   const [externalError, setExternalError] = useState<string | null>(null);
+  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
 
-  useEffect(() => {
-    setPlayerStarted(false);
-    setPendingAction(null);
-    setNsfwWarningVisible(false);
-    setExternalError(null);
-  }, [numericId]);
+  const seasons = useMemo<SeasonSummary[]>(() => {
+    const data = detailQuery.data;
+    if (!data) {
+      return [];
+    }
+    return data.seasons.length > 0 ? data.seasons : groupEpisodesBySeason(data.episodes);
+  }, [detailQuery.data]);
 
   const goBack = () => {
-    if (onBack) {
-      onBack();
-      return;
-    }
     if (router.canGoBack()) {
       router.back();
       return;
@@ -194,13 +219,18 @@ export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, h
     router.replace("/");
   };
 
+  const openEpisode = (episode: MediaSummary, play = false) => {
+    router.push({
+      pathname: "/media/[id]",
+      params: play ? { id: String(episode.id), play: "1" } : { id: String(episode.id) },
+    });
+  };
+
   const header = (
     <Button variant="secondary" size="sm" className="self-start" onPress={goBack}>
       <>
         <Icon name="arrow-left" size={16} color="#737373" />
-        <Text className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
-          {TEXTS.common.back}
-        </Text>
+        <Text className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.common.back}</Text>
       </>
     </Button>
   );
@@ -210,10 +240,7 @@ export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, h
       <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]}>
         <View className="flex-1 gap-4 p-4">
           {header}
-          <EmptyState
-            title={TEXTS.detail.invalidLinkTitle}
-            description={TEXTS.detail.invalidLinkDescription}
-          />
+          <EmptyState title={TEXTS.detail.invalidLinkTitle} description={TEXTS.detail.invalidLinkDescription} />
         </View>
       </SafeAreaView>
     );
@@ -233,9 +260,7 @@ export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, h
 
   if (detailQuery.isError || !detailQuery.data) {
     const message =
-      detailQuery.error instanceof Error
-        ? detailQuery.error.message
-        : TEXTS.common.backendUnavailable;
+      detailQuery.error instanceof Error ? detailQuery.error.message : TEXTS.common.backendUnavailable;
     return (
       <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]}>
         <View className="flex-1 gap-4 p-4">
@@ -269,8 +294,6 @@ export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, h
   const status = detail.watchState.status;
   const favorite = detail.watchState.favorite;
   const progress = Math.min(100, Math.max(0, detail.progressPct));
-  const firstAvailableEpisode = detail.episodes.find((episode) => episode.available) ?? null;
-  const bannerId = detail.isContainer ? firstAvailableEpisode?.id ?? null : detail.id;
   const knownDuration = detail.durationSecs ?? detail.watchState.durationSecs;
   const canResume =
     !detail.isContainer &&
@@ -279,6 +302,24 @@ export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, h
     knownDuration !== null &&
     detail.watchState.positionSecs < knownDuration * 0.95;
   const verLabel = status === "watched" ? TEXTS.detail.watchAgain : canResume ? TEXTS.detail.continueWatching : TEXTS.detail.watch;
+
+  const watchingSeason =
+    seasons.find((season) => season.episodes.some((episode) => episode.watchStatus === "watching"))?.seasonNumber ??
+    seasons.find((season) => season.seasonNumber !== 0)?.seasonNumber ??
+    seasons[0]?.seasonNumber ??
+    null;
+  const activeSeason =
+    selectedSeason !== null && seasons.some((season) => season.seasonNumber === selectedSeason)
+      ? selectedSeason
+      : watchingSeason;
+  const activeSeasonData = seasons.find((season) => season.seasonNumber === activeSeason) ?? null;
+
+  const resumeEpisode = detail.episodes.find((episode) => episode.watchStatus === "watching" && episode.available);
+  const firstAvailableEpisode = detail.episodes.find((episode) => episode.available) ?? null;
+  const seriesPlayTarget = resumeEpisode ?? firstAvailableEpisode;
+  const seriesPlayLabel = resumeEpisode
+    ? TEXTS.detail.continueEpisode(episodeLabel(resumeEpisode))
+    : TEXTS.detail.playFirstEpisode;
 
   const handlePatch = (action: string, body: WatchStatePatch) => {
     setPendingAction(action);
@@ -302,53 +343,77 @@ export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, h
     });
   };
 
+  const bannerUri = absoluteMediaUrl(detail.backdropUrl) ?? mediaBannerUrl(detail.id);
+  const fallbackUri = absoluteMediaUrl(detail.posterUrl) ?? mediaThumbnailUrl(detail.id);
+
   return (
     <AnimatedScreen>
       <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]} {...tabSwipe}>
         <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {header}
+          className="flex-1"
+          contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {header}
 
-        <DetailBanner mediaId={detail.id} bannerId={bannerId} title={detail.title} />
+          <DetailBanner
+            key={`${detail.id}-${bannerUri ?? ""}-${fallbackUri ?? ""}`}
+            bannerUri={bannerUri}
+            fallbackUri={fallbackUri}
+            title={detail.title}
+          />
 
-        <View className="gap-2">
-          <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{detail.title}</Text>
-          {detail.episodeNumber !== null && detail.parentId !== null ? (
-            <Text className="text-sm text-neutral-500 dark:text-neutral-400">
-              {TEXTS.detail.episodeLabel(detail.episodeNumber)}
-            </Text>
-          ) : null}
-          <View className="flex-row flex-wrap gap-1.5">
-            <Badge label={TEXTS.kinds[detail.kind]} />
-            {detail.year !== null ? <Badge label={formatYear(detail.year)} /> : null}
-            {!detail.isContainer && detail.durationSecs !== null ? (
-              <Badge label={formatDuration(detail.durationSecs)} />
+          <View className="gap-2">
+            {detail.parentId !== null && detail.parentTitle ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={detail.parentTitle}
+                onPress={() => router.push({ pathname: "/media/[id]", params: { id: String(detail.parentId) } })}
+              >
+                <Text className="text-sm font-semibold text-blue-600 dark:text-blue-400">{detail.parentTitle}</Text>
+              </Pressable>
             ) : null}
-            {detail.isContainer ? (
-              <Badge
-                label={TEXTS.detail.episodesCount(detail.episodes.length)}
-              />
+            <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{detail.title}</Text>
+            {detail.parentId !== null ? (
+              <Text className="text-sm text-neutral-500 dark:text-neutral-400">{episodeLabel(detail)}</Text>
             ) : null}
-            <Badge label={TEXTS.watchStatus[status]} />
-            {favorite ? <Badge label={TEXTS.detail.favoriteBadge} /> : null}
-            {detail.nsfw ? <Badge label={TEXTS.common.nsfw} /> : null}
-            {!detail.available ? <Badge label={TEXTS.common.unavailable} /> : null}
-          </View>
-          {progress > 0 ? (
-            <View className="gap-1">
-              <View className="h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-                <View className="h-1.5 bg-blue-500" style={{ width: `${progress}%` }} />
-              </View>
-              <Text className="text-xs text-neutral-500 dark:text-neutral-400">{TEXTS.common.percentSeen(progress)}</Text>
+            <View className="flex-row flex-wrap gap-1.5">
+              <Badge label={TEXTS.kinds[detail.kind]} />
+              {detail.year !== null ? <Badge label={formatYear(detail.year)} /> : null}
+              {!detail.isContainer && detail.durationSecs !== null ? (
+                <Badge label={formatDuration(detail.durationSecs)} />
+              ) : null}
+              {detail.isContainer ? (
+                <Badge label={TEXTS.detail.episodesCount(detail.episodeCount ?? detail.episodes.length)} />
+              ) : null}
+              {detail.isContainer && detail.seasonCount !== null && detail.seasonCount > 1 ? (
+                <Badge label={`${detail.seasonCount} ${detail.seasonCount === 1 ? "temporada" : "temporadas"}`} />
+              ) : null}
+              <Badge label={TEXTS.watchStatus[status]} />
+              {favorite ? <Badge label={TEXTS.detail.favoriteBadge} /> : null}
+              {detail.nsfw ? <Badge label={TEXTS.common.nsfw} /> : null}
+              {!detail.available ? <Badge label={TEXTS.common.unavailable} /> : null}
             </View>
-          ) : null}
-        </View>
+            {progress > 0 ? (
+              <View className="gap-1">
+                <View className="h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+                  <View className="h-1.5 bg-blue-500" style={{ width: `${progress}%` }} />
+                </View>
+                <Text className="text-xs text-neutral-500 dark:text-neutral-400">{TEXTS.common.percentSeen(progress)}</Text>
+              </View>
+            ) : null}
+          </View>
 
-        {!detail.isContainer && !(hidePlayer && detail.parentId === null) ? (
-          detail.available ? (
+          {detail.isContainer ? (
+            seriesPlayTarget ? (
+              <Button onPress={() => openEpisode(seriesPlayTarget, true)}>{seriesPlayLabel}</Button>
+            ) : (
+              <Card className="gap-1">
+                <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.common.unavailable}</Text>
+                <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.detail.unavailableDescription}</Text>
+              </Card>
+            )
+          ) : detail.available ? (
             playerStarted ? (
               <MediaPlayer
                 key={detail.id}
@@ -363,10 +428,7 @@ export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, h
                 <Button onPress={() => setPlayerStarted(true)}>{verLabel}</Button>
                 {canResume && knownDuration !== null ? (
                   <Text className="text-center text-xs text-neutral-500 dark:text-neutral-400">
-                    {TEXTS.detail.resumeAt(
-                      formatDuration(detail.watchState.positionSecs),
-                      formatDuration(knownDuration),
-                    )}
+                    {TEXTS.detail.resumeAt(formatDuration(detail.watchState.positionSecs), formatDuration(knownDuration))}
                   </Text>
                 ) : null}
               </View>
@@ -374,151 +436,161 @@ export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, h
           ) : (
             <Card className="gap-1">
               <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.common.unavailable}</Text>
-              <Text className="text-sm text-neutral-600 dark:text-neutral-400">
-                {TEXTS.detail.unavailableDescription}
-              </Text>
+              <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.detail.unavailableDescription}</Text>
             </Card>
-          )
-        ) : null}
+          )}
 
-        <View className="gap-1">
-          <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            {TEXTS.detail.synopsisLabel}
-          </Text>
-          <Text className="text-sm leading-5 text-neutral-700 dark:text-neutral-200">
-            {detail.description ?? TEXTS.detail.noDescription}
-          </Text>
-        </View>
+          <View className="gap-1">
+            <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+              {TEXTS.detail.synopsisLabel}
+            </Text>
+            <Text className="text-sm leading-5 text-neutral-700 dark:text-neutral-200">
+              {detail.description ?? TEXTS.detail.noDescription}
+            </Text>
+          </View>
 
-        {detail.tags.length > 0 ? (
+          {detail.tags.length > 0 ? (
+            <View className="gap-2">
+              <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                {TEXTS.common.tagsLabel}
+              </Text>
+              <View className="flex-row flex-wrap gap-1.5">
+                {detail.tags.map((tag) => (
+                  <View
+                    key={tag}
+                    className="rounded-full border border-neutral-300 px-3 py-1.5 dark:border-neutral-700"
+                  >
+                    <Text className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{tag}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
           <View className="gap-2">
             <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-              {TEXTS.common.tagsLabel}
+              {TEXTS.detail.statusSectionLabel}
             </Text>
-            <View className="flex-row flex-wrap gap-1.5">
-              {detail.tags.map((tag) => (
-                <View
-                  key={tag}
-                  className="rounded-full border border-neutral-300 px-3 py-1.5 dark:border-neutral-700"
-                >
-                  <Text className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{tag}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        <View className="gap-2">
-          <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            {TEXTS.detail.statusSectionLabel}
-          </Text>
-          <View className="flex-row flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant={status === "watched" ? "secondary" : "primary"}
-              disabled={patchMutation.isPending}
-              loading={pendingAction === "watch-status"}
-              onPress={() =>
-                handlePatch("watch-status", { status: status === "watched" ? "none" : "watched" })
-              }
-            >
-              {status === "watched" ? TEXTS.detail.unmarkSeen : TEXTS.detail.markSeen}
-            </Button>
-            <Button
-              size="sm"
-              variant={favorite ? "primary" : "secondary"}
-              disabled={patchMutation.isPending}
-              loading={pendingAction === "favorite"}
-              onPress={() => handlePatch("favorite", { favorite: !favorite })}
-            >
-              <>
-                <Icon
-                  name={favorite ? "heart" : "heart-outline"}
-                  size={18}
-                  color={favorite ? "#ffffff" : "#737373"}
-                />
-                <Text
-                  className={
-                    favorite
-                      ? "text-sm font-semibold text-white"
-                      : "text-sm font-semibold text-neutral-900 dark:text-neutral-100"
-                  }
-                >
-                  {favorite ? TEXTS.detail.favoriteRemove : TEXTS.detail.favoriteAdd}
-                </Text>
-              </>
-            </Button>
-            <Button
-              size="sm"
-              variant={status === "dropped" ? "secondary" : "ghost"}
-              disabled={patchMutation.isPending}
-              loading={pendingAction === "dropped"}
-              onPress={() =>
-                handlePatch("dropped", { status: status === "dropped" ? "none" : "dropped" })
-              }
-            >
-              {status === "dropped" ? TEXTS.detail.droppedRemove : TEXTS.detail.droppedAdd}
-            </Button>
-          </View>
-          {patchMutation.isError ? (
-            <Text className="text-xs text-red-600 dark:text-red-400">
-              {TEXTS.detail.saveError}
-            </Text>
-          ) : null}
-        </View>
-
-        {detail.ratingUrl ? (
-          <View className="gap-2">
-            {nsfwWarningVisible ? (
-              <Card>
-                <Text className="text-sm text-neutral-700 dark:text-neutral-200">
-                  {TEXTS.detail.nsfwExternalWarning}
-                </Text>
-              </Card>
-            ) : null}
             <View className="flex-row flex-wrap gap-2">
-              <Button variant="secondary" size="sm" onPress={handleOpenRating}>
-                {nsfwWarningVisible ? TEXTS.detail.openExternal : TEXTS.detail.viewExternalRating}
+              <Button
+                size="sm"
+                variant={status === "watched" ? "secondary" : "primary"}
+                disabled={patchMutation.isPending}
+                loading={pendingAction === "watch-status"}
+                onPress={() => handlePatch("watch-status", { status: status === "watched" ? "none" : "watched" })}
+              >
+                {status === "watched" ? TEXTS.detail.unmarkSeen : TEXTS.detail.markSeen}
               </Button>
+              <Button
+                size="sm"
+                variant={favorite ? "primary" : "secondary"}
+                disabled={patchMutation.isPending}
+                loading={pendingAction === "favorite"}
+                onPress={() => handlePatch("favorite", { favorite: !favorite })}
+              >
+                <>
+                  <Icon
+                    name={favorite ? "heart" : "heart-outline"}
+                    size={18}
+                    color={favorite ? "#ffffff" : "#737373"}
+                  />
+                  <Text
+                    className={
+                      favorite
+                        ? "text-sm font-semibold text-white"
+                        : "text-sm font-semibold text-neutral-900 dark:text-neutral-100"
+                    }
+                  >
+                    {favorite ? TEXTS.detail.favoriteRemove : TEXTS.detail.favoriteAdd}
+                  </Text>
+                </>
+              </Button>
+              <Button
+                size="sm"
+                variant={status === "dropped" ? "secondary" : "ghost"}
+                disabled={patchMutation.isPending}
+                loading={pendingAction === "dropped"}
+                onPress={() =>
+                  handlePatch("dropped", { status: status === "dropped" ? "none" : "dropped" })
+                }
+              >
+                {status === "dropped" ? TEXTS.detail.droppedRemove : TEXTS.detail.droppedAdd}
+              </Button>
+            </View>
+            {patchMutation.isError ? (
+              <Text className="text-xs text-red-600 dark:text-red-400">{TEXTS.detail.saveError}</Text>
+            ) : null}
+          </View>
+
+          {detail.ratingUrl ? (
+            <View className="gap-2">
               {nsfwWarningVisible ? (
-                <Button variant="ghost" size="sm" onPress={() => setNsfwWarningVisible(false)}>
-                  {TEXTS.common.cancel}
+                <Card>
+                  <Text className="text-sm text-neutral-700 dark:text-neutral-200">{TEXTS.detail.nsfwExternalWarning}</Text>
+                </Card>
+              ) : null}
+              <View className="flex-row flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onPress={handleOpenRating}>
+                  {nsfwWarningVisible ? TEXTS.detail.openExternal : TEXTS.detail.viewExternalRating}
                 </Button>
+                {nsfwWarningVisible ? (
+                  <Button variant="ghost" size="sm" onPress={() => setNsfwWarningVisible(false)}>
+                    {TEXTS.common.cancel}
+                  </Button>
+                ) : null}
+              </View>
+              {externalError ? (
+                <Text className="text-xs text-red-600 dark:text-red-400">{externalError}</Text>
               ) : null}
             </View>
-            {externalError ? (
-              <Text className="text-xs text-red-600 dark:text-red-400">{externalError}</Text>
-            ) : null}
-          </View>
-        ) : null}
+          ) : null}
 
-        {detail.isContainer ? (
-          <View className="gap-2">
-            <Text className="text-lg font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.detail.episodesTitle}</Text>
-            {detail.episodes.length === 0 ? (
-              <EmptyState
-                title={TEXTS.detail.noEpisodesTitle}
-                description={TEXTS.detail.noEpisodesDescription}
-              />
-            ) : (
-              detail.episodes.map((episode) => (
-                <EpisodeRow
-                  key={episode.id}
-                  episode={episode}
-                  onPress={() => {
-                    if (onSelectMedia) {
-                        onSelectMedia(episode.id);
-                      } else {
-                        router.push({ pathname: "/media/[id]", params: { id: String(episode.id) } });
-                      }
-                  }}
-                />
-              ))
-            )}
-          </View>
-        ) : null}
+          {detail.isContainer ? (
+            <View className="gap-3">
+              <View className="flex-row flex-wrap items-baseline gap-2">
+                <Text className="text-lg font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.detail.episodesTitle}</Text>
+                {activeSeasonData ? (
+                  <Text className="text-sm text-neutral-500 dark:text-neutral-400">
+                    {activeSeasonData.title ?? TEXTS.detail.seasonLabel(activeSeasonData.seasonNumber)}
+                  </Text>
+                ) : null}
+              </View>
+              {seasons.length === 0 || detail.episodes.length === 0 ? (
+                <EmptyState title={TEXTS.detail.noEpisodesTitle} description={TEXTS.detail.noEpisodesDescription} />
+              ) : (
+                <>
+                  {seasons.length > 1 ? (
+                    <View className="flex-row flex-wrap gap-2">
+                      {seasons.map((season) => (
+                        <Chip
+                          key={season.seasonNumber}
+                          label={season.title ?? TEXTS.detail.seasonLabel(season.seasonNumber)}
+                          selected={season.seasonNumber === activeSeason}
+                          onPress={() => setSelectedSeason(season.seasonNumber)}
+                        />
+                      ))}
+                    </View>
+                  ) : null}
+                  {(activeSeasonData?.episodes ?? detail.episodes).map((episode) => (
+                    <EpisodeRow key={episode.id} episode={episode} onPress={() => openEpisode(episode, true)} />
+                  ))}
+                </>
+              )}
+            </View>
+          ) : null}
         </ScrollView>
       </SafeAreaView>
     </AnimatedScreen>
   );
+}
+
+export default function MediaDetailScreen() {
+  const params = useLocalSearchParams<{ id: string | string[]; play?: string | string[] }>();
+  const numericId = parseMediaId(params.id);
+  const playParam = Array.isArray(params.play) ? params.play[0] : params.play;
+  const wantPlay = playParam === "1";
+
+  // Remount per media id / autoplay request so local UI state never leaks
+  // between a series and its episodes.
+  return <MediaDetailInner key={`${numericId ?? "invalid"}-${wantPlay ? "play" : "idle"}`} numericId={numericId} wantPlay={wantPlay} />;
 }

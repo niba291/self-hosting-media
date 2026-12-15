@@ -1,8 +1,8 @@
+import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
   Text,
   useWindowDimensions,
@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ContinueWatchingRow } from "@/components/media/continue-watching-row";
 import { KindChips } from "@/components/media/kind-chips";
-import { SeriesCard } from "@/components/media/series-card";
+import { PosterCard } from "@/components/media/poster-card";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { TagChips } from "@/components/media/tag-chips";
 import { Button } from "@/components/ui/button";
@@ -20,9 +20,8 @@ import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
-import MediaDetailScreen from "@/app/media/[id]";
 import { useAppPreferences } from "@/context/app-preferences";
-import { useContinueWatching, useMediaList, useScan, type MediaFilters } from "@/hooks/use-media";
+import { useContinueWatching, useLibraryList, useScan, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
 
@@ -32,8 +31,9 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export default function LibraryScreen() {
   const { width } = useWindowDimensions();
-  const columns = width < 800 ? 2 : 3;
+  const columns = width < 500 ? 3 : width < 800 ? 4 : 6;
   const cardWidth = Math.max(0, Math.floor((width - GRID_PADDING * 2 - GRID_GAP * (columns - 1)) / columns));
+  const router = useRouter();
 
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -48,20 +48,19 @@ export default function LibraryScreen() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  const { showNsfw, selectedMediaId, setSelectedMediaId } = useAppPreferences();
+  const { showNsfw } = useAppPreferences();
 
-  const filters = useMemo<MediaFilters>(
+  const filters = useMemo<LibraryFilters>(
     () => ({
       kind,
       tag,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
       nsfw: showNsfw ? "include" : "exclude",
-      topLevel: true,
     }),
     [kind, tag, debouncedQuery, showNsfw],
   );
 
-  const mediaQuery = useMediaList(filters);
+  const mediaQuery = useLibraryList(filters);
   const tagsQuery = useTags();
   const continueQuery = useContinueWatching();
   const scanMutation = useScan();
@@ -90,7 +89,7 @@ export default function LibraryScreen() {
   };
 
   const openMedia = (id: number) => {
-    setSelectedMediaId(id);
+    router.push({ pathname: "/media/[id]", params: { id: String(id) } });
   };
 
   const clearFilters = () => {
@@ -192,19 +191,6 @@ export default function LibraryScreen() {
     </View>
   ) : undefined;
 
-  if (selectedMediaId !== null) {
-    return (
-      <AnimatedScreen>
-        <MediaDetailScreen
-          embeddedId={selectedMediaId}
-          onBack={() => setSelectedMediaId(null)}
-          onSelectMedia={setSelectedMediaId}
-          hidePlayer
-        />
-      </AnimatedScreen>
-    );
-  }
-
   return (
     <AnimatedScreen>
       <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]} {...tabSwipe}>
@@ -214,7 +200,7 @@ export default function LibraryScreen() {
         keyExtractor={(item) => String(item.id)}
         numColumns={columns}
         renderItem={({ item }) => (
-          <SeriesCard item={item} width={cardWidth} revealNsfw={showNsfw} onPress={() => openMedia(item.id)} />
+          <PosterCard item={item} width={cardWidth} revealNsfw={showNsfw} onPress={() => openMedia(item.id)} />
         )}
         columnWrapperStyle={{ gap: GRID_GAP }}
         contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}
