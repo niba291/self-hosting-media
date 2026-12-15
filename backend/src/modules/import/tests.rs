@@ -266,6 +266,7 @@ async fn import_creates_catalog_hierarchy_tags_and_artwork() {
         .media_id("Series/Frieren/Season 1/Frieren.S01E01.mkv")
         .await;
     let movie_id = env.media_id("Movies/Dune.2021.mkv").await;
+    let loose_id = env.media_id("Videos/loose.mp4").await;
 
     let (clip_parent, clip_kind, clip_duration, clip_size, clip_mtime, clip_available): (
         Option<i64>,
@@ -370,8 +371,17 @@ async fn import_creates_catalog_hierarchy_tags_and_artwork() {
 
     let (status, body) = env.get("/api/shorts").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["total"], 1);
-    assert_eq!(body["items"][0]["id"], clip_id);
+    assert_eq!(body["total"], 2);
+    let mut short_ids: Vec<i64> = body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_i64().unwrap())
+        .collect();
+    short_ids.sort_unstable();
+    let mut expected_ids = vec![clip_id, loose_id];
+    expected_ids.sort_unstable();
+    assert_eq!(short_ids, expected_ids);
 
     let (status, body) = env.get("/api/tags").await;
     assert_eq!(status, StatusCode::OK);

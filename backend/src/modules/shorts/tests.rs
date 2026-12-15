@@ -107,6 +107,7 @@ struct Seed {
     title: String,
     nsfw: bool,
     available: bool,
+    is_container: bool,
     created_at: Option<String>,
 }
 
@@ -118,12 +119,18 @@ impl Seed {
             title: title.to_string(),
             nsfw: false,
             available: true,
+            is_container: false,
             created_at: None,
         }
     }
 
     fn nsfw(mut self) -> Self {
         self.nsfw = true;
+        self
+    }
+
+    fn container(mut self) -> Self {
+        self.is_container = true;
         self
     }
 
@@ -140,7 +147,7 @@ impl Seed {
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {
     sqlx::query(
-        "INSERT INTO media (id, path, kind, title, nsfw, available, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
+        "INSERT INTO media (id, path, kind, title, nsfw, available, is_container, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
     )
     .bind(seed.id)
     .bind(format!("{}.mp4", seed.id))
@@ -148,6 +155,7 @@ async fn insert_media(pool: &SqlitePool, seed: Seed) {
     .bind(&seed.title)
     .bind(flag(seed.nsfw))
     .bind(flag(seed.available))
+    .bind(flag(seed.is_container))
     .bind(&seed.created_at)
     .bind(&seed.created_at)
     .execute(pool)
@@ -184,7 +192,7 @@ fn item_ids(value: &Value) -> Vec<i64> {
 }
 
 #[tokio::test]
-async fn shorts_lists_only_available_shorts_in_default_order() {
+async fn shorts_lists_available_shorts_and_videos_in_default_order() {
     let app = TestApp::new().await;
     insert_media(
         &app.pool,
@@ -213,22 +221,34 @@ async fn shorts_lists_only_available_shorts_in_default_order() {
             .created("2024-01-05 00:00:00"),
     )
     .await;
+    insert_media(
+        &app.pool,
+        Seed::new(6, "video", "Clip").created("2024-01-06 00:00:00"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(7, "video", "Collection")
+            .container()
+            .created("2024-01-07 00:00:00"),
+    )
+    .await;
     insert_watch_state(&app.pool, 2, 30.0, 60.0, "watching").await;
 
     let (status, body) = app.get("/api/shorts").await;
     assert_eq!(status, StatusCode::OK, "body {body}");
-    assert_eq!(body["total"], 3);
+    assert_eq!(body["total"], 4);
     assert_eq!(body["page"], 1);
     assert_eq!(body["pageSize"], 10);
     assert_eq!(body["hasMore"], false);
-    assert_eq!(item_ids(&body), vec![3, 2, 1]);
+    assert_eq!(item_ids(&body), vec![6, 3, 2, 1]);
 
     let first = &body["items"][0];
-    assert_eq!(first["kind"], "short");
-    assert_eq!(first["thumbnailUrl"], "/api/media/3/thumbnail");
+    assert_eq!(first["kind"], "video");
+    assert_eq!(first["thumbnailUrl"], "/api/media/6/thumbnail");
     assert_eq!(first["tags"], json!([]));
 
-    let second = &body["items"][1];
+    let second = &body["items"][2];
     assert_eq!(second["progressPct"], 50.0);
     assert_eq!(second["watchStatus"], "watching");
 }
