@@ -1,4 +1,4 @@
-mod parser;
+pub(crate) mod parser;
 mod store;
 
 #[cfg(test)]
@@ -157,20 +157,38 @@ pub async fn run_import(state: &AppState) -> Result<ImportResult, AppError> {
 
 async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
     let started = Instant::now();
-    let json_path = &state.config().library_json_path;
-    let bytes = tokio::fs::read(json_path).await.map_err(|error| {
-        if error.kind() == std::io::ErrorKind::NotFound {
-            AppError::BadRequest(format!("library JSON not found at {}", json_path.display()))
-        } else {
-            AppError::BadRequest(format!(
-                "failed to read library JSON at {}: {error}",
-                json_path.display()
-            ))
+    let (document, json_hash) = match state.scan_root() {
+        Some(scan_root) => {
+            let document = crate::modules::scan::generate_document(scan_root).await?;
+            let source = document
+                .items
+                .iter()
+                .map(|item| item.path.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            (document, sha256_hex(source.as_bytes()))
         }
-    })?;
+        None => {
+            let json_path = &state.config().library_json_path;
+            let bytes = tokio::fs::read(json_path).await.map_err(|error| {
+                if error.kind() == std::io::ErrorKind::NotFound {
+                    AppError::BadRequest(format!(
+                        "library JSON not found at {}",
+                        json_path.display()
+                    ))
+                } else {
+                    AppError::BadRequest(format!(
+                        "failed to read library JSON at {}: {error}",
+                        json_path.display()
+                    ))
+                }
+            })?;
 
-    let document = parser::parse_library(&bytes)?;
-    let json_hash = sha256_hex(&bytes);
+            let document = parser::parse_library(&bytes)?;
+            let json_hash = sha256_hex(&bytes);
+            (document, json_hash)
+        }
+    };
     let prepared = store::prepare(document, state.library_base()).await;
 
     for prepared_item in &prepared.items {

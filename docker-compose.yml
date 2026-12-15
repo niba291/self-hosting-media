@@ -9,6 +9,7 @@ services:
       THUMB_CACHE_DIR: /data/thumbnails
       LIBRARY_JSON_PATH: /data/library.json
       WATCH_LIBRARY: "true"
+      SCAN_ROOT: /srv/data/folders
       IMPORT_ON_STARTUP: "true"
       CLEAR_THUMB_CACHE_ON_IMPORT: "true"
       RUST_LOG: info

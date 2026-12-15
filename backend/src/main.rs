@@ -43,7 +43,9 @@ async fn main() -> ExitCode {
 
     if config.import_on_startup {
         let library_path = &config.library_json_path;
-        if tokio::fs::metadata(library_path).await.is_ok() {
+        let should_import =
+            config.scan_root.is_some() || tokio::fs::metadata(library_path).await.is_ok();
+        if should_import {
             match modules::import::run_import(&state).await {
                 Ok(result) => tracing::info!(
                     run_id = result.run_id,
@@ -100,6 +102,7 @@ fn log_config(config: &Config) {
         database_url = %config.database_url,
         thumb_cache_dir = %config.thumb_cache_dir.display(),
         library_json_path = %config.library_json_path.display(),
+        scan_root = ?config.scan_root,
         import_on_startup = config.import_on_startup,
         watch_library = config.watch_library,
         clear_thumb_cache_on_import = config.clear_thumb_cache_on_import,

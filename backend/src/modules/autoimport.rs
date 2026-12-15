@@ -20,13 +20,18 @@ pub async fn spawn(state: AppState) {
     let (tx, mut rx) = mpsc::unbounded_channel::<()>();
     let library_json_path = state.config().library_json_path.clone();
     let thumb_cache_dir = state.config().thumb_cache_dir.clone();
+    let scan_root = state.config().scan_root.clone();
     let watcher = match notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
         if let Ok(event) = result
             && is_relevant_kind(&event.kind)
-            && event
-                .paths
-                .iter()
-                .any(|path| is_relevant_path(path, &library_json_path, &thumb_cache_dir))
+            && event.paths.iter().any(|path| {
+                is_relevant_path(
+                    path,
+                    &library_json_path,
+                    &thumb_cache_dir,
+                    scan_root.as_deref(),
+                )
+            })
         {
             let _ = tx.send(());
         }
@@ -40,6 +45,9 @@ pub async fn spawn(state: AppState) {
 
     let base = state.library_base().to_path_buf();
     watch_path(&watcher, &base).await;
+    if let Some(scan_root) = state.scan_root() {
+        watch_path(&watcher, scan_root).await;
+    }
     let mut roots = container_roots(&state).await;
     for root in &roots {
         watch_path(&watcher, root).await;
@@ -78,14 +86,22 @@ fn is_relevant_kind(kind: &EventKind) -> bool {
     !matches!(kind, EventKind::Access(_) | EventKind::Other)
 }
 
-fn is_relevant_path(path: &Path, library_json_path: &Path, thumb_cache_dir: &Path) -> bool {
+fn is_relevant_path(
+    path: &Path,
+    library_json_path: &Path,
+    thumb_cache_dir: &Path,
+    scan_root: Option<&Path>,
+) -> bool {
     if path == library_json_path {
         return true;
     }
     if path.starts_with(thumb_cache_dir) {
         return false;
     }
-    has_video_extension(path)
+    if has_video_extension(path) {
+        return true;
+    }
+    scan_root.is_some_and(|root| path.starts_with(root) && path.extension().is_none())
 }
 
 fn has_video_extension(path: &Path) -> bool {
@@ -150,7 +166,11 @@ async fn container_roots(state: &AppState) -> HashSet<PathBuf> {
     let mut roots = HashSet::new();
     for path in rows {
         let resolved = resolve_container_root(&base, &path);
-        if resolved.starts_with(&base) {
+        if resolved.starts_with(&base)
+            || state
+                .scan_root()
+                .is_some_and(|root| resolved.starts_with(root))
+        {
             continue;
         }
         if tokio::fs::metadata(&resolved).await.is_ok() {
@@ -183,41 +203,73 @@ mod tests {
     fn relevant_paths_cover_json_and_videos_only() {
         let json = Path::new("/data/library.json");
         let thumbs = Path::new("/data/thumbnails");
-        assert!(is_relevant_path(json, json, thumbs));
+        assert!(is_relevant_path(json, json, thumbs, None));
         assert!(is_relevant_path(
             Path::new("/data/folders/a.mp4"),
             json,
-            thumbs
+            thumbs,
+            None
         ));
         assert!(is_relevant_path(
             Path::new("/srv/data/folders/b.MKV"),
             json,
-            thumbs
+            thumbs,
+            None
         ));
         assert!(!is_relevant_path(
             Path::new("/data/library.db"),
             json,
-            thumbs
+            thumbs,
+            None
         ));
         assert!(!is_relevant_path(
             Path::new("/data/library.db-wal"),
             json,
-            thumbs
+            thumbs,
+            None
         ));
         assert!(!is_relevant_path(
             Path::new("/data/thumbnails/clip.mp4"),
             json,
-            thumbs
+            thumbs,
+            None
         ));
         assert!(!is_relevant_path(
             Path::new("/data/folders/poster.jpg"),
             json,
-            thumbs
+            thumbs,
+            None
         ));
         assert!(!is_relevant_path(
             Path::new("/data/folders/movie.mp4.part"),
             json,
-            thumbs
+            thumbs,
+            None
+        ));
+    }
+
+    #[test]
+    fn relevant_paths_cover_new_directories_under_scan_root() {
+        let json = Path::new("/data/library.json");
+        let thumbs = Path::new("/data/thumbnails");
+        let scan_root = Path::new("/srv/data/folders");
+        assert!(is_relevant_path(
+            Path::new("/srv/data/folders/new-collection"),
+            json,
+            thumbs,
+            Some(scan_root)
+        ));
+        assert!(!is_relevant_path(
+            Path::new("/srv/data/folders/notes.txt"),
+            json,
+            thumbs,
+            Some(scan_root)
+        ));
+        assert!(!is_relevant_path(
+            Path::new("/srv/data/folders/new-collection"),
+            json,
+            thumbs,
+            None
         ));
     }
 

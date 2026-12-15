@@ -47,6 +47,7 @@ impl TestApp {
             thumb_timeout: Duration::from_secs(15),
             library_json_path: temp_base().join("library.json"),
             watch_library: false,
+            scan_root: None,
             import_on_startup: false,
             clear_thumb_cache_on_import: true,
         });

@@ -27,6 +27,7 @@ pub struct Config {
     pub database_url: String,
     pub thumb_cache_dir: PathBuf,
     pub library_json_path: PathBuf,
+    pub scan_root: Option<PathBuf>,
     pub import_on_startup: bool,
     pub watch_library: bool,
     pub clear_thumb_cache_on_import: bool,
@@ -104,6 +105,14 @@ impl Config {
                 "LIBRARY_JSON_PATH",
                 DEFAULT_LIBRARY_JSON_PATH,
             )),
+            scan_root: {
+                let raw = string_var(&lookup, "SCAN_ROOT", "");
+                if raw.is_empty() {
+                    None
+                } else {
+                    Some(PathBuf::from(raw))
+                }
+            },
             import_on_startup: bool_var(&lookup, "IMPORT_ON_STARTUP", DEFAULT_IMPORT_ON_STARTUP)?,
             watch_library: bool_var(&lookup, "WATCH_LIBRARY", DEFAULT_WATCH_LIBRARY)?,
             clear_thumb_cache_on_import: bool_var(
@@ -187,6 +196,7 @@ mod tests {
             config.library_json_path,
             PathBuf::from("/data/library.json")
         );
+        assert_eq!(config.scan_root, None);
         assert!(config.import_on_startup);
         assert!(config.watch_library);
         assert!(config.clear_thumb_cache_on_import);
@@ -241,6 +251,7 @@ mod tests {
             ("THUMB_CONCURRENCY", "4"),
             ("THUMB_TIMEOUT_SECS", "30"),
             ("LIBRARY_JSON_PATH", "/srv/library.json"),
+            ("SCAN_ROOT", "/srv/media"),
             ("IMPORT_ON_STARTUP", "false"),
             ("WATCH_LIBRARY", "false"),
             ("CLEAR_THUMB_CACHE_ON_IMPORT", "0"),
@@ -252,6 +263,7 @@ mod tests {
         assert_eq!(config.thumb_concurrency, 4);
         assert_eq!(config.thumb_timeout, Duration::from_secs(30));
         assert_eq!(config.library_json_path, PathBuf::from("/srv/library.json"));
+        assert_eq!(config.scan_root, Some(PathBuf::from("/srv/media")));
         assert!(!config.import_on_startup);
         assert!(!config.watch_library);
         assert!(!config.clear_thumb_cache_on_import);

@@ -79,6 +79,7 @@ mod tests {
                 library_json_path: std::env::temp_dir().join("library.json"),
                 import_on_startup: false,
                 watch_library: false,
+                scan_root: None,
                 clear_thumb_cache_on_import: false,
                 thumb_width: 320,
                 thumb_cache_limit_bytes: 512 * 1024 * 1024,

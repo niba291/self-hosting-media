@@ -7,6 +7,7 @@ pub mod events;
 pub mod health;
 pub mod import;
 pub mod media;
+pub mod scan;
 pub mod shorts;
 pub mod stream;
 pub mod thumbnail;
