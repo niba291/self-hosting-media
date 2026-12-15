@@ -324,8 +324,11 @@ export function listShorts(params: ListShortsParams = {}, options?: RequestOptio
   return request<PaginatedMedia>(`/api/shorts${query}`, options);
 }
 
-export function continueWatching(limit?: number, options?: RequestOptions): Promise<ContinueWatchingResponse> {
-  const query = buildQuery({ limit });
+export function continueWatching(
+  params: { limit?: number; nsfw?: NsfwFilter } = {},
+  options?: RequestOptions,
+): Promise<ContinueWatchingResponse> {
+  const query = buildQuery({ limit: params.limit, nsfw: params.nsfw });
   return request<ContinueWatchingResponse>(`/api/continue-watching${query}`, options);
 }
 

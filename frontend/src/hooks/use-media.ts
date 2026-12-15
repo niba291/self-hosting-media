@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { TEXTS } from "@/config/texts";
+import { useAppPreferences } from "@/context/app-preferences";
 import {
   ApiError,
   continueWatching,
@@ -38,11 +39,15 @@ export function useMediaList(filters: MediaFilters) {
 }
 
 export function useContinueWatching() {
+  const { showNsfw } = useAppPreferences();
   const query = useQuery({
-    queryKey: ["continue-watching"],
+    queryKey: ["continue-watching", showNsfw],
     queryFn: async (): Promise<ContinueWatchingResponse> => {
       try {
-        return await continueWatching(CONTINUE_WATCHING_LIMIT);
+        return await continueWatching({
+          limit: CONTINUE_WATCHING_LIMIT,
+          nsfw: showNsfw ? "include" : "exclude",
+        });
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
           return { items: [] };

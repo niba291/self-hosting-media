@@ -61,7 +61,7 @@ export default function SettingsScreen() {
   });
 
   const scanMutation = useScan();
-  const { shuffleShorts, setShuffleShorts } = useAppPreferences();
+  const { shuffleShorts, setShuffleShorts, showNsfw, setShowNsfw } = useAppPreferences();
   const tabSwipe = useHorizontalTabSwipe();
   const lastRun = scanStatusQuery.data?.lastRun ?? null;
 
@@ -180,6 +180,22 @@ export default function SettingsScreen() {
               {lastRun.message ? <Row label={TEXTS.settings.messageLabel} value={lastRun.message} /> : null}
             </View>
           )}
+
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="flex-1 gap-1">
+              <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
+                {TEXTS.settings.nsfwLabel}
+              </Text>
+              <Text className="text-xs text-neutral-600 dark:text-neutral-400">
+                {TEXTS.settings.nsfwDescription}
+              </Text>
+            </View>
+            <Switch
+              checked={showNsfw}
+              onCheckedChange={setShowNsfw}
+              accessibilityLabel={TEXTS.settings.nsfwA11y}
+            />
+          </View>
         </Card>
 
         <Card className="gap-3">

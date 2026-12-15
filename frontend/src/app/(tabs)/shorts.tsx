@@ -42,7 +42,7 @@ export default function ShortsScreen() {
 
   const [pageHeight, setPageHeight] = useState(windowHeight);
   const [activeIndex, setActiveIndex] = useState(0);
-  const { shuffleShorts } = useAppPreferences();
+  const { shuffleShorts, showNsfw } = useAppPreferences();
   const [shuffleSeed, setShuffleSeed] = useState(() => newShuffleSeed());
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export default function ShortsScreen() {
     hasNextPage,
     fetchNextPage,
     refetch,
-  } = useShorts({ nsfw: "exclude", seed: shuffleShorts ? shuffleSeed : undefined });
+  } = useShorts({ nsfw: showNsfw ? "include" : "exclude", seed: shuffleShorts ? shuffleSeed : undefined });
 
   const reportProgress = useReportShortProgress();
   const tabSwipe = useHorizontalTabSwipe();

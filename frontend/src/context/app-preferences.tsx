@@ -3,15 +3,18 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 interface AppPreferencesValue {
   shuffleShorts: boolean;
   setShuffleShorts: (value: boolean) => void;
+  showNsfw: boolean;
+  setShowNsfw: (value: boolean) => void;
 }
 
 const AppPreferencesContext = createContext<AppPreferencesValue | null>(null);
 
 export function AppPreferencesProvider({ children }: { children: ReactNode }) {
   const [shuffleShorts, setShuffleShorts] = useState(false);
+  const [showNsfw, setShowNsfw] = useState(false);
 
   return (
-    <AppPreferencesContext.Provider value={{ shuffleShorts, setShuffleShorts }}>
+    <AppPreferencesContext.Provider value={{ shuffleShorts, setShuffleShorts, showNsfw, setShowNsfw }}>
       {children}
     </AppPreferencesContext.Provider>
   );

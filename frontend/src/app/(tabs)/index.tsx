@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
+import { useAppPreferences } from "@/context/app-preferences";
 import { useContinueWatching, useMediaList, useScan, type MediaFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
@@ -47,14 +48,16 @@ export default function LibraryScreen() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
+  const { showNsfw } = useAppPreferences();
+
   const filters = useMemo<MediaFilters>(
     () => ({
       kind,
       tag,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
-      nsfw: "exclude",
+      nsfw: showNsfw ? "include" : "exclude",
     }),
-    [kind, tag, debouncedQuery],
+    [kind, tag, debouncedQuery, showNsfw],
   );
 
   const mediaQuery = useMediaList(filters);
@@ -197,7 +200,7 @@ export default function LibraryScreen() {
         keyExtractor={(item) => String(item.id)}
         numColumns={columns}
         renderItem={({ item }) => (
-          <PosterCard item={item} width={cardWidth} onPress={() => openMedia(item.id)} />
+          <PosterCard item={item} width={cardWidth} revealNsfw={showNsfw} onPress={() => openMedia(item.id)} />
         )}
         columnWrapperStyle={{ gap: GRID_GAP }}
         contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}
