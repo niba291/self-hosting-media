@@ -422,6 +422,63 @@ async fn banner_file_is_preferred_over_generation() {
 }
 
 #[tokio::test]
+async fn container_serves_poster_and_banner_sidecars() {
+    let env = TestEnv::new().await;
+    std::fs::create_dir_all(env.root.join("Show")).unwrap();
+    env.file("Show/poster.png", b"fake-poster-png");
+    env.file("Show/banner.jpg", b"fake-banner-jpeg");
+    env.insert(1, "Show", true, true, None).await;
+
+    let poster = app(&env.state).oneshot(get("/1/thumbnail")).await.unwrap();
+    assert_eq!(poster.status(), StatusCode::OK);
+    assert_eq!(
+        poster.headers().get(header::CONTENT_TYPE).unwrap(),
+        "image/png"
+    );
+    assert_eq!(body_bytes(poster).await, b"fake-poster-png".to_vec());
+
+    let banner = app(&env.state).oneshot(get("/1/banner")).await.unwrap();
+    assert_eq!(banner.status(), StatusCode::OK);
+    assert_eq!(
+        banner.headers().get(header::CONTENT_TYPE).unwrap(),
+        "image/jpeg"
+    );
+    assert_eq!(body_bytes(banner).await, b"fake-banner-jpeg".to_vec());
+}
+
+#[tokio::test]
+async fn container_without_sidecar_uses_first_episode_frame() {
+    if !media_tools_available() {
+        return;
+    }
+    let env = TestEnv::new().await;
+    std::fs::create_dir_all(env.root.join("Show")).unwrap();
+    make_video(&env.root.join("Show/E01.mp4"), "320x240");
+    make_video(&env.root.join("Show/E02.mp4"), "320x240");
+    env.insert(1, "Show", true, true, None).await;
+    env.insert(2, "Show/E01.mp4", false, true, Some(1.0)).await;
+    env.insert(3, "Show/E02.mp4", false, true, Some(1.0)).await;
+    sqlx::query("UPDATE media SET parent_id = 1, episode_number = 1 WHERE id = 2")
+        .execute(&env.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE media SET parent_id = 1, episode_number = 2 WHERE id = 3")
+        .execute(&env.pool)
+        .await
+        .unwrap();
+
+    let thumb = app(&env.state).oneshot(get("/1/thumbnail")).await.unwrap();
+    assert_eq!(thumb.status(), StatusCode::OK);
+    assert_eq!(
+        thumb.headers().get(header::CONTENT_TYPE).unwrap(),
+        "image/jpeg"
+    );
+
+    let banner = app(&env.state).oneshot(get("/1/banner")).await.unwrap();
+    assert_eq!(banner.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn missing_media_unsupported_types_and_containers_are_404() {
     let env = TestEnv::new().await;
     env.file("note.txt", b"hello");

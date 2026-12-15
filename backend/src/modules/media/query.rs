@@ -37,6 +37,7 @@ pub struct MediaFilters {
     pub nsfw: NsfwFilter,
     pub parent_id: Option<i64>,
     pub include_containers: bool,
+    pub top_level: bool,
     pub sort: SortField,
     pub order: SortOrder,
     pub page: i64,
@@ -54,6 +55,7 @@ impl Default for MediaFilters {
             nsfw: NsfwFilter::Exclude,
             parent_id: None,
             include_containers: true,
+            top_level: false,
             sort: SortField::Added,
             order: SortOrder::Desc,
             page: DEFAULT_PAGE,
@@ -102,6 +104,9 @@ pub fn parse(raw: Vec<(String, String)>) -> Result<MediaFilters, AppError> {
             }
             "includeContainers" => {
                 filters.include_containers = parse_bool("includeContainers", &value)?;
+            }
+            "topLevel" => {
+                filters.top_level = parse_bool("topLevel", &value)?;
             }
             "sort" => {
                 filters.sort = parse_sort(&value)?;
@@ -194,6 +199,10 @@ pub fn apply_filters(builder: &mut QueryBuilder<'_, Sqlite>, filters: &MediaFilt
 
     if !filters.include_containers {
         builder.push(" AND media.is_container = 0");
+    }
+
+    if filters.top_level {
+        builder.push(" AND media.parent_id IS NULL");
     }
 }
 

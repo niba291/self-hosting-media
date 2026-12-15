@@ -24,7 +24,30 @@ const BANNER_HEIGHT: u32 = 720;
 const THUMB_WIDTH_MIN: u32 = 64;
 const THUMB_WIDTH_MAX: u32 = 1024;
 const IMAGE_CACHE_CONTROL: &str = "public, max-age=86400";
-const BANNER_FILE: &str = "banner.jpg";
+const POSTER_FILES: &[&str] = &[
+    "poster.jpg",
+    "poster.jpeg",
+    "poster.png",
+    "poster.webp",
+    "cover.jpg",
+    "cover.jpeg",
+    "cover.png",
+    "cover.webp",
+    "folder.jpg",
+    "folder.jpeg",
+    "folder.png",
+    "folder.webp",
+];
+const BANNER_FILES: &[&str] = &[
+    "banner.jpg",
+    "banner.jpeg",
+    "banner.png",
+    "banner.webp",
+    "backdrop.jpg",
+    "backdrop.jpeg",
+    "backdrop.png",
+    "backdrop.webp",
+];
 const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv", "ts"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,7 +102,67 @@ async fn serve(
     headers: &HeaderMap,
 ) -> Result<Response, AppError> {
     let id = parse_id(raw_id)?;
+    let row = sqlx::query_as::<_, (String, i64, i64)>(
+        "SELECT path, available, is_container FROM media WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(state.pool())
+    .await?;
+
+    let Some((path, available, is_container)) = row else {
+        return Err(AppError::NotFound(format!("media {id} not found")));
+    };
+    if available == 0 {
+        return Err(AppError::NotFound(format!("media {id} is unavailable")));
+    }
+
+    if is_container != 0 {
+        let root = resolve::media_root(state).await?;
+        let dir_candidate = root.join(&path);
+        if let Ok(dir) = tokio::fs::canonicalize(&dir_candidate).await {
+            if !dir.starts_with(&root) {
+                return Err(AppError::Forbidden(
+                    "media path escapes MEDIA_ROOT".to_string(),
+                ));
+            }
+            if let Some(response) = sidecar_response(state, &dir, variant, headers).await? {
+                return Ok(response);
+            }
+        }
+        let episode_id: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM media WHERE parent_id = ? AND available = 1 \
+             ORDER BY episode_number IS NULL ASC, episode_number ASC, id ASC LIMIT 1",
+        )
+        .bind(id)
+        .fetch_optional(state.pool())
+        .await?;
+        let Some(episode_id) = episode_id else {
+            return Err(AppError::NotFound(format!(
+                "media {id} has no {}",
+                variant.as_str()
+            )));
+        };
+        let source = resolve::resolve(state, episode_id).await?;
+        return serve_source(state, &source, variant, width, headers, id).await;
+    }
+
     let source = resolve::resolve(state, id).await?;
+    serve_source(state, &source, variant, width, headers, id).await
+}
+
+async fn serve_source(
+    state: &AppState,
+    source: &resolve::MediaSource,
+    variant: Variant,
+    width: u32,
+    headers: &HeaderMap,
+    id: i64,
+) -> Result<Response, AppError> {
+    if let Some(parent) = source.path.parent()
+        && let Some(response) = sidecar_response(state, parent, variant, headers).await?
+    {
+        return Ok(response);
+    }
     if !is_video(&source.path) {
         return Err(AppError::NotFound(format!(
             "media {id} has no {}",
@@ -87,70 +170,83 @@ async fn serve(
         )));
     }
 
-    if variant == Variant::Banner
-        && let Some(response) = banner_override(state, &source.path, headers).await?
-    {
-        return Ok(response);
-    }
-
-    let cached = cache::get_or_generate(state, &source, variant, width).await?;
+    let cached = cache::get_or_generate(state, source, variant, width).await?;
     let if_none_match = headers
         .get(header::IF_NONE_MATCH)
         .and_then(|value| value.to_str().ok());
 
-    image_response(&cached.path, &cached.etag, if_none_match).await
+    image_response(&cached.path, &cached.etag, if_none_match, "image/jpeg").await
 }
 
-async fn banner_override(
+async fn sidecar_response(
     state: &AppState,
-    video: &Path,
+    dir: &Path,
+    variant: Variant,
     headers: &HeaderMap,
 ) -> Result<Option<Response>, AppError> {
-    let Some(candidate) = video.parent().map(|parent| parent.join(BANNER_FILE)) else {
-        return Ok(None);
+    let names: &[&str] = match variant {
+        Variant::Thumbnail => POSTER_FILES,
+        Variant::Banner => BANNER_FILES,
     };
-    let Ok(metadata) = tokio::fs::metadata(&candidate).await else {
-        return Ok(None);
-    };
-    if !metadata.is_file() || metadata.len() == 0 {
-        return Ok(None);
-    }
-
-    let canonical = tokio::fs::canonicalize(&candidate)
-        .await
-        .map_err(|err| AppError::Internal(format!("failed to resolve banner: {err}")))?;
     let root = resolve::media_root(state).await?;
-    if !canonical.starts_with(&root) {
-        return Err(AppError::Forbidden(
-            "banner path escapes MEDIA_ROOT".to_string(),
-        ));
+    for name in names {
+        let candidate = dir.join(name);
+        let Ok(metadata) = tokio::fs::metadata(&candidate).await else {
+            continue;
+        };
+        if !metadata.is_file() || metadata.len() == 0 {
+            continue;
+        }
+        let canonical = tokio::fs::canonicalize(&candidate)
+            .await
+            .map_err(|err| AppError::Internal(format!("failed to resolve artwork: {err}")))?;
+        if !canonical.starts_with(&root) {
+            return Err(AppError::Forbidden(
+                "artwork path escapes MEDIA_ROOT".to_string(),
+            ));
+        }
+        let modified_nanos = metadata
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let etag = cache::file_etag(&canonical, modified_nanos, metadata.len());
+        let if_none_match = headers
+            .get(header::IF_NONE_MATCH)
+            .and_then(|value| value.to_str().ok());
+        let content_type = sidecar_content_type(&canonical);
+        return image_response(&canonical, &etag, if_none_match, content_type)
+            .await
+            .map(Some);
     }
+    Ok(None)
+}
 
-    let modified_nanos = metadata
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map(|duration| duration.as_nanos())
-        .unwrap_or(0);
-    let etag = cache::file_etag(&canonical, modified_nanos, metadata.len());
-    let if_none_match = headers
-        .get(header::IF_NONE_MATCH)
-        .and_then(|value| value.to_str().ok());
-
-    image_response(&canonical, &etag, if_none_match)
-        .await
-        .map(Some)
+fn sidecar_content_type(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(|extension| extension.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        _ => "image/jpeg",
+    }
 }
 
 async fn image_response(
     path: &Path,
     etag: &str,
     if_none_match: Option<&str>,
+    content_type: &'static str,
 ) -> Result<Response, AppError> {
     if if_none_match.is_some_and(|value| if_none_match_matches(value, etag)) {
         let mut response = Response::new(Body::empty());
         *response.status_mut() = StatusCode::NOT_MODIFIED;
-        set_image_headers(response.headers_mut(), etag)?;
+        set_image_headers(response.headers_mut(), etag, content_type)?;
         return Ok(response);
     }
 
@@ -164,7 +260,7 @@ async fn image_response(
         .len();
 
     let mut response = Response::new(Body::from_stream(ReaderStream::new(file)));
-    set_image_headers(response.headers_mut(), etag)?;
+    set_image_headers(response.headers_mut(), etag, content_type)?;
     response.headers_mut().insert(
         header::CONTENT_LENGTH,
         HeaderValue::from_str(&length.to_string())
@@ -174,8 +270,12 @@ async fn image_response(
     Ok(response)
 }
 
-fn set_image_headers(headers: &mut HeaderMap, etag: &str) -> Result<(), AppError> {
-    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/jpeg"));
+fn set_image_headers(
+    headers: &mut HeaderMap,
+    etag: &str,
+    content_type: &'static str,
+) -> Result<(), AppError> {
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     headers.insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static(IMAGE_CACHE_CONTROL),

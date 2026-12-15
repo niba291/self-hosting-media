@@ -46,6 +46,7 @@ impl MediaRow {
             is_container,
             available: self.available != 0,
             duration_secs: self.duration_secs,
+            description: self.description.clone(),
             thumbnail_url: if is_container {
                 None
             } else {
@@ -61,7 +62,6 @@ impl MediaRow {
         let is_container = self.is_container != 0;
         MediaDetail {
             summary: self.to_summary(tags),
-            description: self.description.clone(),
             path: self.path.clone(),
             rating_url: self.rating_url.clone(),
             banner_url: if is_container {

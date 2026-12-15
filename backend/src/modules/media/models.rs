@@ -13,6 +13,7 @@ pub struct MediaSummary {
     pub is_container: bool,
     pub available: bool,
     pub duration_secs: Option<f64>,
+    pub description: Option<String>,
     pub thumbnail_url: Option<String>,
     pub tags: Vec<String>,
     pub progress_pct: f64,
@@ -34,7 +35,6 @@ pub struct WatchStateBody {
 pub struct MediaDetail {
     #[serde(flatten)]
     pub summary: MediaSummary,
-    pub description: Option<String>,
     pub path: String,
     pub rating_url: Option<String>,
     pub banner_url: Option<String>,
