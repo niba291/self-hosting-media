@@ -21,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
-import { Icon } from "@/components/ui/icon";
 import { useContinueWatching, useMediaList, useScan, type MediaFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
@@ -110,16 +109,6 @@ export default function LibraryScreen() {
           {mediaQuery.isFetching && !mediaQuery.isFetchingNextPage ? (
             <ActivityIndicator size="small" color="#3b82f6" />
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={TEXTS.library.refreshA11y}
-            onPress={() => {
-              void handleRefresh();
-            }}
-            className="h-9 w-9 items-center justify-center rounded-full border border-neutral-300 active:bg-neutral-100 dark:border-neutral-700 dark:active:bg-neutral-800"
-          >
-            <Icon name="refresh" size={18} color="#737373" />
-          </Pressable>
         </View>
       </View>
 
