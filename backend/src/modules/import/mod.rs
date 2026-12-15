@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 
 use crate::core::error::AppError;
 use crate::modules::thumbnail;
-use crate::state::AppState;
+use crate::state::{AppState, ImportNotice};
 
 #[derive(Default)]
 pub struct ImportRuntime {
@@ -201,6 +201,16 @@ async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
             return Err(AppError::from(error));
         }
     };
+
+    state.notify_import_finished(ImportNotice {
+        run_id: outcome.run_id,
+        found: outcome.found,
+        created: outcome.created,
+        updated: outcome.updated,
+        removed: outcome.removed,
+        expanded: outcome.expanded,
+        warnings: outcome.warnings,
+    });
 
     if state.config().clear_thumb_cache_on_import
         && let Err(error) = thumbnail::clear_cache(state).await

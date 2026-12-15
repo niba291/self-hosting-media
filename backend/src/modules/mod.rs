@@ -3,6 +3,7 @@ use axum::Router;
 use crate::state::AppState;
 
 pub mod autoimport;
+pub mod events;
 pub mod health;
 pub mod import;
 pub mod media;
@@ -23,6 +24,7 @@ pub fn router() -> Router<AppState> {
         .nest("/library", media::library_router())
         .nest("/tags", media::tags_router())
         .nest("/import", import::router())
+        .nest("/events", events::router())
         .nest("/continue-watching", watch::continue_router())
         .nest("/shorts", shorts::router())
 }
