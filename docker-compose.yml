@@ -8,6 +8,7 @@ services:
       DATABASE_URL: sqlite:///data/library.db?mode=rwc
       THUMB_CACHE_DIR: /data/thumbnails
       LIBRARY_JSON_PATH: /data/library.json
+      WATCH_LIBRARY: "true"
       IMPORT_ON_STARTUP: "true"
       CLEAR_THUMB_CACHE_ON_IMPORT: "true"
       RUST_LOG: info
