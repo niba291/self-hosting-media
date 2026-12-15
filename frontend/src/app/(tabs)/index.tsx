@@ -14,10 +14,12 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ContinueWatchingRow } from "@/components/media/continue-watching-row";
 import { PosterCard } from "@/components/media/poster-card";
+import { TagChips } from "@/components/media/tag-chips";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { useContinueWatching, useMediaList, useScan } from "@/hooks/use-media";
+import { useTags } from "@/hooks/use-tags";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { ApiError } from "@/utils/api";
 
@@ -32,8 +34,10 @@ export default function HomeScreen() {
   const { showNsfw } = useAppPreferences();
   const tabSwipe = useHorizontalTabSwipe();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [tag, setTag] = useState<string | undefined>(undefined);
 
-  const mediaQuery = useMediaList({ nsfw: showNsfw ? "include" : "exclude" });
+  const mediaQuery = useMediaList({ tag, nsfw: showNsfw ? "include" : "exclude" });
+  const tagsQuery = useTags();
   const continueQuery = useContinueWatching();
   const scanMutation = useScan();
 
@@ -44,7 +48,7 @@ export default function HomeScreen() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      await Promise.all([mediaQuery.refetch(), continueQuery.refetch()]);
+      await Promise.all([mediaQuery.refetch(), tagsQuery.refetch(), continueQuery.refetch()]);
     } finally {
       setIsRefreshing(false);
     }
@@ -59,6 +63,7 @@ export default function HomeScreen() {
       {continueQuery.items.length > 0 ? (
         <ContinueWatchingRow items={continueQuery.items} onPressItem={openMedia} />
       ) : null}
+      <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
       <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
         {TEXTS.home.latestTitle}
       </Text>
@@ -78,6 +83,16 @@ export default function HomeScreen() {
           }}
         >
           {TEXTS.common.retry}
+        </Button>
+      }
+    />
+  ) : tag !== undefined ? (
+    <EmptyState
+      title={TEXTS.library.emptyFilteredTitle}
+      description={TEXTS.library.emptyFilteredDescription}
+      action={
+        <Button variant="secondary" onPress={() => setTag(undefined)}>
+          {TEXTS.library.clearFilters}
         </Button>
       }
     />

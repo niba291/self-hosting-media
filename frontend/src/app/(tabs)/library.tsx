@@ -12,7 +12,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { KindChips } from "@/components/media/kind-chips";
 import { PosterCard } from "@/components/media/poster-card";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
-import { TagChips } from "@/components/media/tag-chips";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -21,7 +20,6 @@ import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useAppPreferences } from "@/context/app-preferences";
 import { useLibraryList, useScan, type LibraryFilters } from "@/hooks/use-media";
-import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
 
 const GRID_GAP = 12;
@@ -37,7 +35,6 @@ export default function LibraryScreen() {
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [kind, setKind] = useState<MediaKind | undefined>(undefined);
-  const [tag, setTag] = useState<string | undefined>(undefined);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
@@ -52,19 +49,17 @@ export default function LibraryScreen() {
   const filters = useMemo<LibraryFilters>(
     () => ({
       kind,
-      tag,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
       nsfw: showNsfw ? "include" : "exclude",
     }),
-    [kind, tag, debouncedQuery, showNsfw],
+    [kind, debouncedQuery, showNsfw],
   );
 
   const mediaQuery = useLibraryList(filters);
-  const tagsQuery = useTags();
   const scanMutation = useScan();
   const tabSwipe = useHorizontalTabSwipe();
 
-  const hasActiveFilters = kind !== undefined || tag !== undefined || debouncedQuery.length > 0;
+  const hasActiveFilters = kind !== undefined || debouncedQuery.length > 0;
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
   const errorMessage =
     mediaQuery.error instanceof ApiError
@@ -74,7 +69,7 @@ export default function LibraryScreen() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      await Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
+      await mediaQuery.refetch();
     } finally {
       setIsRefreshing(false);
     }
@@ -92,7 +87,6 @@ export default function LibraryScreen() {
 
   const clearFilters = () => {
     setKind(undefined);
-    setTag(undefined);
     setSearchText("");
     setDebouncedQuery("");
   };
@@ -123,7 +117,6 @@ export default function LibraryScreen() {
       />
 
       <KindChips value={kind} onChange={setKind} />
-      <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
     </View>
   );
 
