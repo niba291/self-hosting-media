@@ -151,6 +151,8 @@ export interface WatchStatePatch {
 export interface ListMediaParams {
   kind?: MediaKind | MediaKind[];
   tag?: string | string[];
+  /** Folder category key (e.g. `folders/series`; `__root__` for loose root files). */
+  folder?: string;
   q?: string;
   status?: WatchStatus;
   favorite?: boolean;
@@ -162,6 +164,15 @@ export interface ListMediaParams {
   order?: SortOrder;
   page?: number;
   pageSize?: number;
+}
+
+export interface LibraryFolder {
+  folder: string;
+  count: number;
+}
+
+export interface LibraryFoldersResponse {
+  items: LibraryFolder[];
 }
 
 export interface ListShortsParams {
@@ -300,6 +311,7 @@ export function listMedia(params: ListMediaParams = {}, options?: RequestOptions
   const query = buildQuery({
     kind: params.kind,
     tag: params.tag,
+    folder: params.folder,
     q: params.q,
     status: params.status,
     favorite: params.favorite,
@@ -326,6 +338,7 @@ export function listLibrary(params: ListLibraryParams = {}, options?: RequestOpt
   const query = buildQuery({
     kind: params.kind,
     tag: params.tag,
+    folder: params.folder,
     q: params.q,
     status: params.status,
     favorite: params.favorite,
@@ -336,6 +349,14 @@ export function listLibrary(params: ListLibraryParams = {}, options?: RequestOpt
     pageSize: params.pageSize,
   });
   return request<PaginatedMedia>(`/api/library${query}`, options);
+}
+
+export function listLibraryFolders(
+  params: { nsfw?: NsfwFilter } = {},
+  options?: RequestOptions,
+): Promise<LibraryFoldersResponse> {
+  const query = buildQuery({ nsfw: params.nsfw });
+  return request<LibraryFoldersResponse>(`/api/library/folders${query}`, options);
 }
 
 export function getLibrary(id: number, options?: RequestOptions): Promise<MediaDetail> {

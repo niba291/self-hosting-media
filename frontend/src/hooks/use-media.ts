@@ -8,6 +8,7 @@ import {
   getLibrary,
   getMedia,
   listLibrary,
+  listLibraryFolders,
   listMedia,
   scan,
   type ContinueWatchingResponse,
@@ -44,8 +45,21 @@ export function useMediaList(filters: MediaFilters) {
 export interface LibraryFilters {
   kind?: MediaKind;
   tag?: string;
+  folder?: string;
   q?: string;
   nsfw: NsfwFilter;
+}
+
+/** Distinct folder categories in the library (for the folder filter chips). */
+export function useLibraryFolders(nsfw: NsfwFilter) {
+  const query = useQuery({
+    queryKey: ["library", "folders", nsfw],
+    queryFn: () => listLibraryFolders({ nsfw }),
+  });
+
+  const items = useMemo(() => query.data?.items ?? [], [query.data]);
+
+  return { ...query, items };
 }
 
 /** Top-level library entities only (posters of movies/series/anime/shorts). */

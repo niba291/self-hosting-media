@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { KindChips } from "@/components/media/kind-chips";
+import { FolderChips } from "@/components/media/folder-chips";
 import { PosterCard } from "@/components/media/poster-card";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { Button } from "@/components/ui/button";
@@ -19,8 +19,8 @@ import { TEXTS } from "@/config/texts";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useAppPreferences } from "@/context/app-preferences";
-import { useLibraryList, useScan, type LibraryFilters } from "@/hooks/use-media";
-import { ApiError, type MediaKind } from "@/utils/api";
+import { useLibraryFolders, useLibraryList, useScan, type LibraryFilters } from "@/hooks/use-media";
+import { ApiError } from "@/utils/api";
 
 const GRID_GAP = 12;
 const GRID_PADDING = 16;
@@ -34,7 +34,7 @@ export default function LibraryScreen() {
 
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [kind, setKind] = useState<MediaKind | undefined>(undefined);
+  const [folder, setFolder] = useState<string | undefined>(undefined);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
@@ -48,18 +48,19 @@ export default function LibraryScreen() {
 
   const filters = useMemo<LibraryFilters>(
     () => ({
-      kind,
+      folder,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
       nsfw: showNsfw ? "include" : "exclude",
     }),
-    [kind, debouncedQuery, showNsfw],
+    [folder, debouncedQuery, showNsfw],
   );
 
   const mediaQuery = useLibraryList(filters);
+  const foldersQuery = useLibraryFolders(showNsfw ? "include" : "exclude");
   const scanMutation = useScan();
   const tabSwipe = useHorizontalTabSwipe();
 
-  const hasActiveFilters = kind !== undefined || debouncedQuery.length > 0;
+  const hasActiveFilters = folder !== undefined || debouncedQuery.length > 0;
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
   const errorMessage =
     mediaQuery.error instanceof ApiError
@@ -69,7 +70,7 @@ export default function LibraryScreen() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      await mediaQuery.refetch();
+      await Promise.all([mediaQuery.refetch(), foldersQuery.refetch()]);
     } finally {
       setIsRefreshing(false);
     }
@@ -86,7 +87,7 @@ export default function LibraryScreen() {
   };
 
   const clearFilters = () => {
-    setKind(undefined);
+    setFolder(undefined);
     setSearchText("");
     setDebouncedQuery("");
   };
@@ -116,7 +117,7 @@ export default function LibraryScreen() {
         returnKeyType="search"
       />
 
-      <KindChips value={kind} onChange={setKind} />
+      <FolderChips folders={foldersQuery.items} selected={folder} onSelect={setFolder} />
     </View>
   );
 

@@ -53,6 +53,8 @@ export const TEXTS = {
     kindAnime: "Anime",
     kindVideos: "Videos",
     kindShorts: "Shorts",
+    foldersLabel: "Carpetas",
+    folderAll: "Todas",
   },
   home: {
     title: "Inicio",
