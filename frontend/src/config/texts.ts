@@ -52,6 +52,7 @@ export const TEXTS = {
     kindSeries: "Series",
     kindAnime: "Anime",
     kindVideos: "Videos",
+    kindShorts: "Shorts",
   },
   home: {
     title: "Inicio",
