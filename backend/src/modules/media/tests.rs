@@ -179,6 +179,11 @@ impl Seed {
         self
     }
 
+    fn path(mut self, path: &str) -> Self {
+        self.path = path.to_string();
+        self
+    }
+
     fn child_without_number(mut self, parent_id: i64) -> Self {
         self.parent_id = Some(parent_id);
         self
@@ -969,6 +974,93 @@ async fn library_includes_shorts_and_videos() {
     let (status, body) = app.get("/api/media?kind=video").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![3]);
+}
+
+#[tokio::test]
+async fn library_folders_and_folder_filter() {
+    let app = TestApp::new().await;
+    insert_media(
+        &app.pool,
+        Seed::new(1, "movie", "Dune").path("folders/peliculas/Dune.2021/Dune.mkv"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(10, "series", "Show")
+            .container()
+            .path("folders/series/Show"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(11, "series", "Ep")
+            .episode(1, 10)
+            .path("folders/series/Show/ep1.mkv"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(2, "short", "Clip").path("folders/shorts/clip.mp4"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(3, "video", "Long").path("folders/videos/misc/long.mp4"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(4, "video", "Loose").path("folders/loose.mp4"),
+    )
+    .await;
+    insert_media(&app.pool, Seed::new(5, "movie", "Root").path("root.mp4")).await;
+
+    let (status, body) = app.get("/api/library/folders?nsfw=include").await;
+    assert_eq!(status, StatusCode::OK);
+    let folders: Vec<(String, i64)> = body["items"]
+        .as_array()
+        .expect("folder items")
+        .iter()
+        .map(|item| {
+            (
+                item["folder"].as_str().expect("folder").to_string(),
+                item["count"].as_i64().expect("count"),
+            )
+        })
+        .collect();
+    let mut sorted = folders.clone();
+    sorted.sort();
+    assert_eq!(
+        sorted,
+        vec![
+            ("__root__".to_string(), 1),
+            ("folders".to_string(), 1),
+            ("folders/peliculas".to_string(), 1),
+            ("folders/series".to_string(), 1),
+            ("folders/shorts".to_string(), 1),
+            ("folders/videos".to_string(), 1),
+        ]
+    );
+
+    let (status, body) = app
+        .get("/api/library?folder=folders/series&nsfw=include")
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(sorted_ids(&body), vec![10]);
+
+    let (status, body) = app.get("/api/library?folder=__root__&nsfw=include").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(sorted_ids(&body), vec![5]);
+
+    let (status, body) = app.get("/api/library?folder=folders&nsfw=include").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(sorted_ids(&body), vec![4]);
+
+    let (status, body) = app
+        .get("/api/library?folder=folders/peliculas&nsfw=include")
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(sorted_ids(&body), vec![1]);
 }
 
 #[tokio::test]

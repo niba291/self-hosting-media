@@ -26,6 +26,7 @@ pub fn tags_router() -> Router<AppState> {
 
 pub fn library_router() -> Router<AppState> {
     Router::new()
+        .route("/folders", get(routes::library_folders))
         .route("/", get(routes::library_list))
         .route("/{id}", get(routes::library_detail))
         .route("/{id}/seasons", get(routes::library_seasons))

@@ -13,6 +13,7 @@ use crate::state::AppState;
 const ENDPOINTS: &[&str] = &[
     "/api/health",
     "/api/library",
+    "/api/library/folders",
     "/api/library/{id}",
     "/api/library/{id}/seasons",
     "/api/media",

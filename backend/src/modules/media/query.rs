@@ -38,6 +38,7 @@ pub struct MediaFilters {
     pub parent_id: Option<i64>,
     pub include_containers: bool,
     pub top_level: bool,
+    pub folder: Option<String>,
     pub sort: SortField,
     pub order: SortOrder,
     pub page: i64,
@@ -56,6 +57,7 @@ impl Default for MediaFilters {
             parent_id: None,
             include_containers: true,
             top_level: false,
+            folder: None,
             sort: SortField::Added,
             order: SortOrder::Desc,
             page: DEFAULT_PAGE,
@@ -107,6 +109,14 @@ pub fn parse(raw: Vec<(String, String)>) -> Result<MediaFilters, AppError> {
             }
             "topLevel" => {
                 filters.top_level = parse_bool("topLevel", &value)?;
+            }
+            "folder" => {
+                let folder = value.trim().to_string();
+                filters.folder = if folder.is_empty() {
+                    None
+                } else {
+                    Some(folder)
+                };
             }
             "sort" => {
                 filters.sort = parse_sort(&value)?;
@@ -203,6 +213,55 @@ pub fn apply_filters(builder: &mut QueryBuilder<'_, Sqlite>, filters: &MediaFilt
 
     if filters.top_level {
         builder.push(" AND media.parent_id IS NULL");
+    }
+
+    apply_folder_filter(builder, filters.folder.as_deref());
+}
+
+/// Folder category sentinel for files sitting directly on MEDIA_ROOT.
+pub const ROOT_FOLDER: &str = "__root__";
+
+/// Filter by folder category (see `folder_category_of_path`): a path prefix
+/// for named folders, direct-children-only for `folders`, no slash for root.
+fn apply_folder_filter(builder: &mut QueryBuilder<'_, Sqlite>, folder: Option<&str>) {
+    let Some(folder) = folder else {
+        return;
+    };
+    if folder == ROOT_FOLDER {
+        builder.push(" AND media.path NOT LIKE '%/%'");
+    } else if folder.eq_ignore_ascii_case("folders") {
+        builder.push(" AND substr(media.path, 1, 8) = 'folders/'");
+        builder.push(" AND media.path NOT LIKE '%/%/%'");
+    } else {
+        builder.push(" AND (media.path = ");
+        builder.push_bind(folder.to_string());
+        builder.push(" OR substr(media.path, 1, length(");
+        builder.push_bind(folder.to_string());
+        builder.push(") + 1) = ");
+        builder.push_bind(format!("{folder}/"));
+        builder.push(")");
+    }
+}
+
+/// Folder category of an entity path: `folders/<category>` when the first
+/// segment is `folders` and a category segment follows, the first segment
+/// otherwise, and `__root__` for files directly on MEDIA_ROOT. Containers
+/// keep every segment (their path is a directory); files drop the filename.
+pub fn folder_category_of_path(path: &str, is_container: bool) -> String {
+    let mut segments: Vec<&str> = path
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    if !is_container && !segments.is_empty() {
+        segments.pop();
+    }
+    if segments.is_empty() {
+        return ROOT_FOLDER.to_string();
+    }
+    if segments[0].eq_ignore_ascii_case("folders") && segments.len() >= 2 {
+        format!("{}/{}", segments[0], segments[1])
+    } else {
+        segments[0].to_string()
     }
 }
 
