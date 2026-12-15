@@ -324,7 +324,7 @@ async fn list_filters_by_kind_tag_query_and_nsfw() {
     .await;
     insert_media(
         &app.pool,
-        Seed::new(2, "anime", "Anime Fantasy")
+        Seed::new(2, "series", "Anime Fantasy")
             .description("Magic school")
             .created("2024-01-01 00:00:02"),
     )
@@ -352,14 +352,14 @@ async fn list_filters_by_kind_tag_query_and_nsfw() {
     attach_tag(&app.pool, 4, 2).await;
 
     let (status, body) = app
-        .get("/api/media?kind=movie&kind=anime&tag=fantasy&q=FANTASY")
+        .get("/api/media?kind=movie&kind=series&tag=fantasy&q=FANTASY")
         .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 2);
     assert_eq!(sorted_ids(&body), vec![1, 2]);
 
     let (status, body) = app
-        .get("/api/media?kind=movie&kind=anime&tag=fantasy&q=fantasy&nsfw=include")
+        .get("/api/media?kind=movie&kind=series&tag=fantasy&q=fantasy&nsfw=include")
         .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 3);
@@ -789,7 +789,7 @@ async fn patch_updates_fields_and_replaces_tags() {
             json!({
                 "title": "  New Title  ",
                 "description": "new description",
-                "kind": "anime",
+                "kind": "series",
                 "nsfw": true,
                 "ratingUrl": "https://example.com/anime/1",
                 "tags": ["New", " old ", "new", "  "]
@@ -800,7 +800,7 @@ async fn patch_updates_fields_and_replaces_tags() {
     assert_eq!(body["id"], 1);
     assert_eq!(body["title"], "New Title");
     assert_eq!(body["description"], "new description");
-    assert_eq!(body["kind"], "anime");
+    assert_eq!(body["kind"], "series");
     assert_eq!(body["nsfw"], true);
     assert_eq!(body["ratingUrl"], "https://example.com/anime/1");
     assert_eq!(body["tags"], json!(["New", "old"]));
@@ -1194,25 +1194,25 @@ async fn library_list_returns_only_entities_with_container_aggregates() {
 #[tokio::test]
 async fn library_detail_groups_seasons_with_specials_last() {
     let app = TestApp::new().await;
-    insert_media(&app.pool, Seed::new(10, "anime", "Show").container()).await;
+    insert_media(&app.pool, Seed::new(10, "series", "Show").container()).await;
     insert_media(
         &app.pool,
-        Seed::new(11, "anime", "S2E1").episode(1, 10).season(2),
+        Seed::new(11, "series", "S2E1").episode(1, 10).season(2),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(12, "anime", "OVA").episode(1, 10).season(0),
+        Seed::new(12, "series", "OVA").episode(1, 10).season(0),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(13, "anime", "S1E1").episode(1, 10).season(1),
+        Seed::new(13, "series", "S1E1").episode(1, 10).season(1),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(14, "anime", "S1E2").episode(2, 10).season(1),
+        Seed::new(14, "series", "S1E2").episode(2, 10).season(1),
     )
     .await;
     sqlx::query(

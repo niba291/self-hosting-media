@@ -36,15 +36,10 @@ pub async fn migrate(pool: &SqlitePool) -> Result<()> {
         .run(pool)
         .await
         .context("failed to run database migrations")?;
-    ensure_video_kind(pool).await
+    ensure_media_kinds(pool).await
 }
 
-/// Add the `video` kind. SQLite cannot alter a CHECK constraint, so `media`
-/// is rebuilt once: this must run on a dedicated connection with foreign keys
-/// disabled *before* the transaction starts (the pragma is a no-op inside
-/// one), plus `legacy_alter_table` so renaming the old table does not rewrite
-/// the FK references of `seasons`/`media_tags`/`watch_state` to the old name.
-async fn ensure_video_kind(pool: &SqlitePool) -> Result<()> {
+async fn ensure_media_kinds(pool: &SqlitePool) -> Result<()> {
     let mut conn = pool
         .acquire()
         .await
@@ -56,7 +51,7 @@ async fn ensure_video_kind(pool: &SqlitePool) -> Result<()> {
             .await?;
     if definition
         .as_deref()
-        .is_some_and(|sql| sql.contains("'video'"))
+        .is_some_and(|sql| sql.contains("'video'") && !sql.contains("'anime'"))
     {
         return Ok(());
     }
@@ -85,7 +80,7 @@ async fn ensure_video_kind(pool: &SqlitePool) -> Result<()> {
         .execute(&mut *conn)
         .await;
 
-    rebuild.context("rebuild media table with video kind")?;
+    rebuild.context("rebuild media table with current kinds")?;
 
     let violations: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_foreign_key_check")
         .fetch_one(&mut *conn)
@@ -101,7 +96,7 @@ const REBUILD_MEDIA_STATEMENTS: &[&str] = &[
     "CREATE TABLE media (
        id             INTEGER PRIMARY KEY,
        path           TEXT NOT NULL UNIQUE,
-       kind           TEXT NOT NULL CHECK (kind IN ('movie','series','anime','short','video')),
+       kind           TEXT NOT NULL CHECK (kind IN ('movie','series','short','video')),
        title          TEXT NOT NULL,
        description    TEXT,
        nsfw           INTEGER NOT NULL DEFAULT 0,
@@ -125,9 +120,9 @@ const REBUILD_MEDIA_STATEMENTS: &[&str] = &[
                         thumbnail_path, duration_secs, size_bytes, mtime, year, episode_number,
                         season_number, parent_id, is_container, kind_source, available,
                         created_at, updated_at)
-     SELECT id, path, kind, title, description, nsfw, rating_url, banner_path,
-            thumbnail_path, duration_secs, size_bytes, mtime, year, episode_number,
-            season_number, parent_id, is_container, kind_source, available,
+     SELECT id, path, CASE WHEN kind = 'anime' THEN 'series' ELSE kind END, title, description,
+            nsfw, rating_url, banner_path, thumbnail_path, duration_secs, size_bytes, mtime, year,
+            episode_number, season_number, parent_id, is_container, kind_source, available,
             created_at, updated_at
      FROM media_old
      ORDER BY is_container DESC, id ASC",

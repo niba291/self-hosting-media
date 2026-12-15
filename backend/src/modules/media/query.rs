@@ -288,7 +288,7 @@ pub fn order_clause(filters: &MediaFilters) -> String {
 pub fn parse_kind(value: &str) -> Result<String, AppError> {
     let value = value.trim();
     match value {
-        "movie" | "series" | "anime" | "short" | "video" => Ok(value.to_string()),
+        "movie" | "series" | "short" | "video" => Ok(value.to_string()),
         other => Err(bad_request(format!("invalid kind {other:?}"))),
     }
 }
@@ -387,12 +387,12 @@ mod tests {
         let filters = parse(vec![
             ("kind".to_string(), "movie".to_string()),
             ("kind".to_string(), "movie".to_string()),
-            ("kind".to_string(), "anime".to_string()),
+            ("kind".to_string(), "series".to_string()),
             ("tag".to_string(), "drama".to_string()),
             ("tag".to_string(), " drama ".to_string()),
         ])
         .expect("query should parse");
-        assert_eq!(filters.kinds, vec!["movie", "anime"]);
+        assert_eq!(filters.kinds, vec!["movie", "series"]);
         assert_eq!(filters.tags, vec!["drama"]);
     }
 }

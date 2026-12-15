@@ -5,7 +5,6 @@ const EPISODE_SEPARATORS: &[char] = &[' ', '.', '_', '-', ':'];
 pub enum Kind {
     Movie,
     Series,
-    Anime,
     Short,
     Video,
 }
@@ -15,23 +14,25 @@ impl Kind {
         match self {
             Kind::Movie => "movie",
             Kind::Series => "series",
-            Kind::Anime => "anime",
             Kind::Short => "short",
             Kind::Video => "video",
         }
     }
 }
 
-/// Top-level library folder under `folders/` (or the media root when the
-/// `folders/` prefix is omitted): `folders/series/<show>/…`,
-/// `folders/peliculas/<movie>/<file>`, `folders/shorts/…`, `folders/videos/…`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FolderCategory {
     Series,
-    Anime,
     Peliculas,
     Videos,
     Shorts,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DirectFolder {
+    Loose,
+    Movie(String),
+    Collection { path: String, key: String },
 }
 
 /// Locate the category segment of a directory path. Returns the category and
@@ -49,14 +50,35 @@ pub fn folder_category(directory: &str) -> Option<(FolderCategory, usize)> {
     };
     let category_segment = segments.get(start)?;
     let category = match normalize_segment(category_segment).as_str() {
-        "series" => FolderCategory::Series,
-        "anime" => FolderCategory::Anime,
+        "series" | "anime" => FolderCategory::Series,
         "peliculas" | "pelicula" | "movies" | "movie" => FolderCategory::Peliculas,
         "videos" | "video" => FolderCategory::Videos,
         "shorts" | "short" => FolderCategory::Shorts,
         _ => return None,
     };
     Some((category, start + 1))
+}
+
+pub fn direct_folders_layout(directory: &str) -> Option<DirectFolder> {
+    let segments: Vec<&str> = directory
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    if segments
+        .first()
+        .is_none_or(|first| normalize_segment(first) != "folders")
+    {
+        return None;
+    }
+    let rest = &segments[1..];
+    match rest.len() {
+        0 => Some(DirectFolder::Loose),
+        1 => Some(DirectFolder::Movie(format!("folders/{}", rest[0]))),
+        _ => Some(DirectFolder::Collection {
+            path: format!("folders/{}/{}", rest[0], rest[1]),
+            key: normalize_segment(rest[1]),
+        }),
+    }
 }
 
 #[derive(Debug)]
@@ -83,19 +105,14 @@ pub fn normalize_segment(segment: &str) -> String {
         .collect()
 }
 
-pub fn classify(directory: &str) -> (bool, bool) {
-    let mut is_short = false;
-    let mut is_anime = false;
-    for segment in directory.split('/').filter(|segment| !segment.is_empty()) {
-        let normalized = normalize_segment(segment);
-        if normalized == "shorts" || normalized == "short" {
-            is_short = true;
-        }
-        if normalized == "anime" {
-            is_anime = true;
-        }
-    }
-    (is_short, is_anime)
+pub fn is_short_path(directory: &str) -> bool {
+    directory
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .any(|segment| {
+            let normalized = normalize_segment(segment);
+            normalized == "shorts" || normalized == "short"
+        })
 }
 
 pub const SHORT_MAX_DURATION_SECS: f64 = 480.0;
@@ -211,7 +228,20 @@ pub fn episode_number(name: &str) -> Option<i64> {
         .or_else(|| find_numeric_episode(&characters))
         .or_else(|| find_marker_episode(&characters, &['e', 'p']))
         .or_else(|| find_marker_episode(&characters, &['e']))
+        .or_else(|| find_marker_episode(&characters, &['c', 'a', 'p', 'i', 't', 'u', 'l', 'o']))
+        .or_else(|| find_marker_episode(&characters, &['c', 'a', 'p', 'í', 't', 'u', 'l', 'o']))
+        .or_else(|| find_marker_episode(&characters, &['c', 'a', 'p']))
         .or_else(|| leading_number(&characters))
+}
+
+pub fn has_episode_marker(name: &str) -> bool {
+    let characters: Vec<char> = name.to_lowercase().chars().collect();
+    find_season_episode_pair(&characters).is_some()
+        || find_marker_episode(&characters, &['e', 'p']).is_some()
+        || find_marker_episode(&characters, &['e']).is_some()
+        || find_marker_episode(&characters, &['c', 'a', 'p', 'i', 't', 'u', 'l', 'o']).is_some()
+        || find_marker_episode(&characters, &['c', 'a', 'p', 'í', 't', 'u', 'l', 'o']).is_some()
+        || find_marker_episode(&characters, &['c', 'a', 'p']).is_some()
 }
 
 /// Season encoded in a filename (`S02E03`, `2x03`), if any.
@@ -297,7 +327,7 @@ pub fn season_from_segment(segment: &str) -> Option<i64> {
     if SPECIAL_SEGMENTS.contains(&normalized.as_str()) {
         return Some(0);
     }
-    for prefix in ["season", "temporada", "temp", "s"] {
+    for prefix in ["seasson", "season", "temporada", "temp", "s"] {
         let Some(rest) = normalized.strip_prefix(prefix) else {
             continue;
         };
@@ -377,10 +407,8 @@ pub fn series_root(directory: &str, file_stem: &str) -> Option<(String, Option<i
         }
     }
 
-    if let Some(season) = season_number(file_stem)
-        && !is_generic_segment(segments[segments.len() - 1])
-    {
-        return Some((directory.to_string(), Some(season)));
+    if has_episode_marker(file_stem) && !is_generic_segment(segments[segments.len() - 1]) {
+        return Some((directory.to_string(), season_number(file_stem)));
     }
 
     None
@@ -558,13 +586,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn classifies_shorts_and_anime_segments() {
-        assert_eq!(classify("shorts"), (true, false));
-        assert_eq!(classify("Clips/Shorts/Funny"), (true, false));
-        assert_eq!(classify("Anime/Show"), (false, true));
-        assert_eq!(classify("animé/Show"), (false, true));
-        assert_eq!(classify("Series/Show"), (false, false));
-        assert_eq!(classify(""), (false, false));
+    fn detects_short_paths() {
+        assert!(is_short_path("shorts"));
+        assert!(is_short_path("Clips/Shorts/Funny"));
+        assert!(!is_short_path("Anime/Show"));
+        assert!(!is_short_path("Series/Show"));
+        assert!(!is_short_path(""));
     }
 
     #[test]
@@ -626,6 +653,8 @@ mod tests {
     fn parses_season_segments() {
         assert_eq!(season_from_segment("Season 1"), Some(1));
         assert_eq!(season_from_segment("Season 02"), Some(2));
+        assert_eq!(season_from_segment("seasson_1"), Some(1));
+        assert_eq!(season_from_segment("Seasson 3"), Some(3));
         assert_eq!(season_from_segment("Temporada 3"), Some(3));
         assert_eq!(season_from_segment("temporada01"), Some(1));
         assert_eq!(season_from_segment("S02"), Some(2));
@@ -659,6 +688,14 @@ mod tests {
             Some(("anime/Frieren".to_string(), None))
         );
         assert_eq!(
+            series_root("folders/neo_genesis_evangelio/seasson_1", "cap_1"),
+            Some(("folders/neo_genesis_evangelio".to_string(), Some(1)))
+        );
+        assert_eq!(
+            series_root("folders/neo_genesis_evangelio", "cap_1"),
+            Some(("folders/neo_genesis_evangelio".to_string(), None))
+        );
+        assert_eq!(
             series_root("MyShow", "MyShow.S03E01"),
             Some(("MyShow".to_string(), Some(3)))
         );
@@ -687,7 +724,7 @@ mod tests {
             folder_category("folders/series/Show/Season 1"),
             Some((Series, 2))
         );
-        assert_eq!(folder_category("folders/anime/Show"), Some((Anime, 2)));
+        assert_eq!(folder_category("folders/anime/Show"), Some((Series, 2)));
         assert_eq!(
             folder_category("folders/peliculas/Dune"),
             Some((Peliculas, 2))
@@ -699,6 +736,18 @@ mod tests {
         assert_eq!(folder_category("folders/genshin/furina"), None);
         assert_eq!(folder_category(""), None);
         assert_eq!(folder_category("folders"), None);
+        assert_eq!(
+            direct_folders_layout("folders/residentEvil0"),
+            Some(DirectFolder::Movie("folders/residentEvil0".to_string()))
+        );
+        assert_eq!(
+            direct_folders_layout("folders/overwatch/kiriko/asmr"),
+            Some(DirectFolder::Collection {
+                path: "folders/overwatch/kiriko".to_string(),
+                key: "kiriko".to_string(),
+            })
+        );
+        assert_eq!(direct_folders_layout("folders"), Some(DirectFolder::Loose));
     }
 
     #[test]
@@ -707,6 +756,10 @@ mod tests {
         assert_eq!(episode_number("Show.1x04"), Some(4));
         assert_eq!(episode_number("Show.EP03"), Some(3));
         assert_eq!(episode_number("Show.E05"), Some(5));
+        assert_eq!(episode_number("cap_1"), Some(1));
+        assert_eq!(episode_number("cap2"), Some(2));
+        assert_eq!(episode_number("capitulo_3"), Some(3));
+        assert_eq!(episode_number("capítulo 4"), Some(4));
         assert_eq!(episode_number("07 - Pilot"), Some(7));
         assert_eq!(episode_number("Pilot"), None);
         assert_eq!(episode_number("Some Show"), None);

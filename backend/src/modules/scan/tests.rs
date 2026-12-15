@@ -189,14 +189,14 @@ async fn scan_indexes_tree_and_infers_structure() {
     assert_eq!(episode_one.is_container, 0);
 
     let anime = fetch_media(&env.pool, "anime/Some Anime").await;
-    assert_eq!(anime.kind, "anime");
+    assert_eq!(anime.kind, "series");
     assert_eq!(anime.is_container, 1);
     assert_eq!(anime.title, "Some Anime");
 
     let anime_episode_one = fetch_media(&env.pool, "anime/Some Anime/01 - Pilot.mkv").await;
     let anime_episode_two = fetch_media(&env.pool, "anime/Some Anime/02 - Next.mkv").await;
-    assert_eq!(anime_episode_one.kind, "anime");
-    assert_eq!(anime_episode_two.kind, "anime");
+    assert_eq!(anime_episode_one.kind, "series");
+    assert_eq!(anime_episode_two.kind, "series");
     assert_eq!(anime_episode_one.parent_id, Some(anime.id));
     assert_eq!(anime_episode_two.parent_id, Some(anime.id));
     assert_eq!(anime_episode_one.episode_number, Some(1));
@@ -326,7 +326,7 @@ async fn manual_container_edits_are_preserved_on_rescan() {
         .await
         .expect("series id should exist");
     sqlx::query(
-        "UPDATE media SET title = 'Mi Serie', kind = 'anime', kind_source = 'manual' WHERE id = ?",
+        "UPDATE media SET title = 'Mi Serie', kind = 'series', kind_source = 'manual' WHERE id = ?",
     )
     .bind(series_id)
     .execute(&env.pool)
@@ -339,7 +339,7 @@ async fn manual_container_edits_are_preserved_on_rescan() {
 
     let row = fetch_media(&env.pool, "Series/Show").await;
     assert_eq!(row.title, "Mi Serie");
-    assert_eq!(row.kind, "anime");
+    assert_eq!(row.kind, "series");
     assert_eq!(row.kind_source, "manual");
     assert_eq!(row.is_container, 1);
     assert_eq!(row.available, 1);
@@ -741,10 +741,10 @@ async fn scan_indexes_folders_layout() {
     assert_eq!(ova.season_number, Some(0));
 
     let anime = fetch_media(&env.pool, "folders/anime/Frieren").await;
-    assert_eq!(anime.kind, "anime");
+    assert_eq!(anime.kind, "series");
     let a1 = fetch_media(&env.pool, "folders/anime/Frieren/01 - Genie.mkv").await;
     assert_eq!(a1.parent_id, Some(anime.id));
-    assert_eq!(a1.kind, "anime");
+    assert_eq!(a1.kind, "series");
     assert_eq!(a1.season_number, Some(1));
     assert_eq!(a1.episode_number, Some(1));
     assert_eq!(a1.title, "Genie");
@@ -921,6 +921,112 @@ async fn scan_pools_mixed_shorts_and_videos_under_one_folder() {
 
     let other = fetch_media(&env.pool, "folders/overwatch/other.mp4").await;
     assert_eq!(other.parent_id, None);
+}
+
+#[tokio::test]
+async fn scan_indexes_direct_folder_structure() {
+    let env = setup().await;
+    write_file(&env.media_root, "folders/overwatch/kiriko/clip.mp4", b"k1");
+    write_file(
+        &env.media_root,
+        "folders/overwatch/kiriko/asmr/clip2.mp4",
+        b"k2",
+    );
+    write_file(
+        &env.media_root,
+        "folders/genshin_impact/furina/only.mp4",
+        b"f1",
+    );
+    write_file(
+        &env.media_root,
+        "folders/residentEvil0/pelicula.mp4",
+        b"movie",
+    );
+    write_file(
+        &env.media_root,
+        "folders/neo_genesis_evangelio/seasson_1/cap_1.mp4",
+        b"e1",
+    );
+    write_file(
+        &env.media_root,
+        "folders/neo_genesis_evangelio/seasson_1/cap_2.mp4",
+        b"e2",
+    );
+    write_file(
+        &env.media_root,
+        "folders/neo_genesis_evangelio/seasson_1/cap3.mp4",
+        b"e3",
+    );
+    write_file(
+        &env.media_root,
+        "folders/otra_serie/seasson_2/cap1.mp4",
+        b"o1",
+    );
+
+    run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+
+    let kiriko = fetch_media(&env.pool, "folders/overwatch/kiriko").await;
+    assert_eq!(kiriko.is_container, 1);
+    assert_eq!(kiriko.kind, "video");
+    assert_eq!(kiriko.title, "kiriko");
+    for path in [
+        "folders/overwatch/kiriko/clip.mp4",
+        "folders/overwatch/kiriko/asmr/clip2.mp4",
+    ] {
+        let file = fetch_media(&env.pool, path).await;
+        assert_eq!(file.parent_id, Some(kiriko.id), "path {path}");
+        assert_eq!(file.kind, "video", "path {path}");
+    }
+
+    let furina = fetch_media(&env.pool, "folders/genshin_impact/furina").await;
+    assert_eq!(furina.is_container, 1);
+    let furina_clip = fetch_media(&env.pool, "folders/genshin_impact/furina/only.mp4").await;
+    assert_eq!(furina_clip.parent_id, Some(furina.id));
+
+    let movie = fetch_media(&env.pool, "folders/residentEvil0/pelicula.mp4").await;
+    assert_eq!(movie.kind, "movie");
+    assert_eq!(movie.is_container, 0);
+    assert_eq!(movie.parent_id, None);
+    assert_eq!(movie.title, "residentEvil0");
+
+    let series = fetch_media(&env.pool, "folders/neo_genesis_evangelio").await;
+    assert_eq!(series.is_container, 1);
+    assert_eq!(series.kind, "series");
+    assert_eq!(series.title, "neo genesis evangelio");
+
+    let episode_1 = fetch_media(
+        &env.pool,
+        "folders/neo_genesis_evangelio/seasson_1/cap_1.mp4",
+    )
+    .await;
+    let episode_2 = fetch_media(
+        &env.pool,
+        "folders/neo_genesis_evangelio/seasson_1/cap_2.mp4",
+    )
+    .await;
+    let episode_3 = fetch_media(
+        &env.pool,
+        "folders/neo_genesis_evangelio/seasson_1/cap3.mp4",
+    )
+    .await;
+    assert_eq!(episode_1.kind, "series");
+    assert_eq!(episode_1.parent_id, Some(series.id));
+    assert_eq!(episode_1.season_number, Some(1));
+    assert_eq!(episode_1.episode_number, Some(1));
+    assert_eq!(episode_2.parent_id, Some(series.id));
+    assert_eq!(episode_2.episode_number, Some(2));
+    assert_eq!(episode_3.parent_id, Some(series.id));
+    assert_eq!(episode_3.episode_number, Some(3));
+
+    let short_series = fetch_media(&env.pool, "folders/otra_serie").await;
+    assert_eq!(short_series.is_container, 1);
+    assert_eq!(short_series.kind, "series");
+    let short_episode = fetch_media(&env.pool, "folders/otra_serie/seasson_2/cap1.mp4").await;
+    assert_eq!(short_episode.parent_id, Some(short_series.id));
+    assert_eq!(short_episode.season_number, Some(2));
+    assert_eq!(short_episode.episode_number, Some(1));
 }
 
 #[tokio::test]
