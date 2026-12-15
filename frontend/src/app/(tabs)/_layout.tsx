@@ -118,6 +118,15 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          title: TEXTS.tabs.home,
+          tabBarIcon: ({ color }) => (
+            <TabIcon name="movie" color={typeof color === "string" ? color : "#737373"} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="library"
+        options={{
           title: TEXTS.tabs.library,
           tabBarIcon: ({ color }) => (
             <TabIcon name="library" color={typeof color === "string" ? color : "#737373"} />

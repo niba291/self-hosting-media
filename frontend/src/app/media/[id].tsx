@@ -156,9 +156,16 @@ function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
   );
 }
 
-export default function MediaDetailScreen() {
+interface MediaDetailScreenProps {
+  embeddedId?: number | null;
+  onBack?: () => void;
+  onSelectMedia?: (id: number) => void;
+  hidePlayer?: boolean;
+}
+
+export default function MediaDetailScreen({ embeddedId, onBack, onSelectMedia, hidePlayer = false }: MediaDetailScreenProps = {}) {
   const params = useLocalSearchParams<{ id: string | string[] }>();
-  const numericId = parseMediaId(params.id);
+  const numericId = embeddedId !== undefined ? embeddedId : parseMediaId(params.id);
   const detailQuery = useMediaDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
   const tabSwipe = useHorizontalTabSwipe();
@@ -176,6 +183,10 @@ export default function MediaDetailScreen() {
   }, [numericId]);
 
   const goBack = () => {
+    if (onBack) {
+      onBack();
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;
@@ -336,7 +347,7 @@ export default function MediaDetailScreen() {
           ) : null}
         </View>
 
-        {!detail.isContainer ? (
+        {!detail.isContainer && !(hidePlayer && detail.parentId === null) ? (
           detail.available ? (
             playerStarted ? (
               <MediaPlayer
@@ -495,7 +506,11 @@ export default function MediaDetailScreen() {
                   key={episode.id}
                   episode={episode}
                   onPress={() => {
-                    router.push({ pathname: "/media/[id]", params: { id: String(episode.id) } });
+                    if (onSelectMedia) {
+                        onSelectMedia(episode.id);
+                      } else {
+                        router.push({ pathname: "/media/[id]", params: { id: String(episode.id) } });
+                      }
                   }}
                 />
               ))

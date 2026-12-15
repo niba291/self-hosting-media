@@ -21,6 +21,7 @@ export interface MediaFilters {
   tag?: string;
   q?: string;
   nsfw: NsfwFilter;
+  topLevel?: boolean;
 }
 
 export function useMediaList(filters: MediaFilters) {

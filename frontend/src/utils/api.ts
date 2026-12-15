@@ -32,6 +32,7 @@ export interface MediaSummary {
   isContainer: boolean;
   available: boolean;
   durationSecs: number | null;
+  description: string | null;
   thumbnailUrl: string | null;
   tags: string[];
   progressPct: number;
@@ -39,7 +40,6 @@ export interface MediaSummary {
 }
 
 export interface MediaDetail extends MediaSummary {
-  description: string | null;
   path: string;
   ratingUrl: string | null;
   bannerUrl: string | null;
@@ -137,6 +137,7 @@ export interface ListMediaParams {
   favorite?: boolean;
   nsfw?: NsfwFilter;
   parentId?: number;
+  topLevel?: boolean;
   includeContainers?: boolean;
   sort?: MediaSort;
   order?: SortOrder;
@@ -285,6 +286,7 @@ export function listMedia(params: ListMediaParams = {}, options?: RequestOptions
     favorite: params.favorite,
     nsfw: params.nsfw,
     parentId: params.parentId,
+    topLevel: params.topLevel,
     includeContainers: params.includeContainers,
     sort: params.sort,
     order: params.order,

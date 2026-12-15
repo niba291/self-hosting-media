@@ -2,7 +2,7 @@ import { usePathname, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Dimensions, type NativeTouchEvent } from "react-native";
 
-const TAB_ROUTES = ["/", "/shorts", "/settings"] as const;
+const TAB_ROUTES = ["/", "/library", "/shorts", "/settings"] as const;
 const MIN_SWIPE_DISTANCE = 44;
 const BOTTOM_ZONE_HEIGHT = 110;
 

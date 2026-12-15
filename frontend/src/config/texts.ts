@@ -2,6 +2,7 @@ import type { MediaKind, WatchStatus } from "@/utils/api";
 
 export const TEXTS = {
   tabs: {
+    home: "Inicio",
     library: "Biblioteca",
     shorts: "Shorts",
     settings: "Ajustes",
@@ -50,6 +51,10 @@ export const TEXTS = {
     kindSeries: "Series",
     kindAnime: "Anime",
     kindShorts: "Shorts",
+  },
+  home: {
+    title: "Inicio",
+    latestTitle: "Últimos agregados",
   },
   continueWatching: {
     title: "Continuar viendo",
