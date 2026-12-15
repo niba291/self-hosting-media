@@ -9,9 +9,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MediaDetailScreen from "@/app/media/[id]";
+import { FolderChips } from "@/components/media/folder-chips";
 import { KindChips } from "@/components/media/kind-chips";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { SeriesCard } from "@/components/media/series-card";
+import { TagChips } from "@/components/media/tag-chips";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -19,7 +21,8 @@ import { TEXTS } from "@/config/texts";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useAppPreferences } from "@/context/app-preferences";
-import { useLibraryList, useScan, type LibraryFilters } from "@/hooks/use-media";
+import { useLibraryFolders, useLibraryList, useScan, type LibraryFilters } from "@/hooks/use-media";
+import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
 
 const GRID_GAP = 12;
@@ -34,6 +37,8 @@ export default function LibraryScreen() {
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [kind, setKind] = useState<MediaKind | undefined>(undefined);
+  const [folder, setFolder] = useState<string | undefined>(undefined);
+  const [tag, setTag] = useState<string | undefined>(undefined);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
@@ -44,21 +49,30 @@ export default function LibraryScreen() {
   }, [searchText]);
 
   const { showNsfw, selectedMediaId, setSelectedMediaId } = useAppPreferences();
+  const nsfwFilter = showNsfw ? "include" : "exclude";
 
   const filters = useMemo<LibraryFilters>(
     () => ({
       kind,
+      tag,
+      folder,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
-      nsfw: showNsfw ? "include" : "exclude",
+      nsfw: nsfwFilter,
     }),
-    [kind, debouncedQuery, showNsfw],
+    [kind, tag, folder, debouncedQuery, nsfwFilter],
   );
 
   const mediaQuery = useLibraryList(filters);
+  const foldersQuery = useLibraryFolders(nsfwFilter);
+  const tagsQuery = useTags();
   const scanMutation = useScan();
   const tabSwipe = useHorizontalTabSwipe();
 
-  const hasActiveFilters = kind !== undefined || debouncedQuery.length > 0;
+  const hasActiveFilters =
+    kind !== undefined ||
+    folder !== undefined ||
+    tag !== undefined ||
+    debouncedQuery.length > 0;
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
   const errorMessage =
     mediaQuery.error instanceof ApiError
@@ -68,7 +82,7 @@ export default function LibraryScreen() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      await mediaQuery.refetch();
+      await Promise.all([mediaQuery.refetch(), foldersQuery.refetch(), tagsQuery.refetch()]);
     } finally {
       setIsRefreshing(false);
     }
@@ -86,6 +100,8 @@ export default function LibraryScreen() {
 
   const clearFilters = () => {
     setKind(undefined);
+    setFolder(undefined);
+    setTag(undefined);
     setSearchText("");
     setDebouncedQuery("");
   };
@@ -127,6 +143,8 @@ export default function LibraryScreen() {
       />
 
       <KindChips value={kind} onChange={setKind} />
+      <FolderChips folders={foldersQuery.items} selected={folder} onSelect={setFolder} />
+      <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
     </View>
   );
 

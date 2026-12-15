@@ -53,6 +53,7 @@ export const TEXTS = {
     kindShorts: "Shorts",
     foldersLabel: "Carpetas",
     folderAll: "Todas",
+    rootFolder: "Raíz",
   },
   home: {
     title: "Inicio",
