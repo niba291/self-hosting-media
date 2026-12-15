@@ -131,7 +131,9 @@ async fn serve(
         }
         let episode_id: Option<i64> = sqlx::query_scalar(
             "SELECT id FROM media WHERE parent_id = ? AND available = 1 \
-             ORDER BY episode_number IS NULL ASC, episode_number ASC, id ASC LIMIT 1",
+             ORDER BY CASE WHEN COALESCE(season_number, 1) = 0 THEN 1 ELSE 0 END, \
+             COALESCE(season_number, 1) ASC, episode_number IS NULL ASC, \
+             episode_number ASC, id ASC LIMIT 1",
         )
         .bind(id)
         .fetch_optional(state.pool())

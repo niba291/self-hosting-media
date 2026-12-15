@@ -156,11 +156,184 @@ pub fn detect_year(name: &str) -> Option<i64> {
 
 pub fn episode_number(name: &str) -> Option<i64> {
     let characters: Vec<char> = name.to_lowercase().chars().collect();
-    find_season_episode(&characters)
+    find_season_episode_pair(&characters)
+        .map(|(_, episode)| episode)
         .or_else(|| find_numeric_episode(&characters))
         .or_else(|| find_marker_episode(&characters, &['e', 'p']))
         .or_else(|| find_marker_episode(&characters, &['e']))
         .or_else(|| leading_number(&characters))
+}
+
+/// Season encoded in a filename (`S02E03`, `2x03`), if any.
+pub fn season_number(name: &str) -> Option<i64> {
+    let characters: Vec<char> = name.to_lowercase().chars().collect();
+    find_season_episode_pair(&characters).map(|(season, _)| season)
+}
+
+/// Title for an episode file: the usual `title_and_year` cleanup without the
+/// episode marker (`S01E02`, `1x04`, `E05`) or the leading episode number, so
+/// rows read "Pilot" instead of "Show S01E02". Falls back to the plain title.
+pub fn episode_title(name: &str) -> String {
+    let tokens = tokenize(name);
+    let episode = episode_number(name);
+    let kept: Vec<&str> = tokens
+        .iter()
+        .enumerate()
+        .filter(|(index, token)| {
+            if !token
+                .text
+                .chars()
+                .any(|character| character.is_alphanumeric())
+            {
+                return false;
+            }
+            let lower = token.text.to_lowercase();
+            if is_episode_marker_token(&lower) {
+                return false;
+            }
+            // Leading bare number is the episode number ("01 - Pilot").
+            if *index == 0
+                && tokens.len() > 1
+                && Some(lower.clone()) == tokens.first().map(|first| first.text.to_lowercase())
+                && lower.chars().all(|character| character.is_ascii_digit())
+                && episode.is_some_and(|number| lower.parse::<i64>().ok() == Some(number))
+            {
+                return false;
+            }
+            true
+        })
+        .map(|(_, token)| token.text.as_str())
+        .collect();
+    if kept.is_empty() {
+        return title_and_year(name).0;
+    }
+    title_and_year(&kept.join(" ")).0
+}
+
+fn is_episode_marker_token(lower: &str) -> bool {
+    if season_episode_pair_of(lower).is_some() {
+        return true;
+    }
+    for marker in ["ep", "e", "s"] {
+        if let Some(rest) = lower.strip_prefix(marker)
+            && !rest.is_empty()
+            && rest.chars().all(|character| character.is_ascii_digit())
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn season_episode_pair_of(lower: &str) -> Option<(i64, i64)> {
+    let characters: Vec<char> = lower.chars().collect();
+    find_season_episode_pair(&characters)
+}
+
+const SPECIAL_SEGMENTS: &[&str] = &[
+    "specials",
+    "special",
+    "especiales",
+    "extras",
+    "extra",
+    "ovas",
+    "ova",
+];
+
+/// Season encoded by a directory segment: `Season 2`, `Temporada 2`,
+/// `Season02`, `S02`, `Temp 2` -> that number; `Specials`/`Extras` -> 0.
+pub fn season_from_segment(segment: &str) -> Option<i64> {
+    let normalized = normalize_segment(segment.trim());
+    if SPECIAL_SEGMENTS.contains(&normalized.as_str()) {
+        return Some(0);
+    }
+    for prefix in ["season", "temporada", "temp", "s"] {
+        let Some(rest) = normalized.strip_prefix(prefix) else {
+            continue;
+        };
+        // Require a boundary after the prefix so "show" is not read as S + "how".
+        if !rest.is_empty() {
+            let first = rest.chars().next().unwrap();
+            if !(first.is_ascii_digit() || matches!(first, ' ' | '_' | '-' | '.')) {
+                continue;
+            }
+        }
+        let digits: String = rest
+            .trim_start_matches([' ', '_', '-', '.'])
+            .chars()
+            .take_while(|character| character.is_ascii_digit())
+            .collect();
+        if digits.is_empty() {
+            continue;
+        }
+        if let Ok(number) = digits.parse::<i64>() {
+            return Some(number);
+        }
+    }
+    None
+}
+
+/// First segment of a directory path that encodes a season, with its index.
+pub fn season_in_path(directory: &str) -> Option<(usize, i64)> {
+    directory
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .enumerate()
+        .find_map(|(index, segment)| season_from_segment(segment).map(|season| (index, season)))
+}
+
+pub fn is_generic_segment(segment: &str) -> bool {
+    GENERIC_ROOT_SEGMENTS.contains(&normalize_segment(segment).as_str())
+}
+
+/// Decide whether a non-short file belongs to a series/anime rooted at a
+/// directory, and which season the path encodes. Returns (root, season):
+///
+/// 1. A season segment (`Show/Season 2/...`) roots the series at the segment
+///    before the season folder.
+/// 2. Under a `series/`/`anime/` library segment, the next segment is the show
+///    (`Series/Show/anything/...`), whatever sits below it.
+/// 3. A strong filename marker (`Show.S02E03`, `2x03`) in a named directory
+///    roots the series at that directory — a single-episode series still
+///    becomes a container.
+pub fn series_root(directory: &str, file_stem: &str) -> Option<(String, Option<i64>)> {
+    let segments: Vec<&str> = directory
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    if segments.is_empty() {
+        return None;
+    }
+
+    if let Some((index, season)) = season_in_path(directory)
+        && index > 0
+    {
+        let root = segments[..index].join("/");
+        if !root.is_empty() && !is_generic_segment(segments[index - 1]) {
+            return Some((root, Some(season)));
+        }
+        return None;
+    }
+
+    for (index, segment) in segments.iter().enumerate() {
+        let normalized = normalize_segment(segment);
+        if (normalized == "series" || normalized == "anime") && index + 1 < segments.len() {
+            let root = segments[..=index + 1].join("/");
+            let season = season_in_path(directory)
+                .filter(|(season_index, _)| *season_index > index + 1)
+                .map(|(_, season)| season)
+                .or_else(|| season_number(file_stem));
+            return Some((root, season));
+        }
+    }
+
+    if let Some(season) = season_number(file_stem)
+        && !is_generic_segment(segments[segments.len() - 1])
+    {
+        return Some((directory.to_string(), Some(season)));
+    }
+
+    None
 }
 
 fn collapse_whitespace(value: &str) -> String {
@@ -228,7 +401,7 @@ fn find_year_token(tokens: &[Token]) -> Option<(usize, i64)> {
     None
 }
 
-fn find_season_episode(characters: &[char]) -> Option<i64> {
+fn find_season_episode_pair(characters: &[char]) -> Option<(i64, i64)> {
     let mut index = 0;
     while index < characters.len() {
         let boundary = index == 0 || !characters[index - 1].is_ascii_alphanumeric();
@@ -238,6 +411,7 @@ fn find_season_episode(characters: &[char]) -> Option<i64> {
             while cursor < characters.len() && characters[cursor].is_ascii_digit() {
                 cursor += 1;
             }
+            // `S02` alone is a season marker, not a season+episode pair.
             if cursor > season_start && cursor < characters.len() && characters[cursor] == 'e' {
                 let mut episode_cursor = cursor + 1;
                 let episode_start = episode_cursor;
@@ -247,9 +421,35 @@ fn find_season_episode(characters: &[char]) -> Option<i64> {
                     episode_cursor += 1;
                 }
                 if episode_cursor > episode_start {
-                    return digits_to_number(&characters[episode_start..episode_cursor]);
+                    let season = digits_to_number(&characters[season_start..cursor])?;
+                    let episode = digits_to_number(&characters[episode_start..episode_cursor])?;
+                    return Some((season, episode));
                 }
             }
+        }
+        index += 1;
+    }
+    find_numeric_season_episode_pair(characters)
+}
+
+fn find_numeric_season_episode_pair(characters: &[char]) -> Option<(i64, i64)> {
+    let mut index = 1;
+    while index + 1 < characters.len() {
+        if characters[index] == 'x'
+            && characters[index - 1].is_ascii_digit()
+            && characters[index + 1].is_ascii_digit()
+        {
+            let mut season_start = index - 1;
+            while season_start > 0 && characters[season_start - 1].is_ascii_digit() {
+                season_start -= 1;
+            }
+            let mut cursor = index + 1;
+            while cursor < characters.len() && characters[cursor].is_ascii_digit() {
+                cursor += 1;
+            }
+            let season = digits_to_number(&characters[season_start..index])?;
+            let episode = digits_to_number(&characters[index + 1..cursor])?;
+            return Some((season, episode));
         }
         index += 1;
     }
@@ -257,21 +457,7 @@ fn find_season_episode(characters: &[char]) -> Option<i64> {
 }
 
 fn find_numeric_episode(characters: &[char]) -> Option<i64> {
-    let mut index = 1;
-    while index + 1 < characters.len() {
-        if characters[index] == 'x'
-            && characters[index - 1].is_ascii_digit()
-            && characters[index + 1].is_ascii_digit()
-        {
-            let mut cursor = index + 1;
-            while cursor < characters.len() && characters[cursor].is_ascii_digit() {
-                cursor += 1;
-            }
-            return digits_to_number(&characters[index + 1..cursor]);
-        }
-        index += 1;
-    }
-    None
+    find_numeric_season_episode_pair(characters).map(|(_, episode)| episode)
 }
 
 fn find_marker_episode(characters: &[char], marker: &[char]) -> Option<i64> {
@@ -384,6 +570,64 @@ mod tests {
         assert_eq!(path_tags("shorts"), Vec::<String>::new());
         assert_eq!(path_tags(""), Vec::<String>::new());
         assert_eq!(path_tags("peliculas"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn parses_season_segments() {
+        assert_eq!(season_from_segment("Season 1"), Some(1));
+        assert_eq!(season_from_segment("Season 02"), Some(2));
+        assert_eq!(season_from_segment("Temporada 3"), Some(3));
+        assert_eq!(season_from_segment("temporada01"), Some(1));
+        assert_eq!(season_from_segment("S02"), Some(2));
+        assert_eq!(season_from_segment("Specials"), Some(0));
+        assert_eq!(season_from_segment("Especiales"), Some(0));
+        assert_eq!(season_from_segment("Show"), None);
+        assert_eq!(season_from_segment("2019"), None);
+        assert_eq!(season_in_path("Series/Show/Season 2/extra"), Some((2, 2)));
+    }
+
+    #[test]
+    fn parses_season_episode_pairs() {
+        assert_eq!(season_number("Show.S02E03"), Some(2));
+        assert_eq!(season_number("Show.2x03"), Some(2));
+        assert_eq!(season_number("Show.E03"), None);
+        assert_eq!(season_number("Pilot"), None);
+    }
+
+    #[test]
+    fn finds_series_roots() {
+        assert_eq!(
+            series_root("Series/Show/Season 2", "Show.S02E01"),
+            Some(("Series/Show".to_string(), Some(2)))
+        );
+        assert_eq!(
+            series_root("Series/Show", "Show.S01E01"),
+            Some(("Series/Show".to_string(), Some(1)))
+        );
+        assert_eq!(
+            series_root("anime/Frieren/Subfolder", "01 - Pilot"),
+            Some(("anime/Frieren".to_string(), None))
+        );
+        assert_eq!(
+            series_root("MyShow", "MyShow.S03E01"),
+            Some(("MyShow".to_string(), Some(3)))
+        );
+        assert_eq!(series_root("Movies", "Dune.2021"), None);
+        assert_eq!(series_root("Movies/Dune", "Dune.2021"), None);
+        assert_eq!(series_root("", "Show.S01E01"), None);
+        assert_eq!(series_root("Series/Season 1", "ep.mkv"), None);
+        assert_eq!(
+            series_root("Series/Show", "pilot"),
+            Some(("Series/Show".to_string(), None))
+        );
+    }
+
+    #[test]
+    fn cleans_episode_titles() {
+        assert_eq!(episode_title("Show.S01E02"), "Show");
+        assert_eq!(episode_title("01 - Pilot"), "Pilot");
+        assert_eq!(episode_title("Show.E05.The.End"), "Show The End");
+        assert_eq!(episode_title("Pilot"), "Pilot");
     }
 
     #[test]

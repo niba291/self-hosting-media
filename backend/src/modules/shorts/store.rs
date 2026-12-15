@@ -4,9 +4,9 @@ use sqlx::{FromRow, QueryBuilder, SqlitePool};
 
 use super::models::MediaSummary;
 
-pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.kind, media.year, media.nsfw, media.episode_number, media.parent_id, media.is_container, media.available, media.duration_secs, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status";
+pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.kind, media.year, media.nsfw, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status";
 
-pub const MEDIA_FROM: &str = " FROM media LEFT JOIN watch_state ws ON ws.media_id = media.id";
+pub const MEDIA_FROM: &str = " FROM media LEFT JOIN media parent ON parent.id = media.parent_id LEFT JOIN watch_state ws ON ws.media_id = media.id";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NsfwFilter {
@@ -23,7 +23,9 @@ pub struct MediaRow {
     pub year: Option<i64>,
     pub nsfw: i64,
     pub episode_number: Option<i64>,
+    pub season_number: Option<i64>,
     pub parent_id: Option<i64>,
+    pub parent_title: Option<String>,
     pub is_container: i64,
     pub available: i64,
     pub duration_secs: Option<f64>,
@@ -42,15 +44,17 @@ impl MediaRow {
             year: self.year,
             nsfw: self.nsfw != 0,
             episode_number: self.episode_number,
+            season_number: self.season_number,
             parent_id: self.parent_id,
+            parent_title: self.parent_title.clone(),
             is_container,
             available: self.available != 0,
             duration_secs: self.duration_secs,
-            thumbnail_url: if is_container {
-                None
-            } else {
-                Some(format!("/api/media/{}/thumbnail", self.id))
-            },
+            thumbnail_url: Some(format!("/api/media/{}/thumbnail", self.id)),
+            poster_url: Some(format!("/api/media/{}/thumbnail", self.id)),
+            backdrop_url: Some(format!("/api/media/{}/banner", self.id)),
+            episode_count: None,
+            season_count: None,
             tags,
             progress_pct: self.progress_pct(),
             watch_status: self

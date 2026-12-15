@@ -19,6 +19,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .nest("/health", health::router())
         .nest("/media", media)
+        .nest("/library", media::library_router())
         .nest("/tags", media::tags_router())
         .nest("/scan", scan::router())
         .nest("/continue-watching", watch::continue_router())

@@ -37,6 +37,7 @@ struct MediaRow {
     title: String,
     year: Option<i64>,
     episode_number: Option<i64>,
+    season_number: Option<i64>,
     parent_id: Option<i64>,
     is_container: i64,
     duration_secs: Option<f64>,
@@ -128,7 +129,7 @@ fn seed_library(media_root: &Path) {
 
 async fn fetch_media(pool: &SqlitePool, path: &str) -> MediaRow {
     sqlx::query_as::<_, MediaRow>(
-        "SELECT id, kind, title, year, episode_number, parent_id, is_container, \
+        "SELECT id, kind, title, year, episode_number, season_number, parent_id, is_container, \
          duration_secs, available, kind_source, size_bytes, mtime FROM media WHERE path = ?",
     )
     .bind(path)
@@ -438,11 +439,14 @@ fn write_real_video(base: &Path, relative: &str) {
 }
 
 #[tokio::test]
-async fn short_duration_wins_over_series_grouping() {
+async fn short_duration_only_wins_without_series_structure() {
     if !media_tools_available() {
         return;
     }
     let env = setup().await;
+    // 1-second clips: a loose clip is a short, but files carrying an SxxExx
+    // marker (or living under a season/series folder) are episodes even when
+    // brief — an episode must never become a library card of its own.
     write_real_video(&env.media_root, "clips/suelto.mp4");
     write_real_video(&env.media_root, "SerieCorta/Show.S01E01.mp4");
     write_real_video(&env.media_root, "SerieCorta/Show.S01E02.mp4");
@@ -457,15 +461,14 @@ async fn short_duration_wins_over_series_grouping() {
     assert_eq!(short.kind, "short");
     assert_eq!(short.parent_id, None);
 
-    let episode = fetch_media(&env.pool, "SerieCorta/Show.S01E01.mp4").await;
-    assert_eq!(episode.kind, "short");
-    assert_eq!(episode.parent_id, None);
+    let container = fetch_media(&env.pool, "SerieCorta").await;
+    assert_eq!(container.is_container, 1);
+    assert_eq!(container.kind, "series");
 
-    let containers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE is_container = 1")
-        .fetch_one(&env.pool)
-        .await
-        .expect("count should work");
-    assert_eq!(containers, 0);
+    let episode = fetch_media(&env.pool, "SerieCorta/Show.S01E01.mp4").await;
+    assert_eq!(episode.kind, "series");
+    assert_eq!(episode.parent_id, Some(container.id));
+    assert_eq!(episode.season_number, Some(1));
 }
 
 #[tokio::test]
@@ -584,6 +587,80 @@ async fn shorts_do_not_create_container() {
         .await
         .expect("query should work");
     assert_eq!(kinds, vec!["short".to_string(), "short".to_string()]);
+}
+
+#[tokio::test]
+async fn scan_groups_season_folders_under_one_series() {
+    let env = setup().await;
+    write_file(
+        &env.media_root,
+        "Series/Show/Season 1/Show.S01E01.mkv",
+        b"dummy s1",
+    );
+    write_file(
+        &env.media_root,
+        "Series/Show/Season 2/Show.S02E01.mkv",
+        b"dummy s2",
+    );
+    write_file(
+        &env.media_root,
+        "Series/Show/Specials/Show.OVA.mkv",
+        b"dummy special",
+    );
+
+    run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+
+    let containers: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE is_container = 1")
+        .fetch_one(&env.pool)
+        .await
+        .expect("count should work");
+    assert_eq!(containers, 1);
+
+    let series = fetch_media(&env.pool, "Series/Show").await;
+    let s1 = fetch_media(&env.pool, "Series/Show/Season 1/Show.S01E01.mkv").await;
+    let s2 = fetch_media(&env.pool, "Series/Show/Season 2/Show.S02E01.mkv").await;
+    let special = fetch_media(&env.pool, "Series/Show/Specials/Show.OVA.mkv").await;
+    assert_eq!(s1.parent_id, Some(series.id));
+    assert_eq!(s2.parent_id, Some(series.id));
+    assert_eq!(special.parent_id, Some(series.id));
+    assert_eq!(s1.season_number, Some(1));
+    assert_eq!(s2.season_number, Some(2));
+    assert_eq!(special.season_number, Some(0));
+    assert_eq!(s1.episode_number, Some(1));
+
+    let seasons: Vec<i64> = sqlx::query_scalar(
+        "SELECT season_number FROM seasons WHERE series_id = ? ORDER BY season_number",
+    )
+    .bind(series.id)
+    .fetch_all(&env.pool)
+    .await
+    .expect("seasons should load");
+    assert_eq!(seasons, vec![0, 1, 2]);
+}
+
+#[tokio::test]
+async fn scan_single_episode_series_becomes_container() {
+    let env = setup().await;
+    write_file(
+        &env.media_root,
+        "Series/Lonely/Lonely.S01E01.mkv",
+        b"dummy ep",
+    );
+
+    run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+
+    let container = fetch_media(&env.pool, "Series/Lonely").await;
+    assert_eq!(container.is_container, 1);
+    assert_eq!(container.kind, "series");
+
+    let episode = fetch_media(&env.pool, "Series/Lonely/Lonely.S01E01.mkv").await;
+    assert_eq!(episode.parent_id, Some(container.id));
+    assert_eq!(episode.season_number, Some(1));
+    assert_eq!(episode.episode_number, Some(1));
 }
 
 #[tokio::test]

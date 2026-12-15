@@ -16,12 +16,30 @@ pub async fn list(
     Query(params): Query<Vec<(String, String)>>,
 ) -> Result<Json<MediaListResponse>, AppError> {
     let filters = query::parse(params)?;
+    list_impl(&state, &filters).await
+}
+
+/// Library listing: only top-level entities (movies, series/anime containers
+/// and shorts) — never individual episode files.
+pub async fn library_list(
+    State(state): State<AppState>,
+    Query(params): Query<Vec<(String, String)>>,
+) -> Result<Json<MediaListResponse>, AppError> {
+    let mut filters = query::parse(params)?;
+    filters.top_level = true;
+    list_impl(&state, &filters).await
+}
+
+async fn list_impl(
+    state: &AppState,
+    filters: &query::MediaFilters,
+) -> Result<Json<MediaListResponse>, AppError> {
     let pool = state.pool();
 
     let mut count = QueryBuilder::new(
         "SELECT COUNT(*) FROM media LEFT JOIN watch_state ws ON ws.media_id = media.id WHERE 1 = 1",
     );
-    query::apply_filters(&mut count, &filters);
+    query::apply_filters(&mut count, filters);
     let total: i64 = count.build_query_scalar().fetch_one(pool).await?;
 
     let offset = (filters.page - 1).saturating_mul(filters.page_size);
@@ -31,20 +49,27 @@ pub async fn list(
         store::MEDIA_COLUMNS,
         store::MEDIA_FROM
     ));
-    query::apply_filters(&mut builder, &filters);
-    builder.push(query::order_clause(&filters));
+    query::apply_filters(&mut builder, filters);
+    builder.push(query::order_clause(filters));
     builder.push(" LIMIT ").push_bind(filters.page_size);
     builder.push(" OFFSET ").push_bind(offset);
 
     let rows: Vec<store::MediaRow> = builder.build_query_as().fetch_all(pool).await?;
 
     let ids: Vec<i64> = rows.iter().map(|row| row.id).collect();
+    let container_ids: Vec<i64> = rows
+        .iter()
+        .filter(|row| row.is_container != 0)
+        .map(|row| row.id)
+        .collect();
     let mut tags = store::load_tags_for(pool, &ids).await?;
+    let aggregates = store::load_container_aggregates(pool, &container_ids).await?;
     let items: Vec<MediaSummary> = rows
         .into_iter()
         .map(|row| {
             let media_tags = tags.remove(&row.id).unwrap_or_default();
-            row.to_summary(media_tags)
+            let aggregate = aggregates.get(&row.id);
+            row.to_summary(media_tags, aggregate)
         })
         .collect();
 
@@ -64,15 +89,49 @@ pub async fn detail(
     Path(raw_id): Path<String>,
 ) -> Result<Json<MediaDetail>, AppError> {
     let id = parse_id(&raw_id)?;
-    let pool = state.pool();
+    Ok(Json(load_detail(state.pool(), id).await?))
+}
 
+/// Library detail for one entity: identical payload to `GET /api/media/{id}`,
+/// including `seasons[].episodes[]` for series/anime.
+pub async fn library_detail(
+    State(state): State<AppState>,
+    Path(raw_id): Path<String>,
+) -> Result<Json<MediaDetail>, AppError> {
+    let id = parse_id(&raw_id)?;
+    Ok(Json(load_detail(state.pool(), id).await?))
+}
+
+pub async fn library_seasons(
+    State(state): State<AppState>,
+    Path(raw_id): Path<String>,
+) -> Result<Json<Vec<super::models::SeasonSummary>>, AppError> {
+    let id = parse_id(&raw_id)?;
+    let pool = state.pool();
+    let detail = load_detail(pool, id).await?;
+    Ok(Json(detail.seasons))
+}
+
+async fn load_detail(pool: &sqlx::SqlitePool, id: i64) -> Result<MediaDetail, AppError> {
     let row = store::fetch_media_row(pool, id)
         .await?
         .ok_or_else(|| not_found(id))?;
     let tags = store::load_tags(pool, id).await?;
     let episodes = store::fetch_episodes(pool, id).await?;
+    let aggregates = if row.is_container != 0 {
+        store::load_container_aggregates(pool, &[id]).await?
+    } else {
+        std::collections::HashMap::new()
+    };
+    let aggregate = aggregates.get(&id);
+    // Seasons group a copy of the flat list; episodes themselves are shared.
+    let seasons = if row.is_container != 0 {
+        store::fetch_seasons(pool, id, episodes.clone()).await?
+    } else {
+        Vec::new()
+    };
 
-    Ok(Json(row.to_detail(tags, episodes)))
+    Ok(row.to_detail(tags, episodes, seasons, aggregate))
 }
 
 #[derive(Debug, Deserialize)]
@@ -90,6 +149,10 @@ pub struct UpdateMediaRequest {
     rating_url: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     tags: Option<Option<Vec<String>>>,
+    #[serde(default, deserialize_with = "double_option")]
+    season_number: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "double_option")]
+    episode_number: Option<Option<i64>>,
 }
 
 #[derive(Debug)]
@@ -100,6 +163,8 @@ struct MediaChanges {
     nsfw: Option<bool>,
     rating_url: Option<Option<String>>,
     tags: Option<Vec<String>>,
+    season_number: Option<Option<i64>>,
+    episode_number: Option<Option<i64>>,
 }
 
 impl UpdateMediaRequest {
@@ -157,6 +222,30 @@ impl UpdateMediaRequest {
             }
         };
 
+        let season_number = match self.season_number {
+            None => None,
+            Some(value) => {
+                if let Some(season) = value
+                    && season < 0
+                {
+                    return Err(bad_request("seasonNumber must not be negative"));
+                }
+                Some(value)
+            }
+        };
+
+        let episode_number = match self.episode_number {
+            None => None,
+            Some(value) => {
+                if let Some(episode) = value
+                    && episode < 0
+                {
+                    return Err(bad_request("episodeNumber must not be negative"));
+                }
+                Some(value)
+            }
+        };
+
         Ok(MediaChanges {
             title,
             description,
@@ -164,6 +253,8 @@ impl UpdateMediaRequest {
             nsfw: self.nsfw,
             rating_url,
             tags,
+            season_number,
+            episode_number,
         })
     }
 }
@@ -202,6 +293,14 @@ pub async fn update(
             .push(", rating_url = ")
             .push_bind(rating_url.clone());
     }
+    if let Some(season_number) = &changes.season_number {
+        builder.push(", season_number = ").push_bind(*season_number);
+    }
+    if let Some(episode_number) = &changes.episode_number {
+        builder
+            .push(", episode_number = ")
+            .push_bind(*episode_number);
+    }
     builder.push(" WHERE id = ").push_bind(id);
 
     let result = builder.build().execute(&mut *transaction).await?;
@@ -232,15 +331,24 @@ pub async fn update(
         }
     }
 
+    if let Some(Some(season_number)) = changes.season_number {
+        let parent_id: Option<i64> = sqlx::query_scalar("SELECT parent_id FROM media WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&mut *transaction)
+            .await?
+            .flatten();
+        if let Some(parent_id) = parent_id {
+            sqlx::query("INSERT OR IGNORE INTO seasons (series_id, season_number) VALUES (?, ?)")
+                .bind(parent_id)
+                .bind(season_number)
+                .execute(&mut *transaction)
+                .await?;
+        }
+    }
+
     transaction.commit().await?;
 
-    let row = store::fetch_media_row(pool, id)
-        .await?
-        .ok_or_else(|| not_found(id))?;
-    let tags = store::load_tags(pool, id).await?;
-    let episodes = store::fetch_episodes(pool, id).await?;
-
-    Ok(Json(row.to_detail(tags, episodes)))
+    Ok(Json(load_detail(pool, id).await?))
 }
 
 pub async fn delete(

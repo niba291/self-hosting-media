@@ -26,6 +26,7 @@ pub struct FoundFile {
     pub title: String,
     pub year: Option<i64>,
     pub episode_number: Option<i64>,
+    pub season_number: Option<i64>,
     pub parent_path: Option<String>,
     pub duration_secs: Option<f64>,
     pub size_bytes: i64,
@@ -136,21 +137,59 @@ pub fn walk(
 
     let mut files = Vec::new();
     let mut containers = Vec::new();
-    let mut series_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    // Path-based series roots (`Series/Show/Season 2/...`, `anime/Show/...`):
+    // every file under the root is an episode, however many there are.
+    let mut rooted_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    // Season each rooted file carries, from its path or filename marker.
+    let mut rooted_seasons: HashMap<usize, Option<i64>> = HashMap::new();
+    // Everything else falls back to the legacy rule: a directory holding two
+    // or more long files (or one that already was a container) is a series.
+    let mut pending_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
 
     for (index, raw) in raw_files.iter().enumerate() {
-        let (is_short, _) = inference::classify(&raw.directory);
-        if is_short || inference::standalone_kind(raw.duration_secs) == Kind::Short {
+        let (is_short_path, _) = inference::classify(&raw.directory);
+        // The <= 8 min rule only wins for files without explicit series
+        // structure: anything under a season folder, a series/anime library
+        // root, or carrying an SxxExx marker is an episode, never a short
+        // card. Files under a `shorts/` segment are always shorts.
+        let root = inference::series_root(&raw.directory, &file_stem(&raw.relative));
+        if is_short_path
+            || (root.is_none() && inference::standalone_kind(raw.duration_secs) == Kind::Short)
+        {
             files.push(short_file(raw));
-        } else {
-            series_groups
-                .entry(raw.directory.clone())
-                .or_default()
-                .push(index);
+            continue;
+        }
+        match root {
+            Some((root, season)) => {
+                rooted_seasons.insert(index, season);
+                rooted_groups.entry(root).or_default().push(index);
+            }
+            None => {
+                pending_groups
+                    .entry(raw.directory.clone())
+                    .or_default()
+                    .push(index);
+            }
         }
     }
 
-    for (directory, indices) in series_groups {
+    for (root, indices) in rooted_groups {
+        let (_, is_anime) = inference::classify(&root);
+        let kind = if is_anime { Kind::Anime } else { Kind::Series };
+        let name = root.rsplit('/').next().unwrap_or(root.as_str());
+        containers.push(FoundContainer {
+            path: root.clone(),
+            kind,
+            title: inference::clean_title(name),
+            year: inference::detect_year(name),
+        });
+        for index in indices {
+            let season = rooted_seasons.get(&index).copied().flatten().unwrap_or(1);
+            files.push(episode_file(&raw_files[index], kind, &root, Some(season)));
+        }
+    }
+
+    for (directory, indices) in pending_groups {
         let (_, is_anime) = inference::classify(&directory);
         if !directory.is_empty() && (indices.len() >= 2 || existing_containers.contains(&directory))
         {
@@ -163,7 +202,7 @@ pub fn walk(
                 year: inference::detect_year(name),
             });
             for index in indices {
-                files.push(episode_file(&raw_files[index], kind, &directory));
+                files.push(episode_file(&raw_files[index], kind, &directory, Some(1)));
             }
         } else {
             for index in indices {
@@ -241,6 +280,7 @@ fn short_file(raw: &RawFile) -> FoundFile {
         title,
         year,
         episode_number: None,
+        season_number: None,
         parent_path: None,
         duration_secs: raw.duration_secs,
         size_bytes: raw.size_bytes,
@@ -256,6 +296,7 @@ fn movie_file(raw: &RawFile) -> FoundFile {
         title,
         year,
         episode_number: None,
+        season_number: None,
         parent_path: None,
         duration_secs: raw.duration_secs,
         size_bytes: raw.size_bytes,
@@ -263,15 +304,22 @@ fn movie_file(raw: &RawFile) -> FoundFile {
     }
 }
 
-fn episode_file(raw: &RawFile, kind: Kind, directory: &str) -> FoundFile {
+fn episode_file(
+    raw: &RawFile,
+    kind: Kind,
+    directory: &str,
+    season_number: Option<i64>,
+) -> FoundFile {
     let stem = file_stem(&raw.relative);
-    let (title, year) = inference::title_and_year(&stem);
     FoundFile {
         path: raw.relative.clone(),
         kind,
-        title,
-        year,
+        title: inference::episode_title(&stem),
+        year: inference::detect_year(&stem),
         episode_number: inference::episode_number(&stem),
+        season_number: season_number
+            .or_else(|| inference::season_number(&stem))
+            .or(Some(1)),
         parent_path: Some(directory.to_string()),
         duration_secs: raw.duration_secs,
         size_bytes: raw.size_bytes,

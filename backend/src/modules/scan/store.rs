@@ -47,6 +47,9 @@ pub async fn persist(pool: &SqlitePool, walk: &WalkResult) -> Result<PersistResu
             .as_ref()
             .and_then(|path| container_ids.get(path).copied());
         let (file_id, was_created) = upsert_file(&mut transaction, file, parent_id).await?;
+        if let (Some(series_id), Some(season_number)) = (parent_id, file.season_number) {
+            ensure_season(&mut transaction, series_id, season_number).await?;
+        }
         let directory = file
             .path
             .rsplit_once('/')
@@ -59,6 +62,17 @@ pub async fn persist(pool: &SqlitePool, walk: &WalkResult) -> Result<PersistResu
             updated += 1;
         }
     }
+
+    // Drop season rows whose episodes are gone (renamed/removed files), so a
+    // series detail never advertises empty seasons.
+    sqlx::query(
+        "DELETE FROM seasons WHERE NOT EXISTS (SELECT 1 FROM media \
+         WHERE media.parent_id = seasons.series_id \
+         AND COALESCE(media.season_number, 1) = seasons.season_number \
+         AND media.available = 1)",
+    )
+    .execute(&mut *transaction)
+    .await?;
 
     let after: HashSet<i64> =
         sqlx::query_as::<_, (i64,)>("SELECT id FROM media WHERE available = 1")
@@ -148,8 +162,8 @@ async fn upsert_file(
         None => {
             let result = sqlx::query(
                 "INSERT INTO media (path, kind, title, duration_secs, size_bytes, mtime, year, \
-                 episode_number, parent_id, is_container, kind_source, available) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'scan', 1)",
+                 episode_number, season_number, parent_id, is_container, kind_source, available) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'scan', 1)",
             )
             .bind(&file.path)
             .bind(file.kind.as_str())
@@ -159,6 +173,7 @@ async fn upsert_file(
             .bind(file.mtime)
             .bind(file.year)
             .bind(file.episode_number)
+            .bind(file.season_number)
             .bind(parent_id)
             .execute(&mut **transaction)
             .await?;
@@ -168,7 +183,7 @@ async fn upsert_file(
             if kind_source == "manual" {
                 sqlx::query(
                     "UPDATE media SET duration_secs = ?, size_bytes = ?, mtime = ?, year = ?, \
-                     episode_number = ?, parent_id = ?, available = 1, \
+                     episode_number = ?, season_number = ?, parent_id = ?, available = 1, \
                      updated_at = datetime('now') WHERE id = ?",
                 )
                 .bind(file.duration_secs)
@@ -176,6 +191,7 @@ async fn upsert_file(
                 .bind(file.mtime)
                 .bind(file.year)
                 .bind(file.episode_number)
+                .bind(file.season_number)
                 .bind(parent_id)
                 .bind(id)
                 .execute(&mut **transaction)
@@ -183,8 +199,8 @@ async fn upsert_file(
             } else {
                 sqlx::query(
                     "UPDATE media SET kind = ?, title = ?, duration_secs = ?, size_bytes = ?, \
-                     mtime = ?, year = ?, episode_number = ?, parent_id = ?, available = 1, \
-                     updated_at = datetime('now') WHERE id = ?",
+                     mtime = ?, year = ?, episode_number = ?, season_number = ?, parent_id = ?, \
+                     available = 1, updated_at = datetime('now') WHERE id = ?",
                 )
                 .bind(file.kind.as_str())
                 .bind(&file.title)
@@ -193,6 +209,7 @@ async fn upsert_file(
                 .bind(file.mtime)
                 .bind(file.year)
                 .bind(file.episode_number)
+                .bind(file.season_number)
                 .bind(parent_id)
                 .bind(id)
                 .execute(&mut **transaction)
@@ -201,6 +218,19 @@ async fn upsert_file(
             Ok((id, false))
         }
     }
+}
+
+async fn ensure_season(
+    transaction: &mut Transaction<'_, Sqlite>,
+    series_id: i64,
+    season_number: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT OR IGNORE INTO seasons (series_id, season_number) VALUES (?, ?)")
+        .bind(series_id)
+        .bind(season_number)
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
 }
 
 async fn ensure_path_tags(

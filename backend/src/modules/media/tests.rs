@@ -121,6 +121,7 @@ struct Seed {
     nsfw: bool,
     year: Option<i64>,
     episode_number: Option<i64>,
+    season_number: Option<i64>,
     parent_id: Option<i64>,
     is_container: bool,
     available: bool,
@@ -141,6 +142,7 @@ impl Seed {
             nsfw: false,
             year: None,
             episode_number: None,
+            season_number: None,
             parent_id: None,
             is_container: false,
             available: true,
@@ -169,6 +171,11 @@ impl Seed {
     fn episode(mut self, number: i64, parent_id: i64) -> Self {
         self.episode_number = Some(number);
         self.parent_id = Some(parent_id);
+        self
+    }
+
+    fn season(mut self, number: i64) -> Self {
+        self.season_number = Some(number);
         self
     }
 
@@ -211,7 +218,7 @@ impl Seed {
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {
     sqlx::query(
-        "INSERT INTO media (id, path, kind, title, description, nsfw, year, episode_number, parent_id, is_container, available, duration_secs, size_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
+        "INSERT INTO media (id, path, kind, title, description, nsfw, year, episode_number, season_number, parent_id, is_container, available, duration_secs, size_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
     )
     .bind(seed.id)
     .bind(&seed.path)
@@ -221,6 +228,7 @@ async fn insert_media(pool: &SqlitePool, seed: Seed) {
     .bind(flag(seed.nsfw))
     .bind(seed.year)
     .bind(seed.episode_number)
+    .bind(seed.season_number)
     .bind(seed.parent_id)
     .bind(flag(seed.is_container))
     .bind(flag(seed.available))
@@ -676,8 +684,12 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert_eq!(body["title"], "Show");
     assert_eq!(body["kind"], "series");
     assert_eq!(body["isContainer"], true);
-    assert_eq!(body["thumbnailUrl"], Value::Null);
-    assert_eq!(body["bannerUrl"], Value::Null);
+    assert_eq!(body["thumbnailUrl"], "/api/media/10/thumbnail");
+    assert_eq!(body["posterUrl"], "/api/media/10/thumbnail");
+    assert_eq!(body["backdropUrl"], "/api/media/10/banner");
+    assert_eq!(body["bannerUrl"], "/api/media/10/banner");
+    assert_eq!(body["episodeCount"], 3);
+    assert_eq!(body["seasonCount"], 1);
     assert_eq!(body["description"], "A long show");
     assert_eq!(body["path"], "10.mp4");
     assert_eq!(body["ratingUrl"], Value::Null);
@@ -702,6 +714,22 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert!(episodes[0]["watchState"].is_null());
     assert_eq!(episodes[0]["progressPct"], 0.0);
     assert_eq!(episodes[0]["watchStatus"], "none");
+    assert_eq!(episodes[0]["parentTitle"], "Show");
+    assert_eq!(episodes[0]["episodeCount"], Value::Null);
+
+    // Legacy episodes without season_number group into a single season 1.
+    let seasons = body["seasons"].as_array().expect("seasons");
+    assert_eq!(seasons.len(), 1);
+    assert_eq!(seasons[0]["seasonNumber"], 1);
+    assert_eq!(
+        seasons[0]["episodes"]
+            .as_array()
+            .expect("season episodes")
+            .iter()
+            .map(|episode| episode["id"].as_i64().expect("episode id"))
+            .collect::<Vec<_>>(),
+        vec![11, 13, 12]
+    );
 
     let (status, body) = app.get("/api/media/11").await;
     assert_eq!(status, StatusCode::OK);
@@ -949,4 +977,185 @@ async fn tags_endpoint_returns_counts_ordered() {
         .collect();
     assert_eq!(counts, vec![3, 2, 1, 1, 1]);
     assert!(items.iter().all(|item| item["id"].is_i64()));
+}
+
+#[tokio::test]
+async fn library_list_returns_only_entities_with_container_aggregates() {
+    let app = TestApp::new().await;
+    insert_media(
+        &app.pool,
+        Seed::new(1, "movie", "Solo Movie").created("2024-01-01 00:00:00"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(10, "series", "Show")
+            .container()
+            .created("2024-01-02 00:00:00"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(11, "series", "S1E1")
+            .episode(1, 10)
+            .season(1)
+            .duration(600.0),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(12, "series", "S2E1")
+            .episode(1, 10)
+            .season(2)
+            .duration(600.0),
+    )
+    .await;
+    insert_watch_state(
+        &app.pool,
+        11,
+        600.0,
+        Some(600.0),
+        "watched",
+        false,
+        "2024-02-01 00:00:00",
+    )
+    .await;
+    insert_watch_state(
+        &app.pool,
+        12,
+        300.0,
+        Some(600.0),
+        "watching",
+        false,
+        "2024-02-02 00:00:00",
+    )
+    .await;
+
+    let (status, body) = app.get("/api/library").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["total"], 2);
+    assert_eq!(sorted_ids(&body), vec![1, 10]);
+
+    let show = body["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .find(|item| item["id"] == 10)
+        .expect("container should be listed");
+    assert_eq!(show["isContainer"], true);
+    assert_eq!(show["episodeCount"], 2);
+    assert_eq!(show["seasonCount"], 2);
+    assert_eq!(show["posterUrl"], "/api/media/10/thumbnail");
+    assert_eq!(show["backdropUrl"], "/api/media/10/banner");
+    assert_eq!(show["available"], true);
+    assert_eq!(show["progressPct"], 75.0);
+    assert_eq!(show["watchStatus"], "watching");
+
+    let movie = body["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .find(|item| item["id"] == 1)
+        .expect("movie should be listed");
+    assert_eq!(movie["episodeCount"], Value::Null);
+    assert_eq!(movie["seasonCount"], Value::Null);
+
+    // Kind filter still applies to entities only.
+    let (status, body) = app.get("/api/library?kind=series").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(sorted_ids(&body), vec![10]);
+}
+
+#[tokio::test]
+async fn library_detail_groups_seasons_with_specials_last() {
+    let app = TestApp::new().await;
+    insert_media(&app.pool, Seed::new(10, "anime", "Show").container()).await;
+    insert_media(
+        &app.pool,
+        Seed::new(11, "anime", "S2E1").episode(1, 10).season(2),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(12, "anime", "OVA").episode(1, 10).season(0),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(13, "anime", "S1E1").episode(1, 10).season(1),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(14, "anime", "S1E2").episode(2, 10).season(1),
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO seasons (series_id, season_number, title) VALUES (10, 2, 'Segunda parte')",
+    )
+    .execute(&app.pool)
+    .await
+    .expect("season title should insert");
+
+    for uri in ["/api/library/10", "/api/media/10"] {
+        let (status, body) = app.get(uri).await;
+        assert_eq!(status, StatusCode::OK, "uri {uri}");
+        let seasons = body["seasons"].as_array().expect("seasons");
+        let numbers: Vec<i64> = seasons
+            .iter()
+            .map(|season| season["seasonNumber"].as_i64().expect("season number"))
+            .collect();
+        assert_eq!(numbers, vec![1, 2, 0], "uri {uri}");
+        assert_eq!(seasons[1]["title"], "Segunda parte");
+        let season_one_ids: Vec<i64> = seasons[0]["episodes"]
+            .as_array()
+            .expect("season one episodes")
+            .iter()
+            .map(|episode| episode["id"].as_i64().expect("episode id"))
+            .collect();
+        assert_eq!(season_one_ids, vec![13, 14]);
+        assert_eq!(body["episodeCount"], 4);
+        assert_eq!(body["seasonCount"], 3);
+    }
+
+    let (status, body) = app.get("/api/library/10/seasons").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body.as_array().expect("seasons array").len(), 3);
+
+    let (status, body) = app.get("/api/library/11").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["seasons"], json!([]));
+    assert_eq!(body["seasonNumber"], 2);
+    assert_eq!(body["parentTitle"], "Show");
+}
+
+#[tokio::test]
+async fn patch_episode_season_and_number() {
+    let app = TestApp::new().await;
+    insert_media(&app.pool, Seed::new(10, "series", "Show").container()).await;
+    insert_media(&app.pool, Seed::new(11, "series", "Ep").episode(1, 10)).await;
+
+    let (status, body) = app
+        .patch("/api/media/11", json!({ "seasonNumber": -1 }))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"], "bad_request");
+
+    let (status, body) = app
+        .patch(
+            "/api/media/11",
+            json!({ "seasonNumber": 3, "episodeNumber": 7 }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["seasonNumber"], 3);
+    assert_eq!(body["episodeNumber"], 7);
+
+    let season_rows: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM seasons WHERE series_id = 10 AND season_number = 3",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .expect("season row should exist");
+    assert_eq!(season_rows, 1);
 }
