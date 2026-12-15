@@ -46,7 +46,9 @@ impl TestApp {
             thumb_cache_limit_bytes: 512 * 1024 * 1024,
             thumb_concurrency: 2,
             thumb_timeout: Duration::from_secs(15),
-            scan_max_depth: 8,
+            library_json_path: temp_base().join("library.json"),
+            import_on_startup: false,
+            clear_thumb_cache_on_import: true,
         });
         let state = AppState::new(config, pool.clone());
         let router = app::create_app(state);

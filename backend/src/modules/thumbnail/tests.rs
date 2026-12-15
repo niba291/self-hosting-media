@@ -50,7 +50,9 @@ impl TestEnv {
                 thumb_cache_limit_bytes: 64 * 1024 * 1024,
                 thumb_concurrency: 2,
                 thumb_timeout: Duration::from_secs(10),
-                scan_max_depth: 8,
+                library_json_path: dir.join("library.json"),
+                import_on_startup: false,
+                clear_thumb_cache_on_import: true,
             }),
             pool.clone(),
         );
@@ -444,6 +446,78 @@ async fn container_serves_poster_and_banner_sidecars() {
         "image/jpeg"
     );
     assert_eq!(body_bytes(banner).await, b"fake-banner-jpeg".to_vec());
+}
+
+#[tokio::test]
+async fn explicit_artwork_is_preferred_over_sidecar() {
+    let env = TestEnv::new().await;
+    std::fs::create_dir_all(env.root.join("Show")).unwrap();
+    env.file("Show/poster.png", b"fake-poster-png");
+    env.file("Show/custom-poster.webp", b"explicit-poster");
+    env.file("Show/custom-banner.png", b"explicit-banner");
+    env.insert(1, "Show", true, true, None).await;
+    sqlx::query(
+        "UPDATE media SET thumbnail_path = 'Show/custom-poster.webp', banner_path = 'Show/custom-banner.png' WHERE id = 1",
+    )
+    .execute(&env.pool)
+    .await
+    .unwrap();
+
+    let poster = app(&env.state).oneshot(get("/1/thumbnail")).await.unwrap();
+    assert_eq!(poster.status(), StatusCode::OK);
+    assert_eq!(
+        poster.headers().get(header::CONTENT_TYPE).unwrap(),
+        "image/webp"
+    );
+    assert_eq!(body_bytes(poster).await, b"explicit-poster".to_vec());
+
+    let banner = app(&env.state).oneshot(get("/1/banner")).await.unwrap();
+    assert_eq!(banner.status(), StatusCode::OK);
+    assert_eq!(
+        banner.headers().get(header::CONTENT_TYPE).unwrap(),
+        "image/png"
+    );
+    assert_eq!(body_bytes(banner).await, b"explicit-banner".to_vec());
+}
+
+#[tokio::test]
+async fn missing_or_empty_explicit_artwork_falls_back_to_sidecar() {
+    let env = TestEnv::new().await;
+    std::fs::create_dir_all(env.root.join("Show")).unwrap();
+    env.file("Show/poster.png", b"sidecar-poster");
+    env.file("Show/empty-banner.png", b"");
+    env.insert(1, "Show", true, true, None).await;
+    sqlx::query(
+        "UPDATE media SET thumbnail_path = 'Show/missing.png', banner_path = 'Show/empty-banner.png' WHERE id = 1",
+    )
+    .execute(&env.pool)
+    .await
+    .unwrap();
+    env.file("Show/banner.jpg", b"sidecar-banner");
+
+    let poster = app(&env.state).oneshot(get("/1/thumbnail")).await.unwrap();
+    assert_eq!(poster.status(), StatusCode::OK);
+    assert_eq!(body_bytes(poster).await, b"sidecar-poster".to_vec());
+
+    let banner = app(&env.state).oneshot(get("/1/banner")).await.unwrap();
+    assert_eq!(banner.status(), StatusCode::OK);
+    assert_eq!(body_bytes(banner).await, b"sidecar-banner".to_vec());
+}
+
+#[tokio::test]
+async fn explicit_artwork_outside_media_root_is_forbidden() {
+    let env = TestEnv::new().await;
+    std::fs::create_dir_all(env.root.join("Show")).unwrap();
+    let outside = env.dir.join("outside.png");
+    std::fs::write(&outside, b"outside").unwrap();
+    env.insert(1, "Show", true, true, None).await;
+    sqlx::query("UPDATE media SET thumbnail_path = '../outside.png' WHERE id = 1")
+        .execute(&env.pool)
+        .await
+        .unwrap();
+
+    let response = app(&env.state).oneshot(get("/1/thumbnail")).await.unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]

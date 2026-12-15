@@ -12,12 +12,9 @@ use axum::routing::get;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/", get(routes::list)).route(
-        "/{id}",
-        get(routes::detail)
-            .patch(routes::update)
-            .delete(routes::delete),
-    )
+    Router::new()
+        .route("/", get(routes::list))
+        .route("/{id}", get(routes::detail))
 }
 
 pub fn tags_router() -> Router<AppState> {

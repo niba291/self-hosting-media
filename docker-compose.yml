@@ -8,6 +8,9 @@ services:
       DATABASE_URL: sqlite:///data/library.db?mode=rwc
       MEDIA_ROOT: /media
       THUMB_CACHE_DIR: /data/thumbnails
+      LIBRARY_JSON_PATH: /data/library.json
+      IMPORT_ON_STARTUP: "true"
+      CLEAR_THUMB_CACHE_ON_IMPORT: "true"
       RUST_LOG: info
     volumes:
       - ${MEDIA_ROOT:?define MEDIA_ROOT en .env}:/media:ro

@@ -40,6 +40,34 @@ async fn main() -> ExitCode {
     tracing::info!("database ready");
 
     let state = AppState::new(Arc::clone(&config), pool);
+
+    if config.import_on_startup {
+        let library_path = &config.library_json_path;
+        if tokio::fs::metadata(library_path).await.is_ok() {
+            match modules::import::run_import(&state).await {
+                Ok(result) => tracing::info!(
+                    run_id = result.run_id,
+                    found = result.found,
+                    created = result.created,
+                    updated = result.updated,
+                    removed = result.removed,
+                    warnings = result.warnings,
+                    "library imported at startup"
+                ),
+                Err(err) => tracing::warn!(
+                    path = %library_path.display(),
+                    error = %err,
+                    "library import failed at startup; continuing in degraded mode"
+                ),
+            }
+        } else {
+            tracing::warn!(
+                path = %library_path.display(),
+                "library JSON not found; starting with empty library"
+            );
+        }
+    }
+
     let app = app::create_app(state);
 
     let listener = match tokio::net::TcpListener::bind(config.bind_addr).await {
@@ -70,11 +98,13 @@ fn log_config(config: &Config) {
         database_url = %config.database_url,
         media_root = %config.media_root.display(),
         thumb_cache_dir = %config.thumb_cache_dir.display(),
+        library_json_path = %config.library_json_path.display(),
+        import_on_startup = config.import_on_startup,
+        clear_thumb_cache_on_import = config.clear_thumb_cache_on_import,
         thumb_width = config.thumb_width,
         thumb_cache_limit_bytes = config.thumb_cache_limit_bytes,
         thumb_concurrency = config.thumb_concurrency,
         thumb_timeout_secs = config.thumb_timeout.as_secs(),
-        scan_max_depth = config.scan_max_depth,
         "configuration loaded"
     );
 }

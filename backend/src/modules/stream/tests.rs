@@ -47,7 +47,9 @@ impl TestEnv {
                 thumb_cache_limit_bytes: 64 * 1024 * 1024,
                 thumb_concurrency: 1,
                 thumb_timeout: Duration::from_secs(5),
-                scan_max_depth: 8,
+                library_json_path: dir.join("library.json"),
+                import_on_startup: false,
+                clear_thumb_cache_on_import: true,
             }),
             pool.clone(),
         );

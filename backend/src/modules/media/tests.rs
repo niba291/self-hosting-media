@@ -45,7 +45,9 @@ impl TestApp {
             thumb_cache_limit_bytes: 512 * 1024 * 1024,
             thumb_concurrency: 2,
             thumb_timeout: Duration::from_secs(15),
-            scan_max_depth: 8,
+            library_json_path: temp_base().join("library.json"),
+            import_on_startup: false,
+            clear_thumb_cache_on_import: true,
         });
         let state = AppState::new(config, pool.clone());
         let router = app::create_app(state);
@@ -81,14 +83,6 @@ impl TestApp {
 
     async fn get(&self, uri: &str) -> (StatusCode, Value) {
         self.request(Method::GET, uri, None).await
-    }
-
-    async fn patch(&self, uri: &str, body: Value) -> (StatusCode, Value) {
-        self.request(Method::PATCH, uri, Some(body)).await
-    }
-
-    async fn delete(&self, uri: &str) -> (StatusCode, Value) {
-        self.request(Method::DELETE, uri, None).await
     }
 }
 
@@ -759,194 +753,6 @@ async fn detail_returns_404_and_invalid_id_returns_400() {
     let (status, body) = app.get("/api/media/abc").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], "bad_request");
-
-    let (status, body) = app.patch("/api/media/abc", json!({})).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "bad_request");
-
-    let (status, body) = app.delete("/api/media/abc").await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "bad_request");
-}
-
-#[tokio::test]
-async fn patch_updates_fields_and_replaces_tags() {
-    let app = TestApp::new().await;
-    insert_media(
-        &app.pool,
-        Seed::new(1, "movie", "Old Title")
-            .description("old description")
-            .created("2024-01-01 00:00:00"),
-    )
-    .await;
-    insert_media(&app.pool, Seed::new(2, "series", "Other").container()).await;
-    insert_tag(&app.pool, 1, "old").await;
-    attach_tag(&app.pool, 1, 1).await;
-
-    let (status, body) = app
-        .patch(
-            "/api/media/1",
-            json!({
-                "title": "  New Title  ",
-                "description": "new description",
-                "kind": "series",
-                "nsfw": true,
-                "ratingUrl": "https://example.com/anime/1",
-                "tags": ["New", " old ", "new", "  "]
-            }),
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["id"], 1);
-    assert_eq!(body["title"], "New Title");
-    assert_eq!(body["description"], "new description");
-    assert_eq!(body["kind"], "series");
-    assert_eq!(body["nsfw"], true);
-    assert_eq!(body["ratingUrl"], "https://example.com/anime/1");
-    assert_eq!(body["tags"], json!(["New", "old"]));
-    assert_eq!(body["thumbnailUrl"], "/api/media/1/thumbnail");
-    assert_eq!(body["bannerUrl"], "/api/media/1/banner");
-
-    let kind_source: String = sqlx::query_scalar("SELECT kind_source FROM media WHERE id = 1")
-        .fetch_one(&app.pool)
-        .await
-        .expect("kind_source should exist");
-    assert_eq!(kind_source, "manual");
-
-    let new_tag_id: i64 = sqlx::query_scalar("SELECT id FROM tags WHERE name = 'New'")
-        .fetch_one(&app.pool)
-        .await
-        .expect("new tag should exist");
-    assert!(new_tag_id > 0);
-
-    let (status, body) = app.patch("/api/media/1", json!({ "tags": ["solo"] })).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["tags"], json!(["solo"]));
-
-    let links: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_tags WHERE media_id = 1")
-        .fetch_one(&app.pool)
-        .await
-        .expect("links should count");
-    assert_eq!(links, 1);
-    let sources: Vec<String> =
-        sqlx::query_scalar("SELECT source FROM media_tags WHERE media_id = 1")
-            .fetch_all(&app.pool)
-            .await
-            .expect("sources should load");
-    assert_eq!(sources, vec!["manual".to_string()]);
-
-    let (status, body) = app.get("/api/tags").await;
-    assert_eq!(status, StatusCode::OK);
-    let items = body["items"].as_array().expect("tag items");
-    assert_eq!(items.len(), 1);
-    assert_eq!(items[0]["name"], "solo");
-    assert_eq!(items[0]["count"], 1);
-
-    let (status, body) = app
-        .patch(
-            "/api/media/1",
-            json!({ "description": null, "ratingUrl": null }),
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["description"], Value::Null);
-    assert_eq!(body["ratingUrl"], Value::Null);
-    assert_eq!(body["title"], "New Title");
-
-    let (status, body) = app
-        .patch("/api/media/2", json!({ "title": "Other 2" }))
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["title"], "Other 2");
-    let kind_source: String = sqlx::query_scalar("SELECT kind_source FROM media WHERE id = 2")
-        .fetch_one(&app.pool)
-        .await
-        .expect("kind_source should exist");
-    assert_eq!(kind_source, "scan");
-
-    let (status, body) = app
-        .patch("/api/media/999", json!({ "title": "Nope" }))
-        .await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body["error"], "not_found");
-}
-
-#[tokio::test]
-async fn patch_validates_input() {
-    let app = TestApp::new().await;
-    insert_media(&app.pool, Seed::new(1, "movie", "Movie")).await;
-
-    for body in [
-        json!({ "ratingUrl": "ftp://example.com" }),
-        json!({ "ratingUrl": "" }),
-        json!({ "kind": "book" }),
-        json!({ "kind": null }),
-        json!({ "title": "   " }),
-        json!({ "title": null }),
-        json!({ "tags": null }),
-    ] {
-        let (status, response) = app.patch("/api/media/1", body.clone()).await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "body {body}");
-        assert_eq!(response["error"], "bad_request", "body {body}");
-    }
-
-    let (status, body) = app
-        .patch(
-            "/api/media/1",
-            json!({ "ratingUrl": "http://example.com/ok" }),
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["ratingUrl"], "http://example.com/ok");
-}
-
-#[tokio::test]
-async fn delete_removes_row_and_cascade_but_keeps_file() {
-    let app = TestApp::new().await;
-    let file = unique_path("delete").with_extension("mp4");
-    std::fs::write(&file, b"video-bytes").expect("temp video should be written");
-
-    let mut seed = Seed::new(5, "movie", "Delete Me");
-    seed.path = file.to_string_lossy().to_string();
-    insert_media(&app.pool, seed).await;
-    insert_tag(&app.pool, 1, "temp").await;
-    attach_tag(&app.pool, 5, 1).await;
-    insert_watch_state(
-        &app.pool,
-        5,
-        10.0,
-        Some(100.0),
-        "watching",
-        false,
-        "2024-01-01 00:00:00",
-    )
-    .await;
-
-    let (status, body) = app.delete("/api/media/5").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body, json!({ "id": 5, "deleted": true }));
-    assert!(file.exists(), "delete must not touch media files");
-
-    let (status, body) = app.get("/api/media/5").await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body["error"], "not_found");
-
-    let (status, body) = app.delete("/api/media/5").await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body["error"], "not_found");
-
-    let tag_links: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_tags WHERE media_id = 5")
-        .fetch_one(&app.pool)
-        .await
-        .expect("tag links should count");
-    assert_eq!(tag_links, 0);
-    let watch_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM watch_state WHERE media_id = 5")
-        .fetch_one(&app.pool)
-        .await
-        .expect("watch rows should count");
-    assert_eq!(watch_rows, 0);
-
-    let _ = std::fs::remove_file(&file);
 }
 
 #[tokio::test]
@@ -1258,35 +1064,4 @@ async fn library_detail_groups_seasons_with_specials_last() {
     assert_eq!(body["seasons"], json!([]));
     assert_eq!(body["seasonNumber"], 2);
     assert_eq!(body["parentTitle"], "Show");
-}
-
-#[tokio::test]
-async fn patch_episode_season_and_number() {
-    let app = TestApp::new().await;
-    insert_media(&app.pool, Seed::new(10, "series", "Show").container()).await;
-    insert_media(&app.pool, Seed::new(11, "series", "Ep").episode(1, 10)).await;
-
-    let (status, body) = app
-        .patch("/api/media/11", json!({ "seasonNumber": -1 }))
-        .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "bad_request");
-
-    let (status, body) = app
-        .patch(
-            "/api/media/11",
-            json!({ "seasonNumber": 3, "episodeNumber": 7 }),
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["seasonNumber"], 3);
-    assert_eq!(body["episodeNumber"], 7);
-
-    let season_rows: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM seasons WHERE series_id = 10 AND season_number = 3",
-    )
-    .fetch_one(&app.pool)
-    .await
-    .expect("season row should exist");
-    assert_eq!(season_rows, 1);
 }

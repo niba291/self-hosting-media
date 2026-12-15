@@ -9,16 +9,17 @@ const DEFAULT_BIND_ADDR: &str = "0.0.0.0:8080";
 const DEFAULT_DATABASE_URL: &str = "sqlite:///data/library.db?mode=rwc";
 const DEFAULT_MEDIA_ROOT: &str = "/media";
 const DEFAULT_THUMB_CACHE_DIR: &str = "/data/thumbnails";
+const DEFAULT_LIBRARY_JSON_PATH: &str = "/data/library.json";
+const DEFAULT_IMPORT_ON_STARTUP: bool = true;
+const DEFAULT_CLEAR_THUMB_CACHE_ON_IMPORT: bool = true;
 const DEFAULT_THUMB_WIDTH: u32 = 320;
 const DEFAULT_THUMB_CACHE_MB: u64 = 512;
 const DEFAULT_THUMB_CONCURRENCY: usize = 2;
 const DEFAULT_THUMB_TIMEOUT_SECS: u64 = 15;
-const DEFAULT_SCAN_MAX_DEPTH: usize = 8;
 
 const THUMB_WIDTH_RANGE: std::ops::RangeInclusive<u32> = 64..=1024;
 const THUMB_CACHE_MB_RANGE: std::ops::RangeInclusive<u64> = 1..=10240;
 const THUMB_CONCURRENCY_RANGE: std::ops::RangeInclusive<usize> = 1..=8;
-const SCAN_MAX_DEPTH_RANGE: std::ops::RangeInclusive<usize> = 1..=32;
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -26,11 +27,13 @@ pub struct Config {
     pub database_url: String,
     pub media_root: PathBuf,
     pub thumb_cache_dir: PathBuf,
+    pub library_json_path: PathBuf,
+    pub import_on_startup: bool,
+    pub clear_thumb_cache_on_import: bool,
     pub thumb_width: u32,
     pub thumb_cache_limit_bytes: u64,
     pub thumb_concurrency: usize,
     pub thumb_timeout: Duration,
-    pub scan_max_depth: usize,
 }
 
 impl Config {
@@ -88,15 +91,6 @@ impl Config {
             bail!("THUMB_TIMEOUT_SECS must be greater than 0, got 0");
         }
 
-        let scan_max_depth = number_var(&lookup, "SCAN_MAX_DEPTH", DEFAULT_SCAN_MAX_DEPTH)?;
-        if !SCAN_MAX_DEPTH_RANGE.contains(&scan_max_depth) {
-            bail!(
-                "SCAN_MAX_DEPTH must be between {} and {}, got {scan_max_depth}",
-                SCAN_MAX_DEPTH_RANGE.start(),
-                SCAN_MAX_DEPTH_RANGE.end()
-            );
-        }
-
         Ok(Self {
             bind_addr,
             database_url: string_var(&lookup, "DATABASE_URL", DEFAULT_DATABASE_URL),
@@ -106,11 +100,21 @@ impl Config {
                 "THUMB_CACHE_DIR",
                 DEFAULT_THUMB_CACHE_DIR,
             )),
+            library_json_path: PathBuf::from(string_var(
+                &lookup,
+                "LIBRARY_JSON_PATH",
+                DEFAULT_LIBRARY_JSON_PATH,
+            )),
+            import_on_startup: bool_var(&lookup, "IMPORT_ON_STARTUP", DEFAULT_IMPORT_ON_STARTUP)?,
+            clear_thumb_cache_on_import: bool_var(
+                &lookup,
+                "CLEAR_THUMB_CACHE_ON_IMPORT",
+                DEFAULT_CLEAR_THUMB_CACHE_ON_IMPORT,
+            )?,
             thumb_width,
             thumb_cache_limit_bytes: thumb_cache_mb * 1024 * 1024,
             thumb_concurrency,
             thumb_timeout: Duration::from_secs(thumb_timeout_secs),
-            scan_max_depth,
         })
     }
 }
@@ -142,6 +146,23 @@ where
     }
 }
 
+fn bool_var<F>(lookup: &F, name: &str, default: bool) -> Result<bool>
+where
+    F: Fn(&str) -> Option<String>,
+{
+    match lookup(name)
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty())
+    {
+        Some(raw) => match raw.as_str() {
+            "true" | "1" | "yes" => Ok(true),
+            "false" | "0" | "no" => Ok(false),
+            _ => bail!("{name} must be a boolean, got {raw:?}"),
+        },
+        None => Ok(default),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,11 +184,16 @@ mod tests {
         assert_eq!(config.database_url, "sqlite:///data/library.db?mode=rwc");
         assert_eq!(config.media_root, PathBuf::from("/media"));
         assert_eq!(config.thumb_cache_dir, PathBuf::from("/data/thumbnails"));
+        assert_eq!(
+            config.library_json_path,
+            PathBuf::from("/data/library.json")
+        );
+        assert!(config.import_on_startup);
+        assert!(config.clear_thumb_cache_on_import);
         assert_eq!(config.thumb_width, 320);
         assert_eq!(config.thumb_cache_limit_bytes, 512 * 1024 * 1024);
         assert_eq!(config.thumb_concurrency, 2);
         assert_eq!(config.thumb_timeout, Duration::from_secs(15));
-        assert_eq!(config.scan_max_depth, 8);
     }
 
     #[test]
@@ -196,14 +222,28 @@ mod tests {
     }
 
     #[test]
+    fn invalid_boolean_names_the_variable() {
+        let err = Config::from_lookup(lookup(&[("IMPORT_ON_STARTUP", "maybe")]))
+            .expect_err("invalid IMPORT_ON_STARTUP must be rejected");
+        let message = format!("{err:#}");
+
+        assert!(
+            message.contains("IMPORT_ON_STARTUP"),
+            "unexpected message: {message}"
+        );
+    }
+
+    #[test]
     fn overrides_are_applied() {
         let config = Config::from_lookup(lookup(&[
             ("THUMB_WIDTH", "640"),
             ("THUMB_CACHE_MB", "64"),
             ("THUMB_CONCURRENCY", "4"),
             ("THUMB_TIMEOUT_SECS", "30"),
-            ("SCAN_MAX_DEPTH", "3"),
             ("MEDIA_ROOT", "/srv/media"),
+            ("LIBRARY_JSON_PATH", "/srv/library.json"),
+            ("IMPORT_ON_STARTUP", "false"),
+            ("CLEAR_THUMB_CACHE_ON_IMPORT", "0"),
         ]))
         .expect("overrides should be valid");
 
@@ -211,7 +251,9 @@ mod tests {
         assert_eq!(config.thumb_cache_limit_bytes, 64 * 1024 * 1024);
         assert_eq!(config.thumb_concurrency, 4);
         assert_eq!(config.thumb_timeout, Duration::from_secs(30));
-        assert_eq!(config.scan_max_depth, 3);
         assert_eq!(config.media_root, PathBuf::from("/srv/media"));
+        assert_eq!(config.library_json_path, PathBuf::from("/srv/library.json"));
+        assert!(!config.import_on_startup);
+        assert!(!config.clear_thumb_cache_on_import);
     }
 }

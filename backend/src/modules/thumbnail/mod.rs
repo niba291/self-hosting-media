@@ -76,6 +76,24 @@ pub fn router() -> Router<AppState> {
         .route("/{id}/banner", get(banner))
 }
 
+pub async fn clear_cache(state: &AppState) -> std::io::Result<()> {
+    let dir = &state.config().thumb_cache_dir;
+    let mut entries = match tokio::fs::read_dir(dir).await {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    while let Some(entry) = entries.next_entry().await? {
+        let path = entry.path();
+        if entry.file_type().await?.is_dir() {
+            tokio::fs::remove_dir_all(path).await?;
+        } else {
+            tokio::fs::remove_file(path).await?;
+        }
+    }
+    Ok(())
+}
+
 async fn thumbnail(
     State(state): State<AppState>,
     AxumPath(raw_id): AxumPath<String>,
@@ -102,18 +120,28 @@ async fn serve(
     headers: &HeaderMap,
 ) -> Result<Response, AppError> {
     let id = parse_id(raw_id)?;
-    let row = sqlx::query_as::<_, (String, i64, i64)>(
-        "SELECT path, available, is_container FROM media WHERE id = ?",
+    let row = sqlx::query_as::<_, (String, Option<String>, Option<String>, i64, i64)>(
+        "SELECT path, thumbnail_path, banner_path, available, is_container FROM media WHERE id = ?",
     )
     .bind(id)
     .fetch_optional(state.pool())
     .await?;
 
-    let Some((path, available, is_container)) = row else {
+    let Some((path, thumbnail_path, banner_path, available, is_container)) = row else {
         return Err(AppError::NotFound(format!("media {id} not found")));
     };
     if available == 0 {
         return Err(AppError::NotFound(format!("media {id} is unavailable")));
+    }
+
+    let explicit_artwork = match variant {
+        Variant::Thumbnail => thumbnail_path,
+        Variant::Banner => banner_path,
+    };
+    if let Some(relative) = explicit_artwork
+        && let Some(response) = explicit_artwork_response(state, &relative, headers).await?
+    {
+        return Ok(response);
     }
 
     if is_container != 0 {
@@ -180,6 +208,35 @@ async fn serve_source(
     image_response(&cached.path, &cached.etag, if_none_match, "image/jpeg").await
 }
 
+async fn explicit_artwork_response(
+    state: &AppState,
+    relative: &str,
+    headers: &HeaderMap,
+) -> Result<Option<Response>, AppError> {
+    let root = resolve::media_root(state).await?;
+    let candidate = root.join(relative);
+    let canonical = match tokio::fs::canonicalize(&candidate).await {
+        Ok(path) => path,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Ok(None),
+    };
+    if !canonical.starts_with(&root) {
+        return Err(AppError::Forbidden(
+            "artwork path escapes MEDIA_ROOT".to_string(),
+        ));
+    }
+    let metadata = match tokio::fs::metadata(&canonical).await {
+        Ok(metadata) => metadata,
+        Err(_) => return Ok(None),
+    };
+    if !metadata.is_file() || metadata.len() == 0 {
+        return Ok(None);
+    }
+    artwork_response(&canonical, &metadata, headers)
+        .await
+        .map(Some)
+}
+
 async fn sidecar_response(
     state: &AppState,
     dir: &Path,
@@ -207,22 +264,30 @@ async fn sidecar_response(
                 "artwork path escapes MEDIA_ROOT".to_string(),
             ));
         }
-        let modified_nanos = metadata
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map(|duration| duration.as_nanos())
-            .unwrap_or(0);
-        let etag = cache::file_etag(&canonical, modified_nanos, metadata.len());
-        let if_none_match = headers
-            .get(header::IF_NONE_MATCH)
-            .and_then(|value| value.to_str().ok());
-        let content_type = sidecar_content_type(&canonical);
-        return image_response(&canonical, &etag, if_none_match, content_type)
+        return artwork_response(&canonical, &metadata, headers)
             .await
             .map(Some);
     }
     Ok(None)
+}
+
+async fn artwork_response(
+    canonical: &Path,
+    metadata: &std::fs::Metadata,
+    headers: &HeaderMap,
+) -> Result<Response, AppError> {
+    let modified_nanos = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let etag = cache::file_etag(canonical, modified_nanos, metadata.len());
+    let if_none_match = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok());
+    let content_type = sidecar_content_type(canonical);
+    image_response(canonical, &etag, if_none_match, content_type).await
 }
 
 fn sidecar_content_type(path: &Path) -> &'static str {
