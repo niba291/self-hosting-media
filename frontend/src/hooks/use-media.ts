@@ -23,6 +23,7 @@ export interface MediaFilters {
   kind?: MediaKind;
   tag?: string;
   onlyContainers?: boolean;
+  includeContainers?: boolean;
   q?: string;
   nsfw: NsfwFilter;
   topLevel?: boolean;

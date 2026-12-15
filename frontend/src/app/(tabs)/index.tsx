@@ -36,7 +36,11 @@ export default function HomeScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [tag, setTag] = useState<string | undefined>(undefined);
 
-  const mediaQuery = useMediaList({ tag, nsfw: showNsfw ? "include" : "exclude" });
+  const mediaQuery = useMediaList({
+    tag,
+    includeContainers: false,
+    nsfw: showNsfw ? "include" : "exclude",
+  });
   const tagsQuery = useTags();
   const continueQuery = useContinueWatching();
 
