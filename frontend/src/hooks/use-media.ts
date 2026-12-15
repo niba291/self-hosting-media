@@ -22,15 +22,17 @@ export const CONTINUE_WATCHING_LIMIT = 20;
 export interface MediaFilters {
   kind?: MediaKind;
   tag?: string;
+  onlyContainers?: boolean;
   q?: string;
   nsfw: NsfwFilter;
   topLevel?: boolean;
 }
 
-export function useMediaList(filters: MediaFilters) {
+export function useMediaList(filters: MediaFilters, enabled = true) {
   const query = useInfiniteQuery({
     queryKey: ["media", filters],
     queryFn: ({ pageParam }) => listMedia({ ...filters, page: pageParam, pageSize: MEDIA_PAGE_SIZE }),
+    enabled,
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
     placeholderData: keepPreviousData,
@@ -63,10 +65,11 @@ export function useLibraryFolders(nsfw: NsfwFilter) {
 }
 
 /** Top-level library entities only (posters of movies/series/shorts/videos). */
-export function useLibraryList(filters: LibraryFilters) {
+export function useLibraryList(filters: LibraryFilters, enabled = true) {
   const query = useInfiniteQuery({
     queryKey: ["library", filters],
     queryFn: ({ pageParam }) => listLibrary({ ...filters, page: pageParam, pageSize: MEDIA_PAGE_SIZE }),
+    enabled,
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
     placeholderData: keepPreviousData,

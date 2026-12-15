@@ -160,6 +160,7 @@ export interface ListMediaParams {
   parentId?: number;
   topLevel?: boolean;
   includeContainers?: boolean;
+  onlyContainers?: boolean;
   sort?: MediaSort;
   order?: SortOrder;
   page?: number;
@@ -319,6 +320,7 @@ export function listMedia(params: ListMediaParams = {}, options?: RequestOptions
     parentId: params.parentId,
     topLevel: params.topLevel,
     includeContainers: params.includeContainers,
+    onlyContainers: params.onlyContainers,
     sort: params.sort,
     order: params.order,
     page: params.page,

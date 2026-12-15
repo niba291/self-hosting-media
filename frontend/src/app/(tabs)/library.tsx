@@ -20,7 +20,7 @@ import { TEXTS } from "@/config/texts";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useAppPreferences } from "@/context/app-preferences";
-import { useLibraryList, type LibraryFilters } from "@/hooks/use-media";
+import { useLibraryList, useMediaList, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError, type MediaKind } from "@/utils/api";
 
@@ -60,7 +60,18 @@ export default function LibraryScreen() {
     [kind, tag, debouncedQuery, nsfwFilter],
   );
 
-  const mediaQuery = useLibraryList(filters);
+  const libraryQuery = useLibraryList(filters, tag === undefined);
+  const flatQuery = useMediaList(
+    {
+      kind,
+      tag,
+      onlyContainers: true,
+      q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
+      nsfw: nsfwFilter,
+    },
+    tag !== undefined,
+  );
+  const mediaQuery = tag !== undefined ? flatQuery : libraryQuery;
   const tagsQuery = useTags();
   const tabSwipe = useHorizontalTabSwipe();
 
