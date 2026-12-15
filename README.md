@@ -20,7 +20,7 @@ Diseño completo en [`docs/plan.md`](./docs/plan.md) y contrato HTTP en [`docs/a
 
 ## Despliegue en el servidor (192.168.1.71)
 
-1. Definir `MEDIA_ROOT` en `.env` con la ruta del host donde están los medios (p. ej. `/srv/data`): el compose la monta en el contenedor en la misma ruta, solo lectura. Las rutas relativas del JSON se resuelven bajo la carpeta de `library.json` (`data/` en el host, `/data` en el contenedor); las absolutas se usan tal cual.
+1. Definir `MEDIA_ROOT` en `.env` con la ruta del host donde están los medios (p. ej. `/srv/data`): el compose la monta en el contenedor en la misma ruta, solo lectura. Las rutas relativas del JSON se resuelven bajo la carpeta de `library.json` (`data/` en el host, `/data` en el contenedor); las absolutas se usan tal cual. `SCAN_ROOT` indica la carpeta de colecciones dentro de ese montaje (p. ej. `/srv/data/folders`) y puede tener cualquier nombre; basta cambiarla en `.env`.
 
 2. Colocar el catálogo en `data/library.json` (junto al `docker-compose.yml`; el contenedor lo lee en `/data/library.json`). El contrato del JSON está en [`docs/backend-json-import-plan.md`](./docs/backend-json-import-plan.md) §3 y el ejemplo mínimo en [`docs/api.md`](./docs/api.md).
 
