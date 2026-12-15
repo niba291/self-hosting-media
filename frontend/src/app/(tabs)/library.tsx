@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import MediaDetailScreen from "@/app/media/[id]";
+import { useRouter } from "expo-router";
 import { FolderChips } from "@/components/media/folder-chips";
 import { KindChips } from "@/components/media/kind-chips";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
@@ -48,7 +48,8 @@ export default function LibraryScreen() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  const { showNsfw, selectedMediaId, setSelectedMediaId } = useAppPreferences();
+  const { showNsfw } = useAppPreferences();
+  const router = useRouter();
   const nsfwFilter = showNsfw ? "include" : "exclude";
 
   const filters = useMemo<LibraryFilters>(
@@ -94,7 +95,7 @@ export default function LibraryScreen() {
   };
 
   const openMedia = (id: number) => {
-    setSelectedMediaId(id);
+    router.push({ pathname: "/media/[id]", params: { id: String(id) } });
   };
 
   const clearFilters = () => {
@@ -104,17 +105,6 @@ export default function LibraryScreen() {
     setSearchText("");
     setDebouncedQuery("");
   };
-
-  if (selectedMediaId !== null) {
-    return (
-      <MediaDetailScreen
-        embeddedId={selectedMediaId}
-        onBack={() => setSelectedMediaId(null)}
-        onSelectMedia={setSelectedMediaId}
-        hidePlayer
-      />
-    );
-  }
 
   const header = (
     <View className="gap-3 pb-1">
