@@ -2,6 +2,7 @@ use axum::Router;
 
 use crate::state::AppState;
 
+pub mod autoimport;
 pub mod health;
 pub mod import;
 pub mod media;

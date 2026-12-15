@@ -68,6 +68,8 @@ async fn main() -> ExitCode {
         }
     }
 
+    modules::autoimport::spawn(state.clone()).await;
+
     let app = app::create_app(state);
 
     let listener = match tokio::net::TcpListener::bind(config.bind_addr).await {
@@ -99,6 +101,7 @@ fn log_config(config: &Config) {
         thumb_cache_dir = %config.thumb_cache_dir.display(),
         library_json_path = %config.library_json_path.display(),
         import_on_startup = config.import_on_startup,
+        watch_library = config.watch_library,
         clear_thumb_cache_on_import = config.clear_thumb_cache_on_import,
         thumb_width = config.thumb_width,
         thumb_cache_limit_bytes = config.thumb_cache_limit_bytes,

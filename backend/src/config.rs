@@ -10,6 +10,7 @@ const DEFAULT_DATABASE_URL: &str = "sqlite:///data/library.db?mode=rwc";
 const DEFAULT_THUMB_CACHE_DIR: &str = "/data/thumbnails";
 const DEFAULT_LIBRARY_JSON_PATH: &str = "/data/library.json";
 const DEFAULT_IMPORT_ON_STARTUP: bool = true;
+const DEFAULT_WATCH_LIBRARY: bool = true;
 const DEFAULT_CLEAR_THUMB_CACHE_ON_IMPORT: bool = true;
 const DEFAULT_THUMB_WIDTH: u32 = 320;
 const DEFAULT_THUMB_CACHE_MB: u64 = 512;
@@ -27,6 +28,7 @@ pub struct Config {
     pub thumb_cache_dir: PathBuf,
     pub library_json_path: PathBuf,
     pub import_on_startup: bool,
+    pub watch_library: bool,
     pub clear_thumb_cache_on_import: bool,
     pub thumb_width: u32,
     pub thumb_cache_limit_bytes: u64,
@@ -103,6 +105,7 @@ impl Config {
                 DEFAULT_LIBRARY_JSON_PATH,
             )),
             import_on_startup: bool_var(&lookup, "IMPORT_ON_STARTUP", DEFAULT_IMPORT_ON_STARTUP)?,
+            watch_library: bool_var(&lookup, "WATCH_LIBRARY", DEFAULT_WATCH_LIBRARY)?,
             clear_thumb_cache_on_import: bool_var(
                 &lookup,
                 "CLEAR_THUMB_CACHE_ON_IMPORT",
@@ -185,6 +188,7 @@ mod tests {
             PathBuf::from("/data/library.json")
         );
         assert!(config.import_on_startup);
+        assert!(config.watch_library);
         assert!(config.clear_thumb_cache_on_import);
         assert_eq!(config.thumb_width, 320);
         assert_eq!(config.thumb_cache_limit_bytes, 512 * 1024 * 1024);
@@ -238,6 +242,7 @@ mod tests {
             ("THUMB_TIMEOUT_SECS", "30"),
             ("LIBRARY_JSON_PATH", "/srv/library.json"),
             ("IMPORT_ON_STARTUP", "false"),
+            ("WATCH_LIBRARY", "false"),
             ("CLEAR_THUMB_CACHE_ON_IMPORT", "0"),
         ]))
         .expect("overrides should be valid");
@@ -248,6 +253,7 @@ mod tests {
         assert_eq!(config.thumb_timeout, Duration::from_secs(30));
         assert_eq!(config.library_json_path, PathBuf::from("/srv/library.json"));
         assert!(!config.import_on_startup);
+        assert!(!config.watch_library);
         assert!(!config.clear_thumb_cache_on_import);
     }
 }

@@ -53,6 +53,7 @@ impl TestEnv {
                 database_url,
                 thumb_cache_dir: cache.clone(),
                 library_json_path: json_path.clone(),
+                watch_library: false,
                 import_on_startup: false,
                 clear_thumb_cache_on_import,
                 thumb_width: 320,

@@ -50,6 +50,7 @@ impl TestEnv {
                 thumb_concurrency: 2,
                 thumb_timeout: Duration::from_secs(10),
                 library_json_path: root.join("library.json"),
+                watch_library: false,
                 import_on_startup: false,
                 clear_thumb_cache_on_import: true,
             }),
