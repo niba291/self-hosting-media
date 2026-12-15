@@ -777,6 +777,81 @@ async fn scan_indexes_folders_layout() {
 }
 
 #[tokio::test]
+async fn scan_parents_shorts_and_videos_to_their_folder() {
+    let env = setup().await;
+    write_file(
+        &env.media_root,
+        "folders/shorts/furina/clip1.mp4",
+        b"dummy s1",
+    );
+    write_file(
+        &env.media_root,
+        "folders/shorts/furina/clip2.mp4",
+        b"dummy s2",
+    );
+    write_file(
+        &env.media_root,
+        "folders/shorts/loose.mp4",
+        b"dummy loose short",
+    );
+    write_file(
+        &env.media_root,
+        "folders/videos/misc/long1.mp4",
+        b"dummy v1",
+    );
+    write_file(
+        &env.media_root,
+        "folders/videos/misc/long2.mp4",
+        b"dummy v2",
+    );
+    write_file(
+        &env.media_root,
+        "folders/videos/solo/only.mp4",
+        b"dummy solo",
+    );
+    write_file(&env.media_root, "folders/videos/plain.mp4", b"dummy plain");
+
+    let response = run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+    assert_eq!(response.found, 7);
+    assert_eq!(response.created, 9);
+
+    let shorts_folder = fetch_media(&env.pool, "folders/shorts/furina").await;
+    assert_eq!(shorts_folder.kind, "short");
+    assert_eq!(shorts_folder.is_container, 1);
+    assert_eq!(shorts_folder.title, "furina");
+
+    let clip = fetch_media(&env.pool, "folders/shorts/furina/clip1.mp4").await;
+    assert_eq!(clip.kind, "short");
+    assert_eq!(clip.parent_id, Some(shorts_folder.id));
+    assert_eq!(clip.season_number, None);
+    assert_eq!(clip.episode_number, None);
+
+    let loose_short = fetch_media(&env.pool, "folders/shorts/loose.mp4").await;
+    assert_eq!(loose_short.kind, "short");
+    assert_eq!(loose_short.parent_id, None);
+
+    let videos_folder = fetch_media(&env.pool, "folders/videos/misc").await;
+    assert_eq!(videos_folder.kind, "video");
+    assert_eq!(videos_folder.is_container, 1);
+    assert_eq!(videos_folder.title, "misc");
+
+    let long = fetch_media(&env.pool, "folders/videos/misc/long1.mp4").await;
+    assert_eq!(long.kind, "video");
+    assert_eq!(long.parent_id, Some(videos_folder.id));
+
+    // A lone file inside its own folder stays a standalone card.
+    let solo = fetch_media(&env.pool, "folders/videos/solo/only.mp4").await;
+    assert_eq!(solo.kind, "video");
+    assert_eq!(solo.parent_id, None);
+
+    let plain = fetch_media(&env.pool, "folders/videos/plain.mp4").await;
+    assert_eq!(plain.kind, "video");
+    assert_eq!(plain.parent_id, None);
+}
+
+#[tokio::test]
 async fn http_endpoints_report_scan_and_conflict() {
     let env = setup().await;
     seed_library(&env.media_root);

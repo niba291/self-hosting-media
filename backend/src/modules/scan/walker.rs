@@ -144,11 +144,33 @@ pub fn walk(
     let mut rooted_seasons: HashMap<usize, Option<i64>> = HashMap::new();
     // `folders/peliculas/<movie>/…`: one movie per folder, titled by the folder.
     let mut movie_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    // `folders/shorts/<folder>/…` and `folders/videos/<folder>/…`: files under
+    // a named subfolder parent to that folder's container (one card per folder).
+    let mut shorts_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut videos_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     // Everything else falls back to the legacy rule: a directory holding two
     // or more long files (or one that already was a container) is a series.
     let mut pending_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
 
     for (index, raw) in raw_files.iter().enumerate() {
+        let category = inference::folder_category(&raw.directory);
+
+        // Shorts in a named subfolder group under that folder; loose shorts first.
+        if let Some((inference::FolderCategory::Shorts, below)) = category {
+            let segments: Vec<&str> = raw
+                .directory
+                .split('/')
+                .filter(|segment| !segment.is_empty())
+                .collect();
+            if below < segments.len() {
+                let folder = segments[..=below].join("/");
+                shorts_groups.entry(folder).or_default().push(index);
+            } else {
+                files.push(short_file(raw));
+            }
+            continue;
+        }
+
         let (is_short_path, _) = inference::classify(&raw.directory);
         if is_short_path {
             files.push(short_file(raw));
@@ -157,13 +179,23 @@ pub fn walk(
 
         // Explicit library folders win over every other heuristic:
         // folders/{series,anime,peliculas,videos,shorts}/…
-        match inference::folder_category(&raw.directory) {
+        match category {
+            // Handled above (grouped or loose shorts); kept for exhaustiveness.
             Some((inference::FolderCategory::Shorts, _)) => {
-                files.push(short_file(raw));
                 continue;
             }
-            Some((inference::FolderCategory::Videos, _)) => {
-                files.push(video_file(raw));
+            Some((inference::FolderCategory::Videos, below)) => {
+                let segments: Vec<&str> = raw
+                    .directory
+                    .split('/')
+                    .filter(|segment| !segment.is_empty())
+                    .collect();
+                if below < segments.len() {
+                    let folder = segments[..=below].join("/");
+                    videos_groups.entry(folder).or_default().push(index);
+                } else {
+                    files.push(video_file(raw));
+                }
                 continue;
             }
             Some((inference::FolderCategory::Series | inference::FolderCategory::Anime, below)) => {
@@ -239,6 +271,30 @@ pub fn walk(
             let season = rooted_seasons.get(&index).copied().flatten().unwrap_or(1);
             files.push(episode_file(&raw_files[index], kind, &root, Some(season)));
         }
+    }
+
+    for (folder, indices) in shorts_groups {
+        grouped_folder_files(
+            &raw_files,
+            &folder,
+            indices,
+            Kind::Short,
+            existing_containers,
+            &mut containers,
+            &mut files,
+        );
+    }
+
+    for (folder, indices) in videos_groups {
+        grouped_folder_files(
+            &raw_files,
+            &folder,
+            indices,
+            Kind::Video,
+            existing_containers,
+            &mut containers,
+            &mut files,
+        );
     }
 
     for (folder, indices) in movie_groups {
@@ -419,6 +475,54 @@ fn video_file(raw: &RawFile) -> FoundFile {
         episode_number: None,
         season_number: None,
         parent_path: None,
+        duration_secs: raw.duration_secs,
+        size_bytes: raw.size_bytes,
+        mtime: raw.mtime,
+    }
+}
+
+/// Shorts/videos under a named folder become children of that folder's
+/// container when the folder holds at least two files (or already was a
+/// container). A lone file in a folder stays a standalone card.
+fn grouped_folder_files(
+    raw_files: &[RawFile],
+    folder: &str,
+    indices: Vec<usize>,
+    kind: Kind,
+    existing_containers: &HashSet<String>,
+    containers: &mut Vec<FoundContainer>,
+    files: &mut Vec<FoundFile>,
+) {
+    let grouped = indices.len() >= 2 || existing_containers.contains(folder);
+    if grouped {
+        let name = folder.rsplit('/').next().unwrap_or(folder);
+        let (title, year) = inference::title_and_year(name);
+        containers.push(FoundContainer {
+            path: folder.to_string(),
+            kind,
+            title,
+            year,
+        });
+    }
+    for index in indices {
+        files.push(standalone_file(
+            &raw_files[index],
+            kind,
+            grouped.then(|| folder.to_string()),
+        ));
+    }
+}
+
+fn standalone_file(raw: &RawFile, kind: Kind, parent_path: Option<String>) -> FoundFile {
+    let (title, year) = inference::title_and_year(&file_stem(&raw.relative));
+    FoundFile {
+        path: raw.relative.clone(),
+        kind,
+        title,
+        year,
+        episode_number: None,
+        season_number: None,
+        parent_path,
         duration_secs: raw.duration_secs,
         size_bytes: raw.size_bytes,
         mtime: raw.mtime,
