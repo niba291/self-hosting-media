@@ -1,10 +1,12 @@
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Component, Path};
 use std::time::UNIX_EPOCH;
 
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
-use super::parser::{LibraryDocument, LibraryItem};
+use super::parser::{ExpandMode, LibraryDocument, LibraryItem};
+
+const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv", "ts"];
 
 #[derive(Debug)]
 pub struct PreparedItem {
@@ -19,6 +21,7 @@ pub struct PreparedItem {
 pub struct PreparedImport {
     pub items: Vec<PreparedItem>,
     pub warnings: i64,
+    pub expanded: i64,
 }
 
 #[derive(Debug)]
@@ -28,6 +31,7 @@ pub struct PersistOutcome {
     pub created: i64,
     pub updated: i64,
     pub removed: i64,
+    pub expanded: i64,
     pub warnings: i64,
     pub errors: i64,
     pub message: Option<String>,
@@ -35,10 +39,18 @@ pub struct PersistOutcome {
 
 pub async fn prepare(document: LibraryDocument, media_root: &Path) -> PreparedImport {
     let root = tokio::fs::canonicalize(media_root).await.ok();
-    let mut items = Vec::with_capacity(document.items.len());
+    let mut source_items = document.items;
     let mut warnings = 0i64;
+    let mut expanded = 0i64;
 
-    for item in document.items {
+    if let Some(root) = &root {
+        let outcome = expand_children(&mut source_items, root).await;
+        warnings += outcome.warnings;
+        expanded = outcome.expanded;
+    }
+
+    let mut items = Vec::with_capacity(source_items.len());
+    for item in source_items {
         let mut available = false;
         let mut size_bytes = None;
         let mut mtime = None;
@@ -109,7 +121,226 @@ pub async fn prepare(document: LibraryDocument, media_root: &Path) -> PreparedIm
         });
     }
 
-    PreparedImport { items, warnings }
+    PreparedImport {
+        items,
+        warnings,
+        expanded,
+    }
+}
+
+struct ExpansionOutcome {
+    expanded: i64,
+    warnings: i64,
+}
+
+async fn expand_children(items: &mut Vec<LibraryItem>, root: &Path) -> ExpansionOutcome {
+    let explicit_paths: HashSet<String> = items.iter().map(|item| item.path.clone()).collect();
+    let explicit_containers: HashSet<String> = items
+        .iter()
+        .filter(|item| item.is_container)
+        .map(|item| item.path.clone())
+        .collect();
+    let jobs: Vec<(String, String, Vec<String>, ExpandMode)> = items
+        .iter()
+        .filter_map(|item| {
+            item.expand_children.map(|mode| {
+                (
+                    item.path.clone(),
+                    item.kind.clone(),
+                    item.tags.clone(),
+                    mode,
+                )
+            })
+        })
+        .collect();
+
+    let mut used_paths = explicit_paths.clone();
+    let mut generated = Vec::new();
+    let mut warnings = 0i64;
+
+    for (container_path, kind, tags, mode) in jobs {
+        let (children, unreadable) =
+            scan_container(root, &container_path, mode, &explicit_containers).await;
+        if unreadable {
+            warnings += 1;
+        }
+        for child_path in children {
+            if explicit_paths.contains(&child_path) || !used_paths.insert(child_path.clone()) {
+                continue;
+            }
+            generated.push(LibraryItem {
+                title: child_title(&child_path),
+                path: child_path,
+                kind: kind.clone(),
+                is_container: false,
+                expand_children: None,
+                parent_path: Some(container_path.clone()),
+                season_number: None,
+                episode_number: None,
+                year: None,
+                duration_secs: None,
+                description: None,
+                rating_url: None,
+                nsfw: false,
+                tags: tags.clone(),
+                poster_path: None,
+                banner_path: None,
+                added_at: None,
+            });
+        }
+    }
+
+    generated.sort_by(|left, right| left.path.cmp(&right.path));
+    let expanded = generated.len() as i64;
+    items.extend(generated);
+
+    ExpansionOutcome { expanded, warnings }
+}
+
+async fn scan_container(
+    root: &Path,
+    container_path: &str,
+    mode: ExpandMode,
+    explicit_containers: &HashSet<String>,
+) -> (Vec<String>, bool) {
+    let candidate = root.join(container_path);
+    let Ok(metadata) = tokio::fs::symlink_metadata(&candidate).await else {
+        return (Vec::new(), false);
+    };
+    if !metadata.is_dir() {
+        return (Vec::new(), false);
+    }
+    let Ok(canonical) = tokio::fs::canonicalize(&candidate).await else {
+        return (Vec::new(), false);
+    };
+    if !canonical.starts_with(root) {
+        return (Vec::new(), false);
+    }
+
+    let mut pending = vec![canonical];
+    let mut children = Vec::new();
+    let mut unreadable = false;
+
+    while let Some(directory) = pending.pop() {
+        let mut entries = match tokio::fs::read_dir(&directory).await {
+            Ok(entries) => entries,
+            Err(_) => {
+                unreadable = true;
+                continue;
+            }
+        };
+
+        loop {
+            let entry = match entries.next_entry().await {
+                Ok(Some(entry)) => entry,
+                Ok(None) => break,
+                Err(_) => {
+                    unreadable = true;
+                    break;
+                }
+            };
+            let file_name = entry.file_name();
+            let Some(file_name) = file_name.to_str() else {
+                continue;
+            };
+            if is_ignored_name(file_name) {
+                continue;
+            }
+            let file_type = match entry.file_type().await {
+                Ok(file_type) => file_type,
+                Err(_) => {
+                    unreadable = true;
+                    continue;
+                }
+            };
+            if file_type.is_symlink() {
+                continue;
+            }
+
+            let path = entry.path();
+            if file_type.is_dir() {
+                if mode == ExpandMode::Direct {
+                    continue;
+                }
+                let Some(relative) = relative_path(root, &path) else {
+                    continue;
+                };
+                if !explicit_containers.contains(&relative) {
+                    pending.push(path);
+                }
+                continue;
+            }
+            if !file_type.is_file()
+                || is_ignored_file_name(file_name)
+                || !has_video_extension(file_name)
+            {
+                continue;
+            }
+
+            let Ok(canonical_file) = tokio::fs::canonicalize(&path).await else {
+                continue;
+            };
+            if !canonical_file.starts_with(root) {
+                continue;
+            }
+            if let Some(relative) = relative_path(root, &path) {
+                children.push(relative);
+            }
+        }
+    }
+
+    children.sort();
+    (children, unreadable)
+}
+
+fn relative_path(root: &Path, path: &Path) -> Option<String> {
+    let relative = path.strip_prefix(root).ok()?;
+    let mut parts = Vec::new();
+    for component in relative.components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_str()?.to_string()),
+            _ => return None,
+        }
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join("/"))
+    }
+}
+
+fn child_title(path: &str) -> String {
+    let stem = Path::new(path)
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or(path);
+    let title = stem.replace(['_', '.'], " ");
+    let title = title.trim();
+    if title.is_empty() {
+        stem.trim().to_string()
+    } else {
+        title.to_string()
+    }
+}
+
+fn is_ignored_name(name: &str) -> bool {
+    name.starts_with('.') || name == "@eaDir" || name == "#recycle"
+}
+
+fn is_ignored_file_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with(".part") || lower.ends_with(".tmp") || lower.ends_with(".!qb")
+}
+
+fn has_video_extension(name: &str) -> bool {
+    Path::new(name)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            VIDEO_EXTENSIONS
+                .iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case(extension))
+        })
 }
 
 pub async fn persist(
@@ -249,13 +480,14 @@ pub async fn persist(
     }
 
     let found = prepared.items.len() as i64;
+    let expanded = prepared.expanded;
     let warnings = prepared.warnings;
     let errors = 0i64;
     let message = import_message(warnings);
     let result = sqlx::query(
         "INSERT INTO import_runs (started_at, ended_at, json_hash, found, created, updated, removed, \
-         warnings, errors, status, message) \
-         VALUES (?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?, ?, ?, ?, ?, ?, ?, 'ok', ?)",
+         warnings, errors, expanded, status, message) \
+         VALUES (?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?)",
     )
     .bind(&started_at)
     .bind(json_hash)
@@ -265,6 +497,7 @@ pub async fn persist(
     .bind(removed)
     .bind(warnings)
     .bind(errors)
+    .bind(expanded)
     .bind(&message)
     .execute(&mut *transaction)
     .await?;
@@ -278,6 +511,7 @@ pub async fn persist(
         created,
         updated,
         removed,
+        expanded,
         warnings,
         errors,
         message,

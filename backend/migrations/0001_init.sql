@@ -69,6 +69,7 @@ CREATE TABLE import_runs (
   removed    INTEGER NOT NULL DEFAULT 0,
   warnings   INTEGER NOT NULL DEFAULT 0,
   errors     INTEGER NOT NULL DEFAULT 0,
+  expanded   INTEGER NOT NULL DEFAULT 0,
   status     TEXT NOT NULL DEFAULT 'running'
              CHECK (status IN ('running','ok','error')),
   message    TEXT

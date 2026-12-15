@@ -13,12 +13,19 @@ pub struct LibraryDocument {
     pub items: Vec<LibraryItem>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExpandMode {
+    Direct,
+    Recursive,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct LibraryItem {
     pub path: String,
     pub kind: String,
     pub title: String,
     pub is_container: bool,
+    pub expand_children: Option<ExpandMode>,
     pub parent_path: Option<String>,
     pub season_number: Option<i64>,
     pub episode_number: Option<i64>,
@@ -46,6 +53,7 @@ struct RawItem {
     kind: Option<String>,
     title: Option<String>,
     is_container: Option<bool>,
+    expand_children: Option<String>,
     parent_path: Option<String>,
     season_number: Option<i64>,
     episode_number: Option<i64>,
@@ -130,6 +138,33 @@ fn parse_item(raw: RawItem, index: usize) -> Result<LibraryItem, AppError> {
         }
     };
 
+    let is_container = raw.is_container.unwrap_or(false);
+    let expand_children = match raw.expand_children {
+        None => None,
+        Some(value) => {
+            let mode = match value.as_str() {
+                "direct" => ExpandMode::Direct,
+                "recursive" => ExpandMode::Recursive,
+                _ => {
+                    return Err(bad_request(format!(
+                        "item {index}: expandChildren must be \"direct\" or \"recursive\""
+                    )));
+                }
+            };
+            if !is_container {
+                return Err(bad_request(format!(
+                    "item {index}: expandChildren requires isContainer=true"
+                )));
+            }
+            if kind != "short" && kind != "video" {
+                return Err(bad_request(format!(
+                    "item {index}: expandChildren requires kind short or video"
+                )));
+            }
+            Some(mode)
+        }
+    };
+
     if let Some(season) = raw.season_number
         && season < 0
     {
@@ -204,7 +239,8 @@ fn parse_item(raw: RawItem, index: usize) -> Result<LibraryItem, AppError> {
         path,
         kind,
         title: title.to_string(),
-        is_container: raw.is_container.unwrap_or(false),
+        is_container,
+        expand_children,
         parent_path,
         season_number: raw.season_number,
         episode_number: raw.episode_number,
