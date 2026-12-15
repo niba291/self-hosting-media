@@ -226,7 +226,7 @@ pub async fn fetch_episodes(
     parent_id: i64,
 ) -> Result<Vec<MediaSummary>, sqlx::Error> {
     let sql = format!(
-        "SELECT {MEDIA_COLUMNS}{MEDIA_FROM} WHERE media.parent_id = ? ORDER BY COALESCE(media.season_number, 1) ASC, media.episode_number IS NULL ASC, media.episode_number ASC, media.id ASC"
+        "SELECT {MEDIA_COLUMNS}{MEDIA_FROM} WHERE media.parent_id = ? ORDER BY COALESCE(media.season_number, 1) ASC, media.episode_number IS NULL ASC, CASE WHEN media.episode_number IS NULL THEN media.created_at END DESC, media.episode_number ASC, media.id ASC"
     );
     let rows = sqlx::query_as::<_, MediaRow>(&sql)
         .bind(parent_id)

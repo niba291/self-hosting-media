@@ -1000,6 +1000,52 @@ async fn library_list_returns_only_entities_with_container_aggregates() {
 }
 
 #[tokio::test]
+async fn library_detail_orders_unnumbered_episodes_newest_first() {
+    let app = TestApp::new().await;
+    insert_media(&app.pool, Seed::new(10, "video", "Collection").container()).await;
+    insert_media(
+        &app.pool,
+        Seed::new(11, "video", "Oldest")
+            .child_without_number(10)
+            .created("2024-01-01T00:00:00Z"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(12, "video", "Newest")
+            .child_without_number(10)
+            .created("2024-03-01T00:00:00Z"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(13, "video", "Middle")
+            .child_without_number(10)
+            .created("2024-02-01T00:00:00Z"),
+    )
+    .await;
+
+    let (status, body) = app.get("/api/library/10").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+
+    let episode_ids: Vec<i64> = body["episodes"]
+        .as_array()
+        .expect("episodes")
+        .iter()
+        .map(|episode| episode["id"].as_i64().expect("episode id"))
+        .collect();
+    assert_eq!(episode_ids, vec![12, 13, 11]);
+
+    let season_episode_ids: Vec<i64> = body["seasons"][0]["episodes"]
+        .as_array()
+        .expect("season episodes")
+        .iter()
+        .map(|episode| episode["id"].as_i64().expect("episode id"))
+        .collect();
+    assert_eq!(season_episode_ids, vec![12, 13, 11]);
+}
+
+#[tokio::test]
 async fn library_detail_groups_seasons_with_specials_last() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(10, "series", "Show").container()).await;
