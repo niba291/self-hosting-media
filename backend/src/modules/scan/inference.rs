@@ -7,6 +7,7 @@ pub enum Kind {
     Series,
     Anime,
     Short,
+    Video,
 }
 
 impl Kind {
@@ -16,8 +17,46 @@ impl Kind {
             Kind::Series => "series",
             Kind::Anime => "anime",
             Kind::Short => "short",
+            Kind::Video => "video",
         }
     }
+}
+
+/// Top-level library folder under `folders/` (or the media root when the
+/// `folders/` prefix is omitted): `folders/series/<show>/…`,
+/// `folders/peliculas/<movie>/<file>`, `folders/shorts/…`, `folders/videos/…`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderCategory {
+    Series,
+    Anime,
+    Peliculas,
+    Videos,
+    Shorts,
+}
+
+/// Locate the category segment of a directory path. Returns the category and
+/// the index (in the full segment list) of the first segment below it — the
+/// show/movie folder for series/peliculas, or `segments.len()` when the file
+/// sits directly inside the category folder.
+pub fn folder_category(directory: &str) -> Option<(FolderCategory, usize)> {
+    let segments: Vec<&str> = directory
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    let start = match segments.first() {
+        Some(first) if normalize_segment(first) == "folders" => 1,
+        _ => 0,
+    };
+    let category_segment = segments.get(start)?;
+    let category = match normalize_segment(category_segment).as_str() {
+        "series" => FolderCategory::Series,
+        "anime" => FolderCategory::Anime,
+        "peliculas" | "pelicula" | "movies" | "movie" => FolderCategory::Peliculas,
+        "videos" | "video" => FolderCategory::Videos,
+        "shorts" | "short" => FolderCategory::Shorts,
+        _ => return None,
+    };
+    Some((category, start + 1))
 }
 
 #[derive(Debug)]
@@ -49,7 +88,7 @@ pub fn classify(directory: &str) -> (bool, bool) {
     let mut is_anime = false;
     for segment in directory.split('/').filter(|segment| !segment.is_empty()) {
         let normalized = normalize_segment(segment);
-        if normalized == "shorts" {
+        if normalized == "shorts" || normalized == "short" {
             is_short = true;
         }
         if normalized == "anime" {
@@ -84,7 +123,18 @@ const GENERIC_ROOT_SEGMENTS: &[&str] = &[
     "descargas",
 ];
 
-const CLASSIFICATION_SEGMENTS: &[&str] = &["shorts", "anime"];
+const CLASSIFICATION_SEGMENTS: &[&str] = &[
+    "shorts",
+    "short",
+    "anime",
+    "series",
+    "peliculas",
+    "pelicula",
+    "movies",
+    "movie",
+    "videos",
+    "video",
+];
 
 pub fn path_tags(directory: &str) -> Vec<String> {
     let mut tags: Vec<String> = Vec::new();
@@ -628,6 +678,27 @@ mod tests {
         assert_eq!(episode_title("01 - Pilot"), "Pilot");
         assert_eq!(episode_title("Show.E05.The.End"), "Show The End");
         assert_eq!(episode_title("Pilot"), "Pilot");
+    }
+
+    #[test]
+    fn finds_folder_categories() {
+        use super::FolderCategory::*;
+        assert_eq!(
+            folder_category("folders/series/Show/Season 1"),
+            Some((Series, 2))
+        );
+        assert_eq!(folder_category("folders/anime/Show"), Some((Anime, 2)));
+        assert_eq!(
+            folder_category("folders/peliculas/Dune"),
+            Some((Peliculas, 2))
+        );
+        assert_eq!(folder_category("folders/videos"), Some((Videos, 2)));
+        assert_eq!(folder_category("folders/shorts"), Some((Shorts, 2)));
+        assert_eq!(folder_category("Series/Show"), Some((Series, 1)));
+        assert_eq!(folder_category("peliculas"), Some((Peliculas, 1)));
+        assert_eq!(folder_category("folders/genshin/furina"), None);
+        assert_eq!(folder_category(""), None);
+        assert_eq!(folder_category("folders"), None);
     }
 
     #[test]

@@ -142,20 +142,72 @@ pub fn walk(
     let mut rooted_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     // Season each rooted file carries, from its path or filename marker.
     let mut rooted_seasons: HashMap<usize, Option<i64>> = HashMap::new();
+    // `folders/peliculas/<movie>/…`: one movie per folder, titled by the folder.
+    let mut movie_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     // Everything else falls back to the legacy rule: a directory holding two
     // or more long files (or one that already was a container) is a series.
     let mut pending_groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
 
     for (index, raw) in raw_files.iter().enumerate() {
         let (is_short_path, _) = inference::classify(&raw.directory);
-        // The <= 8 min rule only wins for files without explicit series
-        // structure: anything under a season folder, a series/anime library
-        // root, or carrying an SxxExx marker is an episode, never a short
-        // card. Files under a `shorts/` segment are always shorts.
+        if is_short_path {
+            files.push(short_file(raw));
+            continue;
+        }
+
+        // Explicit library folders win over every other heuristic:
+        // folders/{series,anime,peliculas,videos,shorts}/…
+        match inference::folder_category(&raw.directory) {
+            Some((inference::FolderCategory::Shorts, _)) => {
+                files.push(short_file(raw));
+                continue;
+            }
+            Some((inference::FolderCategory::Videos, _)) => {
+                files.push(video_file(raw));
+                continue;
+            }
+            Some((inference::FolderCategory::Series | inference::FolderCategory::Anime, below)) => {
+                let segments: Vec<&str> = raw
+                    .directory
+                    .split('/')
+                    .filter(|segment| !segment.is_empty())
+                    .collect();
+                if below < segments.len() {
+                    let root = segments[..=below].join("/");
+                    let season = inference::season_in_path(&raw.directory)
+                        .map(|(_, season)| season)
+                        .or_else(|| inference::season_number(&file_stem(&raw.relative)));
+                    rooted_seasons.insert(index, season);
+                    rooted_groups.entry(root).or_default().push(index);
+                } else {
+                    // Loose file directly in the category folder: not an episode.
+                    files.push(video_file(raw));
+                }
+                continue;
+            }
+            Some((inference::FolderCategory::Peliculas, below)) => {
+                let segments: Vec<&str> = raw
+                    .directory
+                    .split('/')
+                    .filter(|segment| !segment.is_empty())
+                    .collect();
+                if below < segments.len() {
+                    let folder = segments[..=below].join("/");
+                    movie_groups.entry(folder).or_default().push(index);
+                } else {
+                    files.push(movie_file(raw, None));
+                }
+                continue;
+            }
+            None => {}
+        }
+
+        // Legacy inference for paths outside the library folders. The <= 8 min
+        // rule only wins for files without explicit series structure: anything
+        // under a season folder, a series/anime library root, or carrying an
+        // SxxExx marker is an episode, never a short card.
         let root = inference::series_root(&raw.directory, &file_stem(&raw.relative));
-        if is_short_path
-            || (root.is_none() && inference::standalone_kind(raw.duration_secs) == Kind::Short)
-        {
+        if root.is_none() && inference::standalone_kind(raw.duration_secs) == Kind::Short {
             files.push(short_file(raw));
             continue;
         }
@@ -189,6 +241,45 @@ pub fn walk(
         }
     }
 
+    for (folder, indices) in movie_groups {
+        let name = folder.rsplit('/').next().unwrap_or(folder.as_str());
+        let (title, folder_year) = inference::title_and_year(name);
+        // The largest file carries the movie; any other file in the folder
+        // (extras, alternate versions) stays a standalone video.
+        let mut sorted = indices;
+        sorted.sort_by(|left, right| {
+            raw_files[*right]
+                .size_bytes
+                .cmp(&raw_files[*left].size_bytes)
+                .then_with(|| raw_files[*left].relative.cmp(&raw_files[*right].relative))
+        });
+        for (position, index) in sorted.iter().enumerate() {
+            let raw = &raw_files[*index];
+            if position == 0 {
+                let generic = [
+                    "movie",
+                    "movies",
+                    "pelicula",
+                    "peliculas",
+                    "video",
+                    "videos",
+                    "file",
+                    "new",
+                    "misc",
+                ]
+                .contains(&inference::normalize_segment(name).as_str());
+                let override_title = if generic || title.is_empty() {
+                    None
+                } else {
+                    Some((title.clone(), folder_year))
+                };
+                files.push(movie_file(raw, override_title));
+            } else {
+                files.push(video_file(raw));
+            }
+        }
+    }
+
     for (directory, indices) in pending_groups {
         let (_, is_anime) = inference::classify(&directory);
         if !directory.is_empty() && (indices.len() >= 2 || existing_containers.contains(&directory))
@@ -209,7 +300,17 @@ pub fn walk(
                 let raw = &raw_files[index];
                 match inference::standalone_kind(raw.duration_secs) {
                     Kind::Short => files.push(short_file(raw)),
-                    _ => files.push(movie_file(raw)),
+                    // Uncategorized loose files under `folders/` are videos;
+                    // outside it they keep the historical movie default.
+                    _ if raw
+                        .directory
+                        .split('/')
+                        .next()
+                        .is_some_and(|first| inference::normalize_segment(first) == "folders") =>
+                    {
+                        files.push(video_file(raw));
+                    }
+                    _ => files.push(movie_file(raw, None)),
                 }
             }
         }
@@ -288,11 +389,31 @@ fn short_file(raw: &RawFile) -> FoundFile {
     }
 }
 
-fn movie_file(raw: &RawFile) -> FoundFile {
-    let (title, year) = inference::title_and_year(&file_stem(&raw.relative));
+fn movie_file(raw: &RawFile, title_override: Option<(String, Option<i64>)>) -> FoundFile {
+    let (file_title, file_year) = inference::title_and_year(&file_stem(&raw.relative));
+    let (title, year) = match title_override {
+        Some((folder_title, folder_year)) => (folder_title, folder_year.or(file_year)),
+        None => (file_title, file_year),
+    };
     FoundFile {
         path: raw.relative.clone(),
         kind: Kind::Movie,
+        title,
+        year,
+        episode_number: None,
+        season_number: None,
+        parent_path: None,
+        duration_secs: raw.duration_secs,
+        size_bytes: raw.size_bytes,
+        mtime: raw.mtime,
+    }
+}
+
+fn video_file(raw: &RawFile) -> FoundFile {
+    let (title, year) = inference::title_and_year(&file_stem(&raw.relative));
+    FoundFile {
+        path: raw.relative.clone(),
+        kind: Kind::Video,
         title,
         year,
         episode_number: None,

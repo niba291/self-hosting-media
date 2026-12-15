@@ -65,8 +65,7 @@ async fn setup() -> TestEnv {
         .connect_with(options)
         .await
         .expect("database should connect");
-    sqlx::migrate!("./migrations")
-        .run(&pool)
+    crate::core::db::migrate(&pool)
         .await
         .expect("migrations should run");
 
@@ -661,6 +660,120 @@ async fn scan_single_episode_series_becomes_container() {
     assert_eq!(episode.parent_id, Some(container.id));
     assert_eq!(episode.season_number, Some(1));
     assert_eq!(episode.episode_number, Some(1));
+}
+
+#[tokio::test]
+async fn scan_indexes_folders_layout() {
+    let env = setup().await;
+    // folders/series/<show>/season folders + specials
+    write_file(
+        &env.media_root,
+        "folders/series/Show/Season 1/Show.S01E01.mkv",
+        b"dummy s1e1",
+    );
+    write_file(
+        &env.media_root,
+        "folders/series/Show/Season 2/Show.S02E01.mkv",
+        b"dummy s2e1",
+    );
+    write_file(
+        &env.media_root,
+        "folders/series/Show/Specials/Show.OVA.mkv",
+        b"dummy ova",
+    );
+    // folders/anime/<show>/…
+    write_file(
+        &env.media_root,
+        "folders/anime/Frieren/01 - Genie.mkv",
+        b"dummy a1",
+    );
+    write_file(
+        &env.media_root,
+        "folders/anime/Frieren/02 - Journey.mkv",
+        b"dummy a2",
+    );
+    // folders/peliculas/<movie>/… (largest file is the movie, extras are videos)
+    write_file(
+        &env.media_root,
+        "folders/peliculas/Dune.2021/Dune.2021.2160p.mkv",
+        b"a much larger dummy movie payload for the main feature",
+    );
+    write_file(
+        &env.media_root,
+        "folders/peliculas/Dune.2021/trailer.mkv",
+        b"tiny",
+    );
+    write_file(
+        &env.media_root,
+        "folders/peliculas/Loose.Movie.2020.mkv",
+        b"dummy loose",
+    );
+    // folders/shorts/… and folders/videos/… loose files
+    write_file(&env.media_root, "folders/shorts/clip.mp4", b"dummy short");
+    write_file(
+        &env.media_root,
+        "folders/videos/misc/longclip.mp4",
+        b"dummy video",
+    );
+    write_file(
+        &env.media_root,
+        "folders/loose.mp4",
+        b"dummy loose under folders",
+    );
+
+    let response = run_scan(&env.state, false)
+        .await
+        .expect("scan should succeed");
+    assert_eq!(response.found, 11);
+    assert_eq!(response.created, 13);
+
+    let series = fetch_media(&env.pool, "folders/series/Show").await;
+    assert_eq!(series.kind, "series");
+    assert_eq!(series.is_container, 1);
+    assert_eq!(series.title, "Show");
+
+    let s1 = fetch_media(&env.pool, "folders/series/Show/Season 1/Show.S01E01.mkv").await;
+    let s2 = fetch_media(&env.pool, "folders/series/Show/Season 2/Show.S02E01.mkv").await;
+    let ova = fetch_media(&env.pool, "folders/series/Show/Specials/Show.OVA.mkv").await;
+    assert_eq!(s1.parent_id, Some(series.id));
+    assert_eq!(s1.season_number, Some(1));
+    assert_eq!(s2.season_number, Some(2));
+    assert_eq!(ova.season_number, Some(0));
+
+    let anime = fetch_media(&env.pool, "folders/anime/Frieren").await;
+    assert_eq!(anime.kind, "anime");
+    let a1 = fetch_media(&env.pool, "folders/anime/Frieren/01 - Genie.mkv").await;
+    assert_eq!(a1.parent_id, Some(anime.id));
+    assert_eq!(a1.kind, "anime");
+    assert_eq!(a1.season_number, Some(1));
+    assert_eq!(a1.episode_number, Some(1));
+    assert_eq!(a1.title, "Genie");
+
+    let movie = fetch_media(&env.pool, "folders/peliculas/Dune.2021/Dune.2021.2160p.mkv").await;
+    assert_eq!(movie.kind, "movie");
+    assert_eq!(movie.title, "Dune");
+    assert_eq!(movie.year, Some(2021));
+    assert_eq!(movie.parent_id, None);
+
+    let trailer = fetch_media(&env.pool, "folders/peliculas/Dune.2021/trailer.mkv").await;
+    assert_eq!(trailer.kind, "video");
+    assert_eq!(trailer.parent_id, None);
+
+    let loose_movie = fetch_media(&env.pool, "folders/peliculas/Loose.Movie.2020.mkv").await;
+    assert_eq!(loose_movie.kind, "movie");
+    assert_eq!(loose_movie.title, "Loose Movie");
+    assert_eq!(loose_movie.year, Some(2020));
+
+    let short = fetch_media(&env.pool, "folders/shorts/clip.mp4").await;
+    assert_eq!(short.kind, "short");
+    assert_eq!(short.parent_id, None);
+
+    let video = fetch_media(&env.pool, "folders/videos/misc/longclip.mp4").await;
+    assert_eq!(video.kind, "video");
+    assert_eq!(video.parent_id, None);
+
+    let loose = fetch_media(&env.pool, "folders/loose.mp4").await;
+    assert_eq!(loose.kind, "video");
 }
 
 #[tokio::test]
