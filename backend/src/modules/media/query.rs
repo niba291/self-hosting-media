@@ -38,7 +38,6 @@ pub struct MediaFilters {
     pub parent_id: Option<i64>,
     pub include_containers: bool,
     pub top_level: bool,
-    pub exclude_shorts: bool,
     pub sort: SortField,
     pub order: SortOrder,
     pub page: i64,
@@ -57,7 +56,6 @@ impl Default for MediaFilters {
             parent_id: None,
             include_containers: true,
             top_level: false,
-            exclude_shorts: false,
             sort: SortField::Added,
             order: SortOrder::Desc,
             page: DEFAULT_PAGE,
@@ -205,10 +203,6 @@ pub fn apply_filters(builder: &mut QueryBuilder<'_, Sqlite>, filters: &MediaFilt
 
     if filters.top_level {
         builder.push(" AND media.parent_id IS NULL");
-    }
-
-    if filters.exclude_shorts {
-        builder.push(" AND media.kind <> 'short'");
     }
 }
 

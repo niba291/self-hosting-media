@@ -19,16 +19,15 @@ pub async fn list(
     list_impl(&state, &filters).await
 }
 
-/// Library listing: only top-level entities (movies, series/anime containers
-/// and videos) — never individual episode files, and never shorts (those live
-/// exclusively in the `/api/shorts` feed).
+/// Library listing: only top-level entities (movies, series/anime containers,
+/// shorts and videos) — never individual episode files. Shorts also appear in
+/// the `/api/shorts` feed, but in the library grid they show like any other kind.
 pub async fn library_list(
     State(state): State<AppState>,
     Query(params): Query<Vec<(String, String)>>,
 ) -> Result<Json<MediaListResponse>, AppError> {
     let mut filters = query::parse(params)?;
     filters.top_level = true;
-    filters.exclude_shorts = true;
     list_impl(&state, &filters).await
 }
 

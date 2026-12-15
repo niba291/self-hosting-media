@@ -939,7 +939,7 @@ async fn delete_removes_row_and_cascade_but_keeps_file() {
 }
 
 #[tokio::test]
-async fn library_excludes_shorts_but_includes_videos() {
+async fn library_includes_shorts_and_videos() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(1, "movie", "Movie")).await;
     insert_media(&app.pool, Seed::new(2, "short", "Clip")).await;
@@ -947,10 +947,11 @@ async fn library_excludes_shorts_but_includes_videos() {
     insert_media(&app.pool, Seed::new(10, "series", "Show").container()).await;
     insert_media(&app.pool, Seed::new(11, "series", "Ep").episode(1, 10)).await;
 
+    // Shorts and videos show in the grid like any other kind; episodes never do.
     let (status, body) = app.get("/api/library").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["total"], 3);
-    assert_eq!(sorted_ids(&body), vec![1, 3, 10]);
+    assert_eq!(body["total"], 4);
+    assert_eq!(sorted_ids(&body), vec![1, 2, 3, 10]);
 
     let (status, body) = app.get("/api/library?kind=video").await;
     assert_eq!(status, StatusCode::OK);
@@ -958,10 +959,9 @@ async fn library_excludes_shorts_but_includes_videos() {
 
     let (status, body) = app.get("/api/library?kind=short").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["total"], 0);
-    assert_eq!(sorted_ids(&body), Vec::<i64>::new());
+    assert_eq!(sorted_ids(&body), vec![2]);
 
-    // Compat: the flat media list still serves shorts (feed) and videos.
+    // Compat: the flat media list serves the same kinds.
     let (status, body) = app.get("/api/media?kind=short").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![2]);
