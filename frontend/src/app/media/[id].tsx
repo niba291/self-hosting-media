@@ -261,7 +261,12 @@ function MediaDetailInner({ numericId, onBack, onSelectMedia, hidePlayer }: Medi
   };
 
   const header = (
-    <Button variant="secondary" size="sm" className="self-start" onPress={goBack}>
+    <Button
+      variant="secondary"
+      size="sm"
+      className="self-start bg-white/70 backdrop-blur-sm dark:bg-neutral-900/70"
+      onPress={goBack}
+    >
       <>
         <Icon name="arrow-left" size={16} color="#737373" />
         <Text className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.common.back}</Text>
@@ -415,7 +420,7 @@ function MediaDetailInner({ numericId, onBack, onSelectMedia, hidePlayer }: Medi
         accessibilityRole="button"
         accessibilityLabel={seriesPlayLabel}
         onPress={() => openEpisode(seriesPlayTarget, true)}
-        className="size-18 items-center justify-center rounded-full bg-blue-600 shadow-lg shadow-black/30 active:opacity-80"
+        className="size-18 items-center justify-center rounded-full bg-blue-600/85 backdrop-blur-sm shadow-lg shadow-black/30 active:opacity-80"
         style={{ paddingLeft: 2 }}
       >
         <Icon name="play" size={64} color="#ffffff" />
@@ -462,8 +467,8 @@ function MediaDetailInner({ numericId, onBack, onSelectMedia, hidePlayer }: Medi
                 onPress={() => handlePatch("watch-status", { status: status === "watched" ? "none" : "watched" })}
                 className={`h-10 w-10 items-center justify-center rounded-full border active:opacity-80 ${
                   status === "watched"
-                    ? "border-blue-600 bg-blue-600/10"
-                    : "border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
+                    ? "border-blue-600 bg-blue-600/10 backdrop-blur-sm"
+                    : "border-white/40 bg-white/60 backdrop-blur-sm dark:border-white/20 dark:bg-neutral-900/60"
                 }`}
                 style={{ opacity: patchMutation.isPending ? 0.5 : 1 }}
               >
@@ -481,8 +486,8 @@ function MediaDetailInner({ numericId, onBack, onSelectMedia, hidePlayer }: Medi
                 onPress={() => handlePatch("favorite", { favorite: !favorite })}
                 className={`h-10 w-10 items-center justify-center rounded-full border active:opacity-80 ${
                   favorite
-                    ? "border-red-600 bg-red-600/10"
-                    : "border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
+                    ? "border-red-600 bg-red-600/10 backdrop-blur-sm"
+                    : "border-white/40 bg-white/60 backdrop-blur-sm dark:border-white/20 dark:bg-neutral-900/60"
                 }`}
                 style={{ opacity: patchMutation.isPending ? 0.5 : 1 }}
               >
@@ -506,8 +511,8 @@ function MediaDetailInner({ numericId, onBack, onSelectMedia, hidePlayer }: Medi
                 }
                 className={`h-10 w-10 items-center justify-center rounded-full border active:opacity-80 ${
                   status === "dropped"
-                    ? "border-amber-600 bg-amber-600/10"
-                    : "border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
+                    ? "border-amber-600 bg-amber-600/10 backdrop-blur-sm"
+                    : "border-white/40 bg-white/60 backdrop-blur-sm dark:border-white/20 dark:bg-neutral-900/60"
                 }`}
                 style={{ opacity: patchMutation.isPending ? 0.5 : 1 }}
               >

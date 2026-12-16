@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router/js-tabs";
+import { BlurView } from "expo-blur";
 import { useColorScheme } from "nativewind";
 import { useEffect, type ComponentProps } from "react";
 import { Keyboard, Pressable, Text } from "react-native";
@@ -58,9 +59,8 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: Floating
           bottom: insets.bottom,
           height: 60,
           borderRadius: 30,
-          backgroundColor: isDark ? "#171717" : "#ffffff",
           borderWidth: 1,
-          borderColor: isDark ? "#262626" : "#e5e5e5",
+          borderColor: isDark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)",
           shadowColor: "#000000",
           shadowOpacity: 0.12,
           shadowRadius: 12,
@@ -73,6 +73,19 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: Floating
         barStyle,
       ]}
     >
+      <BlurView
+        intensity={60}
+        tint={isDark ? "dark" : "light"}
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          borderRadius: 30,
+          overflow: "hidden",
+        }}
+      />
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const isFocused = state.index === index;
@@ -103,7 +116,6 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: Floating
 export default function TabsLayout() {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
-  const insets = useSafeAreaInsets();
 
   return (
     <Tabs

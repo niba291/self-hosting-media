@@ -276,7 +276,7 @@ export function MediaPlayer({
             accessibilityRole="button"
             accessibilityLabel={TEXTS.detail.fullscreen}
             onPress={() => void videoViewRef.current?.enterFullscreen().catch(() => undefined)}
-            className="absolute bottom-4 right-4 h-10 w-10 items-center justify-center rounded-full bg-black/60 active:opacity-80"
+            className="absolute right-4 bottom-4 h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm active:opacity-80"
           >
             <Icon name="fullscreen" size={20} color="#ffffff" />
           </Pressable>
