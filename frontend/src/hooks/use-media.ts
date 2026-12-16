@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
@@ -8,9 +8,7 @@ import {
   getLibrary,
   getMedia,
   listLibrary,
-  listLibraryFolders,
   listMedia,
-  scan,
   type ContinueWatchingResponse,
   type NsfwFilter,
 } from "@/utils/api";
@@ -45,21 +43,8 @@ export function useMediaList(filters: MediaFilters, enabled = true) {
 
 export interface LibraryFilters {
   tag?: string;
-  folder?: string;
   q?: string;
   nsfw: NsfwFilter;
-}
-
-/** Distinct folder categories in the library (for the folder filter chips). */
-export function useLibraryFolders(nsfw: NsfwFilter) {
-  const query = useQuery({
-    queryKey: ["library", "folders", nsfw],
-    queryFn: () => listLibraryFolders({ nsfw }),
-  });
-
-  const items = useMemo(() => query.data?.items ?? [], [query.data]);
-
-  return { ...query, items };
 }
 
 /** Top-level library entities only (posters of movies/series/shorts/videos). */
@@ -131,16 +116,3 @@ export function useLibraryDetail(id: number | null) {
   });
 }
 
-export function useScan() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (full: boolean) => scan(full, { timeoutMs: 600_000 }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["media"] });
-      void queryClient.invalidateQueries({ queryKey: ["library"] });
-      void queryClient.invalidateQueries({ queryKey: ["tags"] });
-      void queryClient.invalidateQueries({ queryKey: ["continue-watching"] });
-    },
-  });
-}

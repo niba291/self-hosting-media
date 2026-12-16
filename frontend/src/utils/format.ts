@@ -1,5 +1,3 @@
-const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
-
 function isUsableNumber(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
@@ -19,24 +17,6 @@ export function formatDuration(seconds: number | null | undefined): string {
     return `${minutes}m`;
   }
   return `${secs}s`;
-}
-
-export function formatBytes(bytes: number | null | undefined): string {
-  if (!isUsableNumber(bytes)) {
-    return "—";
-  }
-  let value = bytes;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < BYTE_UNITS.length - 1) {
-    value /= 1024;
-    unitIndex += 1;
-  }
-  if (unitIndex === 0) {
-    return `${Math.round(value)} B`;
-  }
-  const decimals = value >= 100 ? 0 : 1;
-  const formatted = value.toFixed(decimals).replace(".", ",");
-  return `${formatted} ${BYTE_UNITS[unitIndex]}`;
 }
 
 export function formatYear(year: number | null | undefined): string {

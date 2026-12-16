@@ -93,51 +93,8 @@ export interface HealthResponse {
   mediaRoot: string;
 }
 
-export interface DeleteMediaResponse {
-  id: number;
-  deleted: boolean;
-}
-
-export interface ScanResult {
-  runId: number;
-  found: number;
-  created: number;
-  updated: number;
-  missing: number;
-  errors: number;
-  durationMs: number;
-  message: string | null;
-}
-
-export interface ScanRun {
-  id: number;
-  startedAt: string;
-  endedAt: string | null;
-  found: number;
-  created: number;
-  updated: number;
-  missing: number;
-  errors: number;
-  message: string | null;
-}
-
-export interface ScanStatus {
-  running: boolean;
-  lastRun: ScanRun | null;
-}
-
 export interface TagList {
   items: Tag[];
-}
-
-export interface UpdateMediaInput {
-  title?: string;
-  description?: string;
-  nsfw?: boolean;
-  ratingUrl?: string;
-  tags?: string[];
-  seasonNumber?: number | null;
-  episodeNumber?: number | null;
 }
 
 export interface WatchStatePatch {
@@ -147,8 +104,6 @@ export interface WatchStatePatch {
 
 export interface ListMediaParams {
   tag?: string | string[];
-  /** Folder category key (e.g. `folders/series`; `__root__` for loose root files). */
-  folder?: string;
   q?: string;
   status?: WatchStatus;
   favorite?: boolean;
@@ -161,15 +116,6 @@ export interface ListMediaParams {
   order?: SortOrder;
   page?: number;
   pageSize?: number;
-}
-
-export interface LibraryFolder {
-  folder: string;
-  count: number;
-}
-
-export interface LibraryFoldersResponse {
-  items: LibraryFolder[];
 }
 
 export interface ListShortsParams {
@@ -307,7 +253,6 @@ export function getHealth(options?: RequestOptions): Promise<HealthResponse> {
 export function listMedia(params: ListMediaParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({
     tag: params.tag,
-    folder: params.folder,
     q: params.q,
     status: params.status,
     favorite: params.favorite,
@@ -334,7 +279,6 @@ export type ListLibraryParams = Omit<ListMediaParams, "topLevel" | "parentId" | 
 export function listLibrary(params: ListLibraryParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({
     tag: params.tag,
-    folder: params.folder,
     q: params.q,
     status: params.status,
     favorite: params.favorite,
@@ -347,36 +291,8 @@ export function listLibrary(params: ListLibraryParams = {}, options?: RequestOpt
   return request<PaginatedMedia>(`/api/library${query}`, options);
 }
 
-export function listLibraryFolders(
-  params: { nsfw?: NsfwFilter } = {},
-  options?: RequestOptions,
-): Promise<LibraryFoldersResponse> {
-  const query = buildQuery({ nsfw: params.nsfw });
-  return request<LibraryFoldersResponse>(`/api/library/folders${query}`, options);
-}
-
 export function getLibrary(id: number, options?: RequestOptions): Promise<MediaDetail> {
   return request<MediaDetail>(`/api/library/${id}`, options);
-}
-
-export function listLibrarySeasons(id: number, options?: RequestOptions): Promise<SeasonSummary[]> {
-  return request<SeasonSummary[]>(`/api/library/${id}/seasons`, options);
-}
-
-export function updateMedia(id: number, body: UpdateMediaInput, options?: RequestOptions): Promise<MediaDetail> {
-  return request<MediaDetail>(`/api/media/${id}`, { ...options, method: "PATCH", body });
-}
-
-export function deleteMedia(id: number, options?: RequestOptions): Promise<DeleteMediaResponse> {
-  return request<DeleteMediaResponse>(`/api/media/${id}`, { ...options, method: "DELETE" });
-}
-
-export function scan(full = false, options?: RequestOptions): Promise<ScanResult> {
-  return request<ScanResult>("/api/scan", { ...options, method: "POST", body: { full } });
-}
-
-export function scanStatus(options?: RequestOptions): Promise<ScanStatus> {
-  return request<ScanStatus>("/api/scan/status", options);
 }
 
 export function listShorts(params: ListShortsParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
