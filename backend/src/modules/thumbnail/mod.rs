@@ -18,6 +18,7 @@ use tokio_util::io::ReaderStream;
 
 use crate::core::VIDEO_EXTENSIONS;
 use crate::core::error::AppError;
+use crate::modules::media::shared::parse_id;
 use crate::state::AppState;
 
 const BANNER_WIDTH: u32 = 1280;
@@ -373,11 +374,6 @@ fn set_image_headers(
     );
 
     Ok(())
-}
-
-fn parse_id(raw: &str) -> Result<i64, AppError> {
-    raw.parse::<i64>()
-        .map_err(|_| AppError::BadRequest(format!("invalid media id: {raw}")))
 }
 
 fn parse_width(raw: Option<&str>, default: u32) -> Result<u32, AppError> {

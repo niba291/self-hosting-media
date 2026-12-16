@@ -194,8 +194,7 @@ async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
             "SELECT path, mtime, duration_secs FROM media",
         )
         .fetch_all(state.pool())
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|(path, mtime, duration)| (path, (mtime, duration)))
         .collect();

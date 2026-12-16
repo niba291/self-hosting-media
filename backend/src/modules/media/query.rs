@@ -2,16 +2,13 @@ use sqlx::{QueryBuilder, Sqlite};
 
 use crate::core::error::AppError;
 
+use super::shared::{bad_request, parse_nsfw};
+
+pub use super::shared::NsfwFilter;
+
 const DEFAULT_PAGE: i64 = 1;
 const DEFAULT_PAGE_SIZE: i64 = 40;
 const MAX_PAGE_SIZE: i64 = 100;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NsfwFilter {
-    Include,
-    Only,
-    Exclude,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SortField {
@@ -276,15 +273,6 @@ fn parse_status(value: &str) -> Result<String, AppError> {
     }
 }
 
-fn parse_nsfw(value: &str) -> Result<NsfwFilter, AppError> {
-    match value.trim() {
-        "include" => Ok(NsfwFilter::Include),
-        "only" => Ok(NsfwFilter::Only),
-        "exclude" => Ok(NsfwFilter::Exclude),
-        other => Err(bad_request(format!("invalid nsfw {other:?}"))),
-    }
-}
-
 fn parse_sort(value: &str) -> Result<SortField, AppError> {
     match value.trim() {
         "title" => Ok(SortField::Title),
@@ -331,10 +319,6 @@ fn escape_like(value: &str) -> String {
         }
     }
     escaped
-}
-
-fn bad_request(message: impl Into<String>) -> AppError {
-    AppError::BadRequest(message.into())
 }
 
 #[cfg(test)]

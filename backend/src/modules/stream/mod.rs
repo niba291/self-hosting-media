@@ -13,6 +13,7 @@ use axum::routing::get;
 use tokio_util::io::ReaderStream;
 
 use crate::core::error::AppError;
+use crate::modules::media::shared::parse_id;
 use crate::state::AppState;
 
 use range::RangeSelection;
@@ -112,11 +113,6 @@ async fn stream(
             Body::empty(),
         ),
     }
-}
-
-fn parse_id(raw: &str) -> Result<i64, AppError> {
-    raw.parse::<i64>()
-        .map_err(|_| AppError::BadRequest(format!("invalid media id: {raw}")))
 }
 
 async fn open_file(path: &std::path::Path) -> Result<tokio::fs::File, AppError> {

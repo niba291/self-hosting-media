@@ -1,6 +1,7 @@
 mod models;
 mod query;
 mod routes;
+pub(crate) mod shared;
 mod store;
 
 #[cfg(test)]

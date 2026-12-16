@@ -55,80 +55,29 @@ pub async fn prepare(
     let mut items = Vec::with_capacity(source_items.len());
     let mut probe_jobs: Vec<(usize, PathBuf)> = Vec::new();
     for mut item in source_items {
-        let mut available = false;
-        let mut size_bytes = None;
-        let mut mtime = None;
-        let mut warning = None;
-        let mut resolved_path: Option<PathBuf> = None;
+        let state = inspect_item(root.as_deref(), &item).await;
 
-        match &root {
-            None => {
-                warning = Some("library base directory is unavailable".to_string());
-            }
-            Some(root) => {
-                let candidate = root.join(&item.path);
-                resolved_path = Some(candidate.clone());
-                match tokio::fs::canonicalize(&candidate).await {
-                    Ok(canonical) => match tokio::fs::metadata(&canonical).await {
-                        Ok(metadata) => {
-                            let type_ok = if item.is_container {
-                                metadata.is_dir()
-                            } else {
-                                metadata.is_file()
-                            };
-                            if !type_ok {
-                                warning = Some(if item.is_container {
-                                    "path is not a directory".to_string()
-                                } else {
-                                    "path is not a file".to_string()
-                                });
-                            } else {
-                                available = true;
-                                if !item.is_container {
-                                    size_bytes = Some(metadata.len() as i64);
-                                }
-                                mtime = metadata
-                                    .modified()
-                                    .ok()
-                                    .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-                                    .map(|duration| duration.as_secs() as i64);
-                            }
-                        }
-                        Err(error) => {
-                            warning = Some(format!("failed to read metadata: {error}"));
-                        }
-                    },
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                        warning = Some("path not found".to_string());
-                    }
-                    Err(error) => {
-                        warning = Some(format!("failed to resolve path: {error}"));
-                    }
-                }
-            }
-        }
-
-        if available && !item.is_container && item.duration_secs.is_none() {
+        if state.available && !item.is_container && item.duration_secs.is_none() {
             if let Some((existing_mtime, existing_duration)) = existing_durations.get(&item.path)
-                && *existing_mtime == mtime
+                && *existing_mtime == state.mtime
                 && existing_duration.is_some()
             {
                 item.duration_secs = *existing_duration;
-            } else if let Some(path) = &resolved_path {
+            } else if let Some(path) = &state.resolved_path {
                 probe_jobs.push((items.len(), path.clone()));
             }
         }
 
-        if warning.is_some() {
+        if state.warning.is_some() {
             warnings += 1;
         }
 
         items.push(PreparedItem {
             item,
-            available,
-            size_bytes,
-            mtime,
-            warning,
+            available: state.available,
+            size_bytes: state.size_bytes,
+            mtime: state.mtime,
+            warning: state.warning,
         });
     }
 
@@ -148,6 +97,77 @@ pub async fn prepare(
         items,
         warnings,
         expanded,
+    }
+}
+
+struct ItemFsState {
+    available: bool,
+    size_bytes: Option<i64>,
+    mtime: Option<i64>,
+    warning: Option<String>,
+    resolved_path: Option<PathBuf>,
+}
+
+async fn inspect_item(root: Option<&Path>, item: &LibraryItem) -> ItemFsState {
+    let Some(root) = root else {
+        return ItemFsState {
+            available: false,
+            size_bytes: None,
+            mtime: None,
+            warning: Some("library base directory is unavailable".to_string()),
+            resolved_path: None,
+        };
+    };
+
+    let candidate = root.join(&item.path);
+    let warning = match tokio::fs::canonicalize(&candidate).await {
+        Ok(canonical) => match tokio::fs::metadata(&canonical).await {
+            Ok(metadata) => {
+                let type_ok = if item.is_container {
+                    metadata.is_dir()
+                } else {
+                    metadata.is_file()
+                };
+                if !type_ok {
+                    return ItemFsState {
+                        available: false,
+                        size_bytes: None,
+                        mtime: None,
+                        warning: Some(if item.is_container {
+                            "path is not a directory".to_string()
+                        } else {
+                            "path is not a file".to_string()
+                        }),
+                        resolved_path: Some(candidate),
+                    };
+                }
+                let mtime = metadata
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                    .map(|duration| duration.as_secs() as i64);
+                return ItemFsState {
+                    available: true,
+                    size_bytes: (!item.is_container).then_some(metadata.len() as i64),
+                    mtime,
+                    warning: None,
+                    resolved_path: Some(candidate),
+                };
+            }
+            Err(error) => Some(format!("failed to read metadata: {error}")),
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Some("path not found".to_string())
+        }
+        Err(error) => Some(format!("failed to resolve path: {error}")),
+    };
+
+    ItemFsState {
+        available: false,
+        size_bytes: None,
+        mtime: None,
+        warning,
+        resolved_path: Some(candidate),
     }
 }
 
@@ -409,97 +429,150 @@ pub async fn persist(
         .fetch_one(pool)
         .await?;
 
-    let existing: HashMap<String, i64> =
+    let existing = load_existing_ids(pool).await?;
+    let mut transaction = pool.begin().await?;
+
+    let (path_to_id, created, updated) =
+        persist_items(&mut transaction, &existing, &prepared.items).await?;
+    replace_seasons(&mut transaction, &prepared.items, &path_to_id).await?;
+    let removed = delete_absent(&mut transaction, &existing, &prepared.items).await?;
+
+    let outcome = PersistOutcome {
+        run_id: 0,
+        found: prepared.items.len() as i64,
+        created,
+        updated,
+        removed,
+        expanded: prepared.expanded,
+        warnings: prepared.warnings,
+        errors: 0,
+        message: import_message(prepared.warnings),
+    };
+    let run_id = record_run(&mut transaction, &started_at, json_hash, &outcome).await?;
+    transaction.commit().await?;
+
+    Ok(PersistOutcome { run_id, ..outcome })
+}
+
+async fn load_existing_ids(pool: &SqlitePool) -> Result<HashMap<String, i64>, sqlx::Error> {
+    Ok(
         sqlx::query_as::<_, (String, i64)>("SELECT path, id FROM media")
             .fetch_all(pool)
             .await?
             .into_iter()
-            .collect();
+            .collect(),
+    )
+}
 
-    let mut transaction = pool.begin().await?;
-    let order = depth_order(&prepared.items);
+async fn persist_items(
+    transaction: &mut Transaction<'_, Sqlite>,
+    existing: &HashMap<String, i64>,
+    items: &[PreparedItem],
+) -> Result<(HashMap<String, i64>, i64, i64), sqlx::Error> {
     let mut path_to_id: HashMap<String, i64> = HashMap::new();
     let mut created = 0i64;
     let mut updated = 0i64;
 
-    for index in order {
-        let prepared_item = &prepared.items[index];
+    for index in depth_order(items) {
+        let prepared_item = &items[index];
         let item = &prepared_item.item;
         let parent_id = item
             .parent_path
             .as_deref()
             .and_then(|path| path_to_id.get(path).copied());
 
-        let media_id = if let Some(&existing_id) = existing.get(&item.path) {
-            sqlx::query(
-                "UPDATE media SET title = ?, description = ?, nsfw = ?, rating_url = ?, \
-                 thumbnail_path = ?, banner_path = ?, duration_secs = ?, size_bytes = ?, mtime = ?, \
-                 year = ?, episode_number = ?, season_number = ?, parent_id = ?, is_container = ?, \
-                 available = ?, updated_at = datetime('now') WHERE id = ?",
-            )
-            .bind(&item.title)
-            .bind(&item.description)
-            .bind(i64::from(item.nsfw))
-            .bind(&item.rating_url)
-            .bind(&item.poster_path)
-            .bind(&item.banner_path)
-            .bind(item.duration_secs)
-            .bind(prepared_item.size_bytes)
-            .bind(prepared_item.mtime)
-            .bind(item.year)
-            .bind(item.episode_number)
-            .bind(item.season_number)
-            .bind(parent_id)
-            .bind(i64::from(item.is_container))
-            .bind(i64::from(prepared_item.available))
-            .bind(existing_id)
-            .execute(&mut *transaction)
-            .await?;
+        let existing_id = existing.get(&item.path).copied();
+        let media_id = upsert_item(transaction, existing_id, prepared_item, parent_id).await?;
+        if existing_id.is_some() {
             updated += 1;
-            existing_id
         } else {
-            let result = sqlx::query(
-                "INSERT INTO media (path, title, description, nsfw, rating_url, thumbnail_path, \
-                 banner_path, duration_secs, size_bytes, mtime, year, episode_number, season_number, \
-                 parent_id, is_container, available, created_at, updated_at) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
-                 COALESCE(?, CASE WHEN ? IS NOT NULL \
-                 THEN strftime('%Y-%m-%dT%H:%M:%SZ', ?, 'unixepoch') \
-                 ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END), datetime('now'))",
-            )
-            .bind(&item.path)
-            .bind(&item.title)
-            .bind(&item.description)
-            .bind(i64::from(item.nsfw))
-            .bind(&item.rating_url)
-            .bind(&item.poster_path)
-            .bind(&item.banner_path)
-            .bind(item.duration_secs)
-            .bind(prepared_item.size_bytes)
-            .bind(prepared_item.mtime)
-            .bind(item.year)
-            .bind(item.episode_number)
-            .bind(item.season_number)
-            .bind(parent_id)
-            .bind(i64::from(item.is_container))
-            .bind(i64::from(prepared_item.available))
-            .bind(&item.added_at)
-            .bind(prepared_item.mtime)
-            .bind(prepared_item.mtime)
-            .execute(&mut *transaction)
-            .await?;
             created += 1;
-            result.last_insert_rowid()
-        };
+        }
 
         path_to_id.insert(item.path.clone(), media_id);
-        replace_tags(&mut transaction, media_id, &item.tags).await?;
+        replace_tags(transaction, media_id, &item.tags).await?;
     }
 
-    sqlx::query("DELETE FROM seasons")
-        .execute(&mut *transaction)
+    Ok((path_to_id, created, updated))
+}
+
+async fn upsert_item(
+    transaction: &mut Transaction<'_, Sqlite>,
+    existing_id: Option<i64>,
+    prepared_item: &PreparedItem,
+    parent_id: Option<i64>,
+) -> Result<i64, sqlx::Error> {
+    let item = &prepared_item.item;
+    if let Some(existing_id) = existing_id {
+        sqlx::query(
+            "UPDATE media SET title = ?, description = ?, nsfw = ?, rating_url = ?, \
+             thumbnail_path = ?, banner_path = ?, duration_secs = ?, size_bytes = ?, mtime = ?, \
+             year = ?, episode_number = ?, season_number = ?, parent_id = ?, is_container = ?, \
+             available = ?, updated_at = datetime('now') WHERE id = ?",
+        )
+        .bind(&item.title)
+        .bind(&item.description)
+        .bind(i64::from(item.nsfw))
+        .bind(&item.rating_url)
+        .bind(&item.poster_path)
+        .bind(&item.banner_path)
+        .bind(item.duration_secs)
+        .bind(prepared_item.size_bytes)
+        .bind(prepared_item.mtime)
+        .bind(item.year)
+        .bind(item.episode_number)
+        .bind(item.season_number)
+        .bind(parent_id)
+        .bind(i64::from(item.is_container))
+        .bind(i64::from(prepared_item.available))
+        .bind(existing_id)
+        .execute(&mut **transaction)
         .await?;
-    for prepared_item in &prepared.items {
+        return Ok(existing_id);
+    }
+
+    let result = sqlx::query(
+        "INSERT INTO media (path, title, description, nsfw, rating_url, thumbnail_path, \
+         banner_path, duration_secs, size_bytes, mtime, year, episode_number, season_number, \
+         parent_id, is_container, available, created_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+         COALESCE(?, CASE WHEN ? IS NOT NULL \
+         THEN strftime('%Y-%m-%dT%H:%M:%SZ', ?, 'unixepoch') \
+         ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END), datetime('now'))",
+    )
+    .bind(&item.path)
+    .bind(&item.title)
+    .bind(&item.description)
+    .bind(i64::from(item.nsfw))
+    .bind(&item.rating_url)
+    .bind(&item.poster_path)
+    .bind(&item.banner_path)
+    .bind(item.duration_secs)
+    .bind(prepared_item.size_bytes)
+    .bind(prepared_item.mtime)
+    .bind(item.year)
+    .bind(item.episode_number)
+    .bind(item.season_number)
+    .bind(parent_id)
+    .bind(i64::from(item.is_container))
+    .bind(i64::from(prepared_item.available))
+    .bind(&item.added_at)
+    .bind(prepared_item.mtime)
+    .bind(prepared_item.mtime)
+    .execute(&mut **transaction)
+    .await?;
+    Ok(result.last_insert_rowid())
+}
+
+async fn replace_seasons(
+    transaction: &mut Transaction<'_, Sqlite>,
+    items: &[PreparedItem],
+    path_to_id: &HashMap<String, i64>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM seasons")
+        .execute(&mut **transaction)
+        .await?;
+    for prepared_item in items {
         let item = &prepared_item.item;
         let (Some(parent_path), Some(season_number)) =
             (item.parent_path.as_deref(), item.season_number)
@@ -512,12 +585,18 @@ pub async fn persist(
         sqlx::query("INSERT OR IGNORE INTO seasons (series_id, season_number) VALUES (?, ?)")
             .bind(parent_id)
             .bind(season_number)
-            .execute(&mut *transaction)
+            .execute(&mut **transaction)
             .await?;
     }
+    Ok(())
+}
 
-    let current_paths: HashSet<&str> = prepared
-        .items
+async fn delete_absent(
+    transaction: &mut Transaction<'_, Sqlite>,
+    existing: &HashMap<String, i64>,
+    items: &[PreparedItem],
+) -> Result<i64, sqlx::Error> {
+    let current_paths: HashSet<&str> = items
         .iter()
         .map(|prepared_item| prepared_item.item.path.as_str())
         .collect();
@@ -530,47 +609,36 @@ pub async fn persist(
     for id in absent {
         sqlx::query("DELETE FROM media WHERE id = ?")
             .bind(id)
-            .execute(&mut *transaction)
+            .execute(&mut **transaction)
             .await?;
     }
+    Ok(removed)
+}
 
-    let found = prepared.items.len() as i64;
-    let expanded = prepared.expanded;
-    let warnings = prepared.warnings;
-    let errors = 0i64;
-    let message = import_message(warnings);
+async fn record_run(
+    transaction: &mut Transaction<'_, Sqlite>,
+    started_at: &str,
+    json_hash: &str,
+    outcome: &PersistOutcome,
+) -> Result<i64, sqlx::Error> {
     let result = sqlx::query(
         "INSERT INTO import_runs (started_at, ended_at, json_hash, found, created, updated, removed, \
          warnings, errors, expanded, status, message) \
          VALUES (?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?)",
     )
-    .bind(&started_at)
+    .bind(started_at)
     .bind(json_hash)
-    .bind(found)
-    .bind(created)
-    .bind(updated)
-    .bind(removed)
-    .bind(warnings)
-    .bind(errors)
-    .bind(expanded)
-    .bind(&message)
-    .execute(&mut *transaction)
+    .bind(outcome.found)
+    .bind(outcome.created)
+    .bind(outcome.updated)
+    .bind(outcome.removed)
+    .bind(outcome.warnings)
+    .bind(outcome.errors)
+    .bind(outcome.expanded)
+    .bind(outcome.message.as_deref())
+    .execute(&mut **transaction)
     .await?;
-    let run_id = result.last_insert_rowid();
-
-    transaction.commit().await?;
-
-    Ok(PersistOutcome {
-        run_id,
-        found,
-        created,
-        updated,
-        removed,
-        expanded,
-        warnings,
-        errors,
-        message,
-    })
+    Ok(result.last_insert_rowid())
 }
 
 pub async fn record_error_run(

@@ -6,7 +6,10 @@ use crate::core::error::AppError;
 use crate::state::AppState;
 
 use super::models::ShortsResponse;
-use super::store::{self, MediaRow, NsfwFilter};
+use crate::modules::media::shared::{
+    MEDIA_COLUMNS, MEDIA_FROM, MediaRow, NsfwFilter, apply_nsfw, bad_request, load_tags_for,
+    parse_nsfw,
+};
 
 const DEFAULT_PAGE: i64 = 1;
 const DEFAULT_PAGE_SIZE: i64 = 10;
@@ -22,17 +25,16 @@ pub async fn list_shorts(
     let mut count = QueryBuilder::new(
         "SELECT COUNT(*) FROM media WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
     );
-    store::apply_nsfw(&mut count, query.nsfw);
+    apply_nsfw(&mut count, query.nsfw);
     let total: i64 = count.build_query_scalar().fetch_one(pool).await?;
 
     let offset = (query.page - 1).saturating_mul(query.page_size);
 
     let mut builder = QueryBuilder::new(format!(
         "SELECT {}{} WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
-        store::MEDIA_COLUMNS,
-        store::MEDIA_FROM
+        MEDIA_COLUMNS, MEDIA_FROM
     ));
-    store::apply_nsfw(&mut builder, query.nsfw);
+    apply_nsfw(&mut builder, query.nsfw);
 
     let rows: Vec<MediaRow> = if query.seed.is_some() {
         builder.build_query_as().fetch_all(pool).await?
@@ -62,12 +64,12 @@ pub async fn list_shorts(
     };
 
     let ids: Vec<i64> = page_rows.iter().map(|row| row.id).collect();
-    let mut tags = store::load_tags_for(pool, &ids).await?;
+    let mut tags = load_tags_for(pool, &ids).await?;
     let items = page_rows
         .into_iter()
         .map(|row| {
             let media_tags = tags.remove(&row.id).unwrap_or_default();
-            row.to_summary(media_tags)
+            row.to_summary(media_tags, None)
         })
         .collect::<Vec<_>>();
 
@@ -134,15 +136,6 @@ fn parse_query(params: &[(String, String)]) -> Result<ShortsQuery, AppError> {
     Ok(query)
 }
 
-fn parse_nsfw(value: &str) -> Result<NsfwFilter, AppError> {
-    match value.trim() {
-        "include" => Ok(NsfwFilter::Include),
-        "only" => Ok(NsfwFilter::Only),
-        "exclude" => Ok(NsfwFilter::Exclude),
-        other => Err(bad_request(format!("invalid nsfw {other:?}"))),
-    }
-}
-
 fn parse_i64(name: &str, value: &str) -> Result<i64, AppError> {
     value
         .trim()
@@ -167,10 +160,6 @@ fn seeded_key(seed_hash: u64, id: i64) -> u64 {
     mixed = mixed.wrapping_mul(0x94d0_49bb_1331_11eb);
     mixed ^= mixed >> 31;
     mixed
-}
-
-fn bad_request(message: impl Into<String>) -> AppError {
-    AppError::BadRequest(message.into())
 }
 
 #[cfg(test)]

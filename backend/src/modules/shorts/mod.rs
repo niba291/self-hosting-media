@@ -1,6 +1,5 @@
 mod models;
 mod routes;
-mod store;
 
 #[cfg(test)]
 mod tests;

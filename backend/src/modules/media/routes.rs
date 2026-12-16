@@ -7,9 +7,10 @@ use crate::state::AppState;
 
 use super::models::{
     LibraryFolderItem, LibraryFoldersResponse, MediaDetail, MediaListResponse, MediaSummary,
-    TagItem, TagsResponse,
+    SeasonSummary, TagItem, TagsResponse,
 };
 use super::query;
+use super::shared::parse_id;
 use super::store;
 
 pub async fn list(
@@ -86,15 +87,15 @@ async fn list_impl(
 
     let mut builder = QueryBuilder::new(format!(
         "SELECT {}{} WHERE 1 = 1",
-        store::MEDIA_COLUMNS,
-        store::MEDIA_FROM
+        super::shared::MEDIA_COLUMNS,
+        super::shared::MEDIA_FROM
     ));
     query::apply_filters(&mut builder, filters);
     builder.push(query::order_clause(filters));
     builder.push(" LIMIT ").push_bind(filters.page_size);
     builder.push(" OFFSET ").push_bind(offset);
 
-    let rows: Vec<store::MediaRow> = builder.build_query_as().fetch_all(pool).await?;
+    let rows: Vec<super::shared::MediaRow> = builder.build_query_as().fetch_all(pool).await?;
 
     let ids: Vec<i64> = rows.iter().map(|row| row.id).collect();
     let container_ids: Vec<i64> = rows
@@ -102,7 +103,7 @@ async fn list_impl(
         .filter(|row| row.is_container != 0)
         .map(|row| row.id)
         .collect();
-    let mut tags = store::load_tags_for(pool, &ids).await?;
+    let mut tags = super::shared::load_tags_for(pool, &ids).await?;
     let aggregates = store::load_container_aggregates(pool, &container_ids).await?;
     let items: Vec<MediaSummary> = rows
         .into_iter()
@@ -129,7 +130,7 @@ pub async fn detail(
     Path(raw_id): Path<String>,
 ) -> Result<Json<MediaDetail>, AppError> {
     let id = parse_id(&raw_id)?;
-    Ok(Json(load_detail(state.pool(), id).await?))
+    Ok(Json(store::load_media_detail(state.pool(), id).await?))
 }
 
 pub async fn library_detail(
@@ -137,38 +138,16 @@ pub async fn library_detail(
     Path(raw_id): Path<String>,
 ) -> Result<Json<MediaDetail>, AppError> {
     let id = parse_id(&raw_id)?;
-    Ok(Json(load_detail(state.pool(), id).await?))
+    Ok(Json(store::load_media_detail(state.pool(), id).await?))
 }
 
 pub async fn library_seasons(
     State(state): State<AppState>,
     Path(raw_id): Path<String>,
-) -> Result<Json<Vec<super::models::SeasonSummary>>, AppError> {
+) -> Result<Json<Vec<SeasonSummary>>, AppError> {
     let id = parse_id(&raw_id)?;
-    let pool = state.pool();
-    let detail = load_detail(pool, id).await?;
+    let detail = store::load_media_detail(state.pool(), id).await?;
     Ok(Json(detail.seasons))
-}
-
-async fn load_detail(pool: &sqlx::SqlitePool, id: i64) -> Result<MediaDetail, AppError> {
-    let row = store::fetch_media_row(pool, id)
-        .await?
-        .ok_or_else(|| not_found(id))?;
-    let tags = store::load_tags(pool, id).await?;
-    let episodes = store::fetch_episodes(pool, id).await?;
-    let aggregates = if row.is_container != 0 {
-        store::load_container_aggregates(pool, &[id]).await?
-    } else {
-        std::collections::HashMap::new()
-    };
-    let aggregate = aggregates.get(&id);
-    let seasons = if row.is_container != 0 {
-        store::fetch_seasons(pool, id, episodes.clone()).await?
-    } else {
-        Vec::new()
-    };
-
-    Ok(row.to_detail(tags, episodes, seasons, aggregate))
 }
 
 pub async fn list_tags(State(state): State<AppState>) -> Result<Json<TagsResponse>, AppError> {
@@ -184,18 +163,4 @@ pub async fn list_tags(State(state): State<AppState>) -> Result<Json<TagsRespons
         .collect();
 
     Ok(Json(TagsResponse { items }))
-}
-
-fn parse_id(raw_id: &str) -> Result<i64, AppError> {
-    raw_id
-        .parse::<i64>()
-        .map_err(|_| bad_request(format!("invalid media id {raw_id:?}")))
-}
-
-fn not_found(id: i64) -> AppError {
-    AppError::NotFound(format!("media {id} not found"))
-}
-
-fn bad_request(message: impl Into<String>) -> AppError {
-    AppError::BadRequest(message.into())
 }

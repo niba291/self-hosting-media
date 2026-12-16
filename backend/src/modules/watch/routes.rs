@@ -8,7 +8,10 @@ use crate::core::error::AppError;
 use crate::state::AppState;
 
 use super::models::{ContinueItem, ContinueResponse, WatchStateBody};
-use super::store::{self, NsfwFilter, WatchRow};
+use super::store::{self, WatchRow};
+use crate::modules::media::shared::{
+    MediaRow, NsfwFilter, bad_request, iso8601_utc, load_tags_for, not_found, parse_id, parse_nsfw,
+};
 
 const DEFAULT_LIMIT: i64 = 20;
 const MAX_LIMIT: i64 = 50;
@@ -146,7 +149,7 @@ pub async fn continue_watching(
     candidates.truncate(limit.max(0) as usize);
 
     let ids: Vec<i64> = candidates.iter().map(|row| row.id).collect();
-    let mut tags = store::load_tags_for(pool, &ids).await?;
+    let mut tags = load_tags_for(pool, &ids).await?;
 
     let items: Vec<ContinueItem> = candidates
         .into_iter()
@@ -155,10 +158,10 @@ pub async fn continue_watching(
             let updated_at = row
                 .watch_updated_at
                 .clone()
-                .map(|value| store::iso8601_utc(&value))
+                .map(|value| iso8601_utc(&value))
                 .unwrap_or_default();
             ContinueItem {
-                media: row.to_summary(media_tags),
+                media: row.to_summary(media_tags, None),
                 position_secs: row.watch_position_secs.unwrap_or(0.0),
                 duration_secs: row.watch_duration_secs.unwrap_or(0.0),
                 progress_pct: row.progress_pct(),
@@ -170,7 +173,7 @@ pub async fn continue_watching(
     Ok(Json(ContinueResponse { items }))
 }
 
-fn compare_candidates(left: &store::MediaRow, right: &store::MediaRow) -> std::cmp::Ordering {
+fn compare_candidates(left: &MediaRow, right: &MediaRow) -> std::cmp::Ordering {
     right
         .watch_updated_at
         .clone()
@@ -221,15 +224,6 @@ fn parse_continue_query(params: &[(String, String)]) -> Result<(i64, NsfwFilter)
     Ok((limit, nsfw))
 }
 
-fn parse_nsfw(value: &str) -> Result<NsfwFilter, AppError> {
-    match value.trim() {
-        "include" => Ok(NsfwFilter::Include),
-        "only" => Ok(NsfwFilter::Only),
-        "exclude" => Ok(NsfwFilter::Exclude),
-        other => Err(bad_request(format!("invalid nsfw {other:?}"))),
-    }
-}
-
 fn required_number(object: &serde_json::Map<String, Value>, name: &str) -> Result<f64, AppError> {
     match object.get(name) {
         Some(Value::Number(number)) => number
@@ -258,20 +252,6 @@ fn optional_favorite(object: &serde_json::Map<String, Value>) -> Result<Option<b
         Some(Value::Bool(value)) => Ok(Some(*value)),
         Some(_) => Err(bad_request("favorite must be a boolean")),
     }
-}
-
-fn parse_id(raw_id: &str) -> Result<i64, AppError> {
-    raw_id
-        .parse::<i64>()
-        .map_err(|_| bad_request(format!("invalid media id {raw_id:?}")))
-}
-
-fn not_found(id: i64) -> AppError {
-    AppError::NotFound(format!("media {id} not found"))
-}
-
-fn bad_request(message: impl Into<String>) -> AppError {
-    AppError::BadRequest(message.into())
 }
 
 #[cfg(test)]
