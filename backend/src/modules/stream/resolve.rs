@@ -67,12 +67,9 @@ pub(super) async fn resolve(state: &AppState, id: i64) -> Result<ResolvedMedia, 
         .map(|duration| duration.as_nanos())
         .unwrap_or(0);
 
-    let (path, size, modified_nanos) =
-        super::transcode::served_media(state, &canonical, modified_nanos, metadata.len()).await;
-
     Ok(ResolvedMedia {
-        path,
-        size,
+        path: canonical,
+        size: metadata.len(),
         modified_nanos,
     })
 }
