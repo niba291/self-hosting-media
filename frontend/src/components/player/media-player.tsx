@@ -53,6 +53,11 @@ export function MediaPlayer({ id, watchState, knownDurationSecs, title, autoPlay
 
   const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
     instance.loop = false;
+    instance.bufferOptions = {
+      preferredForwardBufferDuration: 60,
+      minBufferForPlayback: 10,
+      waitsToMinimizeStalling: true,
+    };
     instance.timeUpdateEventInterval = 10;
     if (initialResume > 0) {
       instance.currentTime = initialResume;

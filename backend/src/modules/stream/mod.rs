@@ -18,6 +18,7 @@ use crate::state::AppState;
 use range::RangeSelection;
 
 const CACHE_CONTROL: &str = "private, max-age=86400";
+const STREAM_CHUNK_BYTES: usize = 512 * 1024;
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/{id}/stream", get(stream).head(stream))
@@ -68,7 +69,7 @@ async fn stream(
             let body = if is_head {
                 Body::empty()
             } else {
-                Body::from_stream(ReaderStream::new(file))
+                Body::from_stream(ReaderStream::with_capacity(file, STREAM_CHUNK_BYTES))
             };
             build_response(
                 StatusCode::OK,
@@ -86,7 +87,7 @@ async fn stream(
                 Body::empty()
             } else {
                 let taken = content::seek_and_take(file, byte_range).await?;
-                Body::from_stream(ReaderStream::new(taken))
+                Body::from_stream(ReaderStream::with_capacity(taken, STREAM_CHUNK_BYTES))
             };
             build_response(
                 StatusCode::PARTIAL_CONTENT,
