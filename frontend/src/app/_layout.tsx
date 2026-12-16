@@ -6,7 +6,9 @@ import { StatusBar } from "expo-status-bar";
 
 import { AppPreferencesProvider } from "@/context/app-preferences";
 import { useImportEvents } from "@/hooks/use-import-events";
-import { useState } from "react";
+import { colorScheme } from "nativewind";
+import { useEffect, useState } from "react";
+import { Appearance, Platform } from "react-native";
 
 function ImportEventsWatcher() {
   useImportEvents();
@@ -14,6 +16,18 @@ function ImportEventsWatcher() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS !== "web") {
+      return;
+    }
+    const applyScheme = (scheme: string | null | undefined) => {
+      colorScheme.set(scheme === "dark" ? "dark" : "light");
+    };
+    applyScheme(Appearance.getColorScheme());
+    const subscription = Appearance.addChangeListener(({ colorScheme: scheme }) => applyScheme(scheme));
+    return () => subscription.remove();
+  }, []);
+
   const [queryClient] = useState(
     () =>
       new QueryClient({
