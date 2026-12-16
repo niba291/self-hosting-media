@@ -4,7 +4,7 @@ use sqlx::{FromRow, QueryBuilder, SqlitePool};
 
 use super::models::{MediaDetail, MediaSummary, SeasonSummary, WatchStateBody};
 
-pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.year, media.nsfw, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, media.description, media.path, media.rating_url, media.size_bytes, media.updated_at, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.favorite AS watch_favorite, ws.updated_at AS watch_updated_at";
+pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.year, media.nsfw, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, media.description, media.path, media.rating_url, media.size_bytes, media.mtime, media.updated_at, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.favorite AS watch_favorite, ws.updated_at AS watch_updated_at";
 
 pub const MEDIA_FROM: &str = " FROM media LEFT JOIN media parent ON parent.id = media.parent_id LEFT JOIN watch_state ws ON ws.media_id = media.id";
 
@@ -25,6 +25,7 @@ pub struct MediaRow {
     pub path: String,
     pub rating_url: Option<String>,
     pub size_bytes: Option<i64>,
+    pub mtime: Option<i64>,
     pub updated_at: String,
     pub watch_position_secs: Option<f64>,
     pub watch_duration_secs: Option<f64>,
@@ -49,7 +50,12 @@ impl MediaRow {
         aggregate: Option<&ContainerAggregate>,
     ) -> MediaSummary {
         let is_container = self.is_container != 0;
-        let poster_url = Some(format!("/api/media/{}/thumbnail", self.id));
+        let version = format!(
+            "{}-{}",
+            self.mtime.unwrap_or(0),
+            self.size_bytes.unwrap_or(0)
+        );
+        let poster_url = Some(format!("/api/media/{}/thumbnail?v={version}", self.id));
         let (available, episode_count, season_count, progress_pct, watch_status) = if is_container {
             let agg = aggregate.cloned().unwrap_or(ContainerAggregate {
                 episode_count: 0,
@@ -102,7 +108,7 @@ impl MediaRow {
             description: self.description.clone(),
             thumbnail_url: poster_url.clone(),
             poster_url,
-            backdrop_url: Some(format!("/api/media/{}/banner", self.id)),
+            backdrop_url: Some(format!("/api/media/{}/banner?v={version}", self.id)),
             episode_count,
             season_count,
             tags,

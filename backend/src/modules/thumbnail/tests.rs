@@ -241,7 +241,7 @@ async fn thumbnail_returns_jpeg_and_honours_if_none_match() {
     );
     assert_eq!(
         response.headers().get(header::CACHE_CONTROL).unwrap(),
-        "public, max-age=86400"
+        "public, max-age=300, must-revalidate"
     );
     assert_eq!(
         response
@@ -405,7 +405,7 @@ async fn banner_file_is_preferred_over_generation() {
     );
     assert_eq!(
         response.headers().get(header::CACHE_CONTROL).unwrap(),
-        "public, max-age=86400"
+        "public, max-age=300, must-revalidate"
     );
     let etag = response
         .headers()

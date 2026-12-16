@@ -611,7 +611,7 @@ async fn list_keeps_unavailable_rows_and_can_hide_containers() {
         .find(|item| item["id"] == 1)
         .expect("unavailable item should be listed");
     assert_eq!(unavailable["available"], false);
-    assert_eq!(unavailable["thumbnailUrl"], "/api/media/1/thumbnail");
+    assert_eq!(unavailable["thumbnailUrl"], "/api/media/1/thumbnail?v=0-0");
 
     let (status, body) = app.get("/api/media?includeContainers=false").await;
     assert_eq!(status, StatusCode::OK);
@@ -678,9 +678,9 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert_eq!(body["id"], 10);
     assert_eq!(body["title"], "Show");
     assert_eq!(body["isContainer"], true);
-    assert_eq!(body["thumbnailUrl"], "/api/media/10/thumbnail");
-    assert_eq!(body["posterUrl"], "/api/media/10/thumbnail");
-    assert_eq!(body["backdropUrl"], "/api/media/10/banner");
+    assert_eq!(body["thumbnailUrl"], "/api/media/10/thumbnail?v=0-1234");
+    assert_eq!(body["posterUrl"], "/api/media/10/thumbnail?v=0-1234");
+    assert_eq!(body["backdropUrl"], "/api/media/10/banner?v=0-1234");
     assert_eq!(body["bannerUrl"], "/api/media/10/banner");
     assert_eq!(body["episodeCount"], 3);
     assert_eq!(body["seasonCount"], 1);
@@ -703,7 +703,7 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
         .map(|episode| episode["id"].as_i64().expect("episode id"))
         .collect();
     assert_eq!(episode_ids, vec![11, 13, 12]);
-    assert_eq!(episodes[0]["thumbnailUrl"], "/api/media/11/thumbnail");
+    assert_eq!(episodes[0]["thumbnailUrl"], "/api/media/11/thumbnail?v=0-0");
     assert_eq!(episodes[0]["tags"], json!(["fantasy"]));
     assert!(episodes[0]["watchState"].is_null());
     assert_eq!(episodes[0]["progressPct"], 0.0);
@@ -727,7 +727,7 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     let (status, body) = app.get("/api/media/11").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["bannerUrl"], "/api/media/11/banner");
-    assert_eq!(body["thumbnailUrl"], "/api/media/11/thumbnail");
+    assert_eq!(body["thumbnailUrl"], "/api/media/11/thumbnail?v=0-0");
     assert_eq!(body["episodes"], json!([]));
     assert_eq!(body["watchState"]["positionSecs"], 0.0);
     assert_eq!(body["watchState"]["durationSecs"], Value::Null);
@@ -958,8 +958,8 @@ async fn library_list_returns_only_entities_with_container_aggregates() {
     assert_eq!(show["isContainer"], true);
     assert_eq!(show["episodeCount"], 2);
     assert_eq!(show["seasonCount"], 2);
-    assert_eq!(show["posterUrl"], "/api/media/10/thumbnail");
-    assert_eq!(show["backdropUrl"], "/api/media/10/banner");
+    assert_eq!(show["posterUrl"], "/api/media/10/thumbnail?v=0-0");
+    assert_eq!(show["backdropUrl"], "/api/media/10/banner?v=0-0");
     assert_eq!(show["available"], true);
     assert_eq!(show["progressPct"], 75.0);
     assert_eq!(show["watchStatus"], "watching");

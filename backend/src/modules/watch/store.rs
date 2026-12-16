@@ -4,7 +4,7 @@ use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
 
 use super::models::{MediaSummary, WatchStateBody};
 
-pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.year, media.nsfw, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.updated_at AS watch_updated_at";
+pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.year, media.nsfw, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, media.mtime, media.size_bytes, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.updated_at AS watch_updated_at";
 
 pub const MEDIA_FROM: &str = " FROM media LEFT JOIN media parent ON parent.id = media.parent_id";
 
@@ -28,6 +28,8 @@ pub struct MediaRow {
     pub is_container: i64,
     pub available: i64,
     pub duration_secs: Option<f64>,
+    pub mtime: Option<i64>,
+    pub size_bytes: Option<i64>,
     pub watch_position_secs: Option<f64>,
     pub watch_duration_secs: Option<f64>,
     pub watch_status: Option<String>,
@@ -37,6 +39,11 @@ pub struct MediaRow {
 impl MediaRow {
     pub fn to_summary(&self, tags: Vec<String>) -> MediaSummary {
         let is_container = self.is_container != 0;
+        let version = format!(
+            "{}-{}",
+            self.mtime.unwrap_or(0),
+            self.size_bytes.unwrap_or(0)
+        );
         MediaSummary {
             id: self.id,
             title: self.title.clone(),
@@ -49,9 +56,9 @@ impl MediaRow {
             is_container,
             available: self.available != 0,
             duration_secs: self.duration_secs,
-            thumbnail_url: Some(format!("/api/media/{}/thumbnail", self.id)),
-            poster_url: Some(format!("/api/media/{}/thumbnail", self.id)),
-            backdrop_url: Some(format!("/api/media/{}/banner", self.id)),
+            thumbnail_url: Some(format!("/api/media/{}/thumbnail?v={version}", self.id)),
+            poster_url: Some(format!("/api/media/{}/thumbnail?v={version}", self.id)),
+            backdrop_url: Some(format!("/api/media/{}/banner?v={version}", self.id)),
             episode_count: None,
             season_count: None,
             tags,

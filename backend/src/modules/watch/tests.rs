@@ -646,7 +646,10 @@ async fn continue_watching_includes_only_in_progress_available() {
     let item = &body["items"][0];
     assert_eq!(item["media"]["id"], 1);
     assert_eq!(item["media"]["title"], "In Progress");
-    assert_eq!(item["media"]["thumbnailUrl"], "/api/media/1/thumbnail");
+    assert_eq!(
+        item["media"]["thumbnailUrl"],
+        "/api/media/1/thumbnail?v=0-0"
+    );
     assert_eq!(item["media"]["progressPct"], 50.0);
     assert_eq!(item["media"]["watchStatus"], "watching");
     assert_eq!(item["positionSecs"], 50.0);
@@ -805,7 +808,10 @@ async fn continue_watching_expands_container_to_latest_watching_episode() {
     assert_eq!(item["media"]["parentId"], 10);
     assert_eq!(item["media"]["episodeNumber"], 2);
     assert_eq!(item["media"]["isContainer"], false);
-    assert_eq!(item["media"]["thumbnailUrl"], "/api/media/12/thumbnail");
+    assert_eq!(
+        item["media"]["thumbnailUrl"],
+        "/api/media/12/thumbnail?v=0-0"
+    );
     assert_eq!(item["positionSecs"], 500.0);
     assert_eq!(item["durationSecs"], 1000.0);
     assert_eq!(item["progressPct"], 50.0);

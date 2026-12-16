@@ -264,7 +264,7 @@ async fn shorts_lists_available_shorts_and_videos_in_default_order() {
 
     let first = &body["items"][0];
     assert_eq!(first["durationSecs"], 120.0);
-    assert_eq!(first["thumbnailUrl"], "/api/media/6/thumbnail");
+    assert_eq!(first["thumbnailUrl"], "/api/media/6/thumbnail?v=0-0");
     assert_eq!(first["tags"], json!([]));
 
     let second = &body["items"][2];

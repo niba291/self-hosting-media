@@ -23,7 +23,7 @@ const BANNER_WIDTH: u32 = 1280;
 const BANNER_HEIGHT: u32 = 720;
 const THUMB_WIDTH_MIN: u32 = 64;
 const THUMB_WIDTH_MAX: u32 = 1024;
-const IMAGE_CACHE_CONTROL: &str = "public, max-age=86400";
+const IMAGE_CACHE_CONTROL: &str = "public, max-age=300, must-revalidate";
 const POSTER_FILES: &[&str] = &[
     "poster.jpg",
     "poster.jpeg",
