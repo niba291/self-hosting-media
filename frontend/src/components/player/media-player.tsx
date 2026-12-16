@@ -1,9 +1,10 @@
 import { useEventListener } from "expo";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import { usePutWatchState } from "@/hooks/use-watch-state";
 import {
@@ -19,6 +20,9 @@ export interface MediaPlayerProps {
   knownDurationSecs?: number | null;
   title?: string;
   autoPlay?: boolean;
+  fill?: boolean;
+  muted?: boolean;
+  nativeControls?: boolean;
 }
 
 function isPositiveFinite(value: number | null | undefined): value is number {
@@ -40,7 +44,16 @@ function computeResumePosition(watchState: WatchState, knownDurationSecs?: numbe
   return position;
 }
 
-export function MediaPlayer({ id, watchState, knownDurationSecs, title, autoPlay = false }: MediaPlayerProps) {
+export function MediaPlayer({
+  id,
+  watchState,
+  knownDurationSecs,
+  title,
+  autoPlay = false,
+  fill = false,
+  muted = false,
+  nativeControls = true,
+}: MediaPlayerProps) {
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
   const putMutation = usePutWatchState(id);
 
@@ -50,9 +63,11 @@ export function MediaPlayer({ id, watchState, knownDurationSecs, title, autoPlay
   const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
   const hasPlayedRef = useRef(false);
   const resumeCheckedRef = useRef(false);
+  const videoViewRef = useRef<ComponentRef<typeof VideoView>>(null);
 
   const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
     instance.loop = false;
+    instance.muted = muted;
     instance.bufferOptions = {
       preferredForwardBufferDuration: 60,
       minBufferForPlayback: 10,
@@ -223,13 +238,18 @@ export function MediaPlayer({ id, watchState, knownDurationSecs, title, autoPlay
   const showLoading = (playerStatus === "idle" || playerStatus === "loading") && !playerError;
 
   return (
-    <View className="w-full gap-2">
-      <View className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+    <View className={fill ? "absolute bottom-0 left-0 right-0 top-0" : "w-full gap-2"}>
+      <View
+        className={
+          fill ? "h-full w-full overflow-hidden bg-black" : "aspect-video w-full overflow-hidden rounded-xl bg-black"
+        }
+      >
         <VideoView
+          ref={videoViewRef}
           player={player}
           style={{ width: "100%", height: "100%" }}
-          nativeControls
-          contentFit="contain"
+          nativeControls={nativeControls}
+          contentFit={fill ? "cover" : "contain"}
           surfaceType="surfaceView"
           fullscreenOptions={{ enable: true }}
           onFirstFrameRender={() => setFirstFrameRendered(true)}
@@ -250,6 +270,16 @@ export function MediaPlayer({ id, watchState, knownDurationSecs, title, autoPlay
               </View>
             ) : null}
           </View>
+        ) : null}
+        {fill && !playerError ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={TEXTS.detail.fullscreen}
+            onPress={() => void videoViewRef.current?.enterFullscreen().catch(() => undefined)}
+            className="absolute bottom-4 right-4 h-10 w-10 items-center justify-center rounded-full bg-black/60 active:opacity-80"
+          >
+            <Icon name="fullscreen" size={20} color="#ffffff" />
+          </Pressable>
         ) : null}
         {playerError ? (
           <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-3 bg-neutral-950/85 p-4">

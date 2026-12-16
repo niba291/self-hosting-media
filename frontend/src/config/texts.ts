@@ -159,6 +159,7 @@ export const TEXTS = {
     playFirstEpisode: "Reproducir primer episodio",
     continueEpisode: (label: string) => `Continuar ${label}`,
     playEpisode: (label: string) => `Reproducir ${label}`,
+    fullscreen: "Pantalla completa",
   },
   player: {
     loadingVideo: "Cargando video…",

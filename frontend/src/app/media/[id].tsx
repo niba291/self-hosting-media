@@ -212,7 +212,7 @@ interface MediaDetailInnerProps {
   hidePlayer: boolean;
 }
 
-function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlayer }: MediaDetailInnerProps) {
+function MediaDetailInner({ numericId, onBack, onSelectMedia, hidePlayer }: MediaDetailInnerProps) {
   const detailQuery = useLibraryDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
   const tabSwipe = useHorizontalTabSwipe();
@@ -221,7 +221,6 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
 
-  const [playerStarted, setPlayerStarted] = useState(wantPlay);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [nsfwWarningVisible, setNsfwWarningVisible] = useState(false);
   const [externalError, setExternalError] = useState<string | null>(null);
@@ -336,7 +335,6 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
     detail.watchState.positionSecs > 0 &&
     knownDuration !== null &&
     detail.watchState.positionSecs < knownDuration * 0.95;
-  const verLabel = status === "watched" ? TEXTS.detail.watchAgain : canResume ? TEXTS.detail.continueWatching : TEXTS.detail.watch;
 
   const watchingSeason =
     seasons.find((season) => season.episodes.some((episode) => episode.watchStatus === "watching"))?.seasonNumber ??
@@ -422,19 +420,6 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
       >
         <Icon name="play" size={64} color="#ffffff" />
       </Pressable>
-    ) : !detail.isContainer &&
-      detail.available &&
-      !playerStarted &&
-      !(hidePlayer && detail.parentId !== null) ? (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={verLabel}
-        onPress={() => setPlayerStarted(true)}
-        className="size-18 items-center justify-center rounded-full bg-blue-600 shadow-lg shadow-black/30 active:opacity-80"
-        style={{ paddingLeft: 2 }}
-      >
-        <Icon name="play" size={64} color="#ffffff" />
-      </Pressable>
     ) : null;
 
   return (
@@ -453,6 +438,18 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
               title={detail.title}
               fadeColor={isDark ? "#0a0a0a" : "#fafafa"}
             />
+            {!detail.isContainer && detail.available ? (
+              <MediaPlayer
+                key={detail.id}
+                id={detail.id}
+                watchState={detail.watchState}
+                knownDurationSecs={detail.durationSecs}
+                title={detail.title}
+                autoPlay
+                fill
+                nativeControls={false}
+              />
+            ) : null}
             <View
               className="flex-col items-center gap-2"
               style={{ position: "absolute", right: 16, top: insets.top + 8 }}
@@ -609,24 +606,11 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
               </Card>
             )
           ) : detail.available ? (
-            playerStarted || (hidePlayer && detail.parentId !== null) ? (
-              <MediaPlayer
-                key={detail.id}
-                id={detail.id}
-                watchState={detail.watchState}
-                knownDurationSecs={detail.durationSecs}
-                title={detail.title}
-                autoPlay
-              />
-            ) : (
-              <View className="gap-1.5">
-                {canResume && knownDuration !== null ? (
-                  <Text className="text-center text-xs text-neutral-500 dark:text-neutral-400">
-                    {TEXTS.detail.resumeAt(formatDuration(detail.watchState.positionSecs), formatDuration(knownDuration))}
-                  </Text>
-                ) : null}
-              </View>
-            )
+            canResume && knownDuration !== null ? (
+              <Text className="text-center text-xs text-neutral-500 dark:text-neutral-400">
+                {TEXTS.detail.resumeAt(formatDuration(detail.watchState.positionSecs), formatDuration(knownDuration))}
+              </Text>
+            ) : null
           ) : (
             <Card className="gap-1">
               <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.common.unavailable}</Text>
