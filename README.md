@@ -111,7 +111,7 @@ npm test           # Jest con jest-expo (tests unitarios en __tests__/)
 npx tsc --noEmit   # verificar tipos
 ```
 
-El backend debe ser accesible desde el teléfono (misma LAN/Wi-Fi o Tailscale). En la app: **Inicio** muestra videos y «Continuar viendo», **Biblioteca** permite buscar y filtrar por tag, **Detalle** reproduce con reanudación y acciones de visto/favorito/abandonado, **Shorts** muestra el feed vertical paginado con orden aleatorio estable opcional, y **Ajustes** muestra el estado del servidor, NSFW y preferencias de shorts.
+El backend debe ser accesible desde el teléfono (misma LAN/Wi-Fi o Tailscale). En la app: **Inicio** muestra videos y «Continuar viendo», **Biblioteca** permite buscar y filtrar por tag, **Detalle** reproduce con reanudación y acciones de visto/favorito/abandonado, **Shorts** muestra el feed vertical paginado con orden aleatorio estable opcional, y **Ajustes** muestra el estado del servidor y preferencias de shorts.
 
 ## Desarrollo backend local (sin Docker)
 
