@@ -346,7 +346,7 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
   const firstAvailableEpisode = detail.episodes.find((episode) => episode.available) ?? null;
   const seriesPlayTarget = resumeEpisode ?? firstAvailableEpisode;
   const isFolderContainer =
-    detail.isContainer && (detail.kind === "short" || detail.kind === "video");
+    detail.isContainer;
   const seriesPlayLabel = isFolderContainer
     ? resumeEpisode
       ? TEXTS.detail.continueWatching
@@ -420,7 +420,6 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
               <Text className="text-sm text-neutral-500 dark:text-neutral-400">{episodeLabel(detail)}</Text>
             ) : null}
             <View className="flex-row flex-wrap gap-1.5">
-              <Badge label={TEXTS.kinds[detail.kind]} />
               {detail.year !== null ? <Badge label={formatYear(detail.year)} /> : null}
               {!detail.isContainer && detail.durationSecs !== null ? (
                 <Badge label={formatDuration(detail.durationSecs)} />
@@ -428,7 +427,7 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
               {detail.isContainer ? (
                 <Badge
                   label={
-                    detail.kind === "short" || detail.kind === "video"
+                    detail.episodes.every((episode) => episode.episodeNumber === null)
                       ? `${detail.episodeCount ?? detail.episodes.length} videos`
                       : TEXTS.detail.episodesCount(detail.episodeCount ?? detail.episodes.length)
                   }

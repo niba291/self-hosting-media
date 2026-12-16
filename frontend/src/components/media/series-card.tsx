@@ -26,7 +26,7 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${TEXTS.kinds[item.kind]}: ${item.title}`}
+      accessibilityLabel={item.title}
       onPress={onPress}
       className="overflow-hidden rounded-2xl border border-neutral-200 bg-white active:opacity-90 dark:border-neutral-800 dark:bg-neutral-900"
       style={{ width }}
@@ -53,9 +53,6 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
           </Defs>
           <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
         </Svg>
-        <View className="absolute left-2 top-2 rounded-md bg-neutral-950/70 px-1.5 py-0.5">
-          <Text className="text-[10px] font-semibold text-white">{TEXTS.kinds[item.kind]}</Text>
-        </View>
         {watchLabel ? (
           <View className="absolute right-2 top-2 rounded-md bg-blue-600/90 px-1.5 py-0.5">
             <Text className="text-[10px] font-semibold text-white">{watchLabel}</Text>
@@ -117,9 +114,7 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
             ) : null}
             {item.isContainer ? (
               <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-                {item.kind === "short" || item.kind === "video"
-                  ? `${item.episodeCount ?? 0} videos`
-                  : TEXTS.detail.episodesCount(item.episodeCount ?? 0)}
+                {TEXTS.detail.episodesCount(item.episodeCount ?? 0)}
               </Text>
             ) : null}
             {item.tags.slice(0, 2).map((tag) => (

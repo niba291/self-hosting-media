@@ -20,7 +20,7 @@ pub async fn list_shorts(
     let pool = state.pool();
 
     let mut count = QueryBuilder::new(
-        "SELECT COUNT(*) FROM media WHERE media.kind IN ('short', 'video') AND media.is_container = 0 AND media.available = 1",
+        "SELECT COUNT(*) FROM media WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
     );
     store::apply_nsfw(&mut count, query.nsfw);
     let total: i64 = count.build_query_scalar().fetch_one(pool).await?;
@@ -28,7 +28,7 @@ pub async fn list_shorts(
     let offset = (query.page - 1).saturating_mul(query.page_size);
 
     let mut builder = QueryBuilder::new(format!(
-        "SELECT {}{} WHERE media.kind IN ('short', 'video') AND media.is_container = 0 AND media.available = 1",
+        "SELECT {}{} WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
         store::MEDIA_COLUMNS,
         store::MEDIA_FROM
     ));

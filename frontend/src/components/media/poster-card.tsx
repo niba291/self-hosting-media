@@ -33,9 +33,7 @@ export function PosterCard({
   const posterUri = absoluteMediaUrl(item.posterUrl) ?? mediaThumbnailUrl(item.id);
   const bottomChip =
     showEpisodeCount && item.isContainer && item.episodeCount !== null
-      ? item.kind === "short" || item.kind === "video"
-        ? `${item.episodeCount} videos`
-        : TEXTS.detail.episodesCount(item.episodeCount)
+      ? TEXTS.detail.episodesCount(item.episodeCount)
       : item.durationSecs !== null
         ? formatDuration(item.durationSecs)
         : null;
@@ -43,7 +41,7 @@ export function PosterCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${TEXTS.kinds[item.kind]}: ${item.title}`}
+      accessibilityLabel={item.title}
       onPress={onPress}
       className="gap-1.5 active:opacity-80"
       style={{ width }}
@@ -68,10 +66,6 @@ export function PosterCard({
             <Text className="text-3xl font-bold text-neutral-500 dark:text-neutral-400">{initialOf(item.title)}</Text>
           </View>
         )}
-
-        <View className="absolute left-1.5 top-1.5 rounded-md bg-neutral-950/70 px-1.5 py-0.5">
-          <Text className="text-[10px] font-semibold text-white">{TEXTS.kinds[item.kind]}</Text>
-        </View>
 
         {watchLabel ? (
           <View className="absolute right-1.5 top-1.5 rounded-md bg-blue-600/90 px-1.5 py-0.5">

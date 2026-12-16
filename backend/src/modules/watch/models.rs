@@ -5,7 +5,6 @@ use serde::Serialize;
 pub struct MediaSummary {
     pub id: i64,
     pub title: String,
-    pub kind: String,
     pub year: Option<i64>,
     pub nsfw: bool,
     pub episode_number: Option<i64>,

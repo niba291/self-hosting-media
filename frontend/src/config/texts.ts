@@ -1,4 +1,4 @@
-import type { MediaKind, WatchStatus } from "@/utils/api";
+import type { WatchStatus } from "@/utils/api";
 
 export const TEXTS = {
   tabs: {
@@ -19,12 +19,6 @@ export const TEXTS = {
     tagsLabel: "Etiquetas",
     percentSeen: (pct: number) => `${Math.round(pct)}% visto`,
   },
-  kinds: {
-    movie: "Película",
-    series: "Serie",
-    short: "Short",
-    video: "Video",
-  } satisfies Record<MediaKind, string>,
   watchStatus: {
     none: "Sin ver",
     watching: "Viendo",
@@ -46,11 +40,6 @@ export const TEXTS = {
     scanLibrary: "Escanear biblioteca",
     scanError: "No se pudo iniciar el escaneo.",
     scanDone: "Escaneo completado.",
-    kindAll: "Todos",
-    kindMovies: "Películas",
-    kindSeries: "Series",
-    kindVideos: "Videos",
-    kindShorts: "Shorts",
     foldersLabel: "Carpetas",
     folderAll: "Todas",
     rootFolder: "Raíz",

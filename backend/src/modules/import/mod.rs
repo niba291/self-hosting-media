@@ -189,7 +189,17 @@ async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
             (document, json_hash)
         }
     };
-    let prepared = store::prepare(document, state.library_base()).await;
+    let existing_durations: std::collections::HashMap<String, (Option<i64>, Option<f64>)> =
+        sqlx::query_as::<_, (String, Option<i64>, Option<f64>)>(
+            "SELECT path, mtime, duration_secs FROM media",
+        )
+        .fetch_all(state.pool())
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(path, mtime, duration)| (path, (mtime, duration)))
+        .collect();
+    let prepared = store::prepare(document, state.library_base(), &existing_durations).await;
 
     for prepared_item in &prepared.items {
         if let Some(warning) = &prepared_item.warning {

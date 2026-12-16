@@ -103,6 +103,7 @@ fn flag(value: bool) -> i64 {
     if value { 1 } else { 0 }
 }
 
+#[allow(dead_code)]
 struct Seed {
     id: i64,
     kind: String,
@@ -110,6 +111,7 @@ struct Seed {
     nsfw: bool,
     available: bool,
     is_container: bool,
+    duration_secs: Option<f64>,
     created_at: Option<String>,
 }
 
@@ -122,8 +124,19 @@ impl Seed {
             nsfw: false,
             available: true,
             is_container: false,
+            duration_secs: Some(30.0),
             created_at: None,
         }
+    }
+
+    fn duration(mut self, secs: f64) -> Self {
+        self.duration_secs = Some(secs);
+        self
+    }
+
+    fn without_duration(mut self) -> Self {
+        self.duration_secs = None;
+        self
     }
 
     fn nsfw(mut self) -> Self {
@@ -149,15 +162,15 @@ impl Seed {
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {
     sqlx::query(
-        "INSERT INTO media (id, path, kind, title, nsfw, available, is_container, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
+        "INSERT INTO media (id, path, title, nsfw, available, is_container, duration_secs, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
     )
     .bind(seed.id)
     .bind(format!("{}.mp4", seed.id))
-    .bind(&seed.kind)
     .bind(&seed.title)
     .bind(flag(seed.nsfw))
     .bind(flag(seed.available))
     .bind(flag(seed.is_container))
+    .bind(seed.duration_secs)
     .bind(&seed.created_at)
     .bind(&seed.created_at)
     .execute(pool)
@@ -213,7 +226,9 @@ async fn shorts_lists_available_shorts_and_videos_in_default_order() {
     .await;
     insert_media(
         &app.pool,
-        Seed::new(4, "movie", "A Movie").created("2024-01-04 00:00:00"),
+        Seed::new(4, "movie", "A Movie")
+            .without_duration()
+            .created("2024-01-04 00:00:00"),
     )
     .await;
     insert_media(
@@ -225,7 +240,9 @@ async fn shorts_lists_available_shorts_and_videos_in_default_order() {
     .await;
     insert_media(
         &app.pool,
-        Seed::new(6, "video", "Clip").created("2024-01-06 00:00:00"),
+        Seed::new(6, "video", "Clip")
+            .duration(120.0)
+            .created("2024-01-06 00:00:00"),
     )
     .await;
     insert_media(
@@ -246,7 +263,7 @@ async fn shorts_lists_available_shorts_and_videos_in_default_order() {
     assert_eq!(item_ids(&body), vec![6, 3, 2, 1]);
 
     let first = &body["items"][0];
-    assert_eq!(first["kind"], "video");
+    assert_eq!(first["durationSecs"], 120.0);
     assert_eq!(first["thumbnailUrl"], "/api/media/6/thumbnail");
     assert_eq!(first["tags"], json!([]));
 

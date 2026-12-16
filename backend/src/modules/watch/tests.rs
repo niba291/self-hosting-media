@@ -115,6 +115,7 @@ fn flag(value: bool) -> i64 {
     if value { 1 } else { 0 }
 }
 
+#[allow(dead_code)]
 struct Seed {
     id: i64,
     kind: String,
@@ -168,11 +169,10 @@ impl Seed {
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {
     sqlx::query(
-        "INSERT INTO media (id, path, kind, title, nsfw, episode_number, parent_id, is_container, available, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
+        "INSERT INTO media (id, path, title, nsfw, episode_number, parent_id, is_container, available, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
     )
     .bind(seed.id)
     .bind(format!("{}.mp4", seed.id))
-    .bind(&seed.kind)
     .bind(&seed.title)
     .bind(flag(seed.nsfw))
     .bind(seed.episode_number)

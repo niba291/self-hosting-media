@@ -29,7 +29,6 @@ pub enum SortOrder {
 
 #[derive(Debug, Clone)]
 pub struct MediaFilters {
-    pub kinds: Vec<String>,
     pub tags: Vec<String>,
     pub q: Option<String>,
     pub status: Option<String>,
@@ -49,7 +48,6 @@ pub struct MediaFilters {
 impl Default for MediaFilters {
     fn default() -> Self {
         Self {
-            kinds: Vec::new(),
             tags: Vec::new(),
             q: None,
             status: None,
@@ -73,12 +71,6 @@ pub fn parse(raw: Vec<(String, String)>) -> Result<MediaFilters, AppError> {
 
     for (key, value) in raw {
         match key.as_str() {
-            "kind" => {
-                let kind = parse_kind(&value)?;
-                if !filters.kinds.contains(&kind) {
-                    filters.kinds.push(kind);
-                }
-            }
             "tag" => {
                 let tag = value.trim().to_string();
                 if !tag.is_empty() && !filters.tags.contains(&tag) {
@@ -153,17 +145,6 @@ pub fn parse(raw: Vec<(String, String)>) -> Result<MediaFilters, AppError> {
 }
 
 pub fn apply_filters(builder: &mut QueryBuilder<'_, Sqlite>, filters: &MediaFilters) {
-    if !filters.kinds.is_empty() {
-        builder.push(" AND media.kind IN (");
-        {
-            let mut separated = builder.separated(", ");
-            for kind in &filters.kinds {
-                separated.push_bind(kind.clone());
-            }
-        }
-        builder.push(")");
-    }
-
     if !filters.tags.is_empty() {
         builder.push(
             " AND (SELECT COUNT(DISTINCT t.id) FROM media_tags mt JOIN tags t ON t.id = mt.tag_id WHERE mt.media_id = media.id AND t.name COLLATE NOCASE IN (",
@@ -287,14 +268,6 @@ pub fn order_clause(filters: &MediaFilters) -> String {
     }
 }
 
-pub fn parse_kind(value: &str) -> Result<String, AppError> {
-    let value = value.trim();
-    match value {
-        "movie" | "series" | "short" | "video" => Ok(value.to_string()),
-        other => Err(bad_request(format!("invalid kind {other:?}"))),
-    }
-}
-
 fn parse_status(value: &str) -> Result<String, AppError> {
     let value = value.trim();
     match value {
@@ -385,16 +358,12 @@ mod tests {
     }
 
     #[test]
-    fn deduplicates_repeated_kinds_and_tags() {
+    fn deduplicates_repeated_tags() {
         let filters = parse(vec![
-            ("kind".to_string(), "movie".to_string()),
-            ("kind".to_string(), "movie".to_string()),
-            ("kind".to_string(), "series".to_string()),
             ("tag".to_string(), "drama".to_string()),
             ("tag".to_string(), " drama ".to_string()),
         ])
         .expect("query should parse");
-        assert_eq!(filters.kinds, vec!["movie", "series"]);
         assert_eq!(filters.tags, vec!["drama"]);
     }
 }

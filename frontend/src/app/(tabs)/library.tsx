@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { KindChips } from "@/components/media/kind-chips";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { SeriesCard } from "@/components/media/series-card";
 import { TagChips } from "@/components/media/tag-chips";
@@ -22,7 +21,7 @@ import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useAppPreferences } from "@/context/app-preferences";
 import { useLibraryList, useMediaList, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
-import { ApiError, type MediaKind } from "@/utils/api";
+import { ApiError } from "@/utils/api";
 
 const GRID_GAP = 12;
 const GRID_PADDING = 16;
@@ -35,7 +34,6 @@ export default function LibraryScreen() {
 
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [kind, setKind] = useState<MediaKind | undefined>(undefined);
   const [tag, setTag] = useState<string | undefined>(undefined);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -52,18 +50,16 @@ export default function LibraryScreen() {
 
   const filters = useMemo<LibraryFilters>(
     () => ({
-      kind,
       tag,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
       nsfw: nsfwFilter,
     }),
-    [kind, tag, debouncedQuery, nsfwFilter],
+    [tag, debouncedQuery, nsfwFilter],
   );
 
   const libraryQuery = useLibraryList(filters, tag === undefined);
   const flatQuery = useMediaList(
     {
-      kind,
       tag,
       onlyContainers: true,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
@@ -76,7 +72,6 @@ export default function LibraryScreen() {
   const tabSwipe = useHorizontalTabSwipe();
 
   const hasActiveFilters =
-    kind !== undefined ||
     tag !== undefined ||
     debouncedQuery.length > 0;
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
@@ -105,7 +100,6 @@ export default function LibraryScreen() {
   };
 
   const clearFilters = () => {
-    setKind(undefined);
     setTag(undefined);
     setSearchText("");
     setDebouncedQuery("");
@@ -136,7 +130,6 @@ export default function LibraryScreen() {
         returnKeyType="search"
       />
 
-      <KindChips value={kind} onChange={setKind} />
       <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
     </View>
   );

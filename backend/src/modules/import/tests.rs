@@ -276,24 +276,24 @@ async fn import_creates_catalog_hierarchy_tags_and_artwork() {
         .media_id("Series/Frieren/Season 1/Frieren.S01E01.mkv")
         .await;
     let movie_id = env.media_id("Movies/Dune.2021.mkv").await;
-    let loose_id = env.media_id("Videos/loose.mp4").await;
+    let special_id = env
+        .media_id("Series/Frieren/Season 1/Frieren.S01E00.mkv")
+        .await;
 
-    let (clip_parent, clip_kind, clip_duration, clip_size, clip_mtime, clip_available): (
+    let (clip_parent, clip_duration, clip_size, clip_mtime, clip_available): (
         Option<i64>,
-        String,
         Option<f64>,
         Option<i64>,
         Option<i64>,
         i64,
     ) = sqlx::query_as(
-        "SELECT parent_id, kind, duration_secs, size_bytes, mtime, available FROM media WHERE id = ?",
+        "SELECT parent_id, duration_secs, size_bytes, mtime, available FROM media WHERE id = ?",
     )
     .bind(clip_id)
     .fetch_one(&env.pool)
     .await
     .unwrap();
     assert_eq!(clip_parent, Some(collection_id));
-    assert_eq!(clip_kind, "short");
     assert_eq!(clip_duration, Some(42.5));
     assert_eq!(clip_size, Some(b"clip-bytes".len() as i64));
     assert!(clip_mtime.is_some());
@@ -389,7 +389,7 @@ async fn import_creates_catalog_hierarchy_tags_and_artwork() {
         .map(|item| item["id"].as_i64().unwrap())
         .collect();
     short_ids.sort_unstable();
-    let mut expected_ids = vec![clip_id, loose_id];
+    let mut expected_ids = vec![clip_id, special_id];
     expected_ids.sort_unstable();
     assert_eq!(short_ids, expected_ids);
 
@@ -934,7 +934,7 @@ async fn expand_children_recursive_skips_explicit_nested_containers() {
 }
 
 #[tokio::test]
-async fn expanded_children_inherit_kind_tags_and_build_title() {
+async fn expanded_children_inherit_tags_and_build_title() {
     let env = TestEnv::new().await;
     env.file("Collections/Inherited/My_Clip.Name.mp4", b"clip");
     env.write_json(&json!({
@@ -956,7 +956,6 @@ async fn expanded_children_inherit_kind_tags_and_build_title() {
 
     type ChildRow = (
         String,
-        String,
         Option<i64>,
         i64,
         Option<i64>,
@@ -971,7 +970,6 @@ async fn expanded_children_inherit_kind_tags_and_build_title() {
     );
 
     let (
-        kind,
         title,
         parent,
         is_container,
@@ -985,7 +983,7 @@ async fn expanded_children_inherit_kind_tags_and_build_title() {
         thumbnail_path,
         banner_path,
     ): ChildRow = sqlx::query_as(
-        "SELECT kind, title, parent_id, is_container, season_number, episode_number, year, \
+        "SELECT title, parent_id, is_container, season_number, episode_number, year, \
          duration_secs, description, rating_url, nsfw, thumbnail_path, banner_path \
          FROM media WHERE id = ?",
     )
@@ -994,7 +992,6 @@ async fn expanded_children_inherit_kind_tags_and_build_title() {
     .await
     .unwrap();
 
-    assert_eq!(kind, "short");
     assert_eq!(title, "My Clip Name");
     assert_eq!(parent, Some(parent_id));
     assert_eq!(is_container, 0);
@@ -1047,22 +1044,18 @@ async fn explicit_item_wins_over_expanded_file() {
 
     let alpha_id = env.media_id("Collections/Explicit/alpha.mp4").await;
     let beta_id = env.media_id("Collections/Explicit/beta.mp4").await;
-    let (alpha_kind, alpha_title): (String, String) =
-        sqlx::query_as("SELECT kind, title FROM media WHERE id = ?")
-            .bind(alpha_id)
-            .fetch_one(&env.pool)
-            .await
-            .unwrap();
-    let (beta_kind, beta_title): (String, String) =
-        sqlx::query_as("SELECT kind, title FROM media WHERE id = ?")
-            .bind(beta_id)
-            .fetch_one(&env.pool)
-            .await
-            .unwrap();
-    assert_eq!(alpha_kind, "short");
+    let alpha_title: String = sqlx::query_scalar("SELECT title FROM media WHERE id = ?")
+        .bind(alpha_id)
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    let beta_title: String = sqlx::query_scalar("SELECT title FROM media WHERE id = ?")
+        .bind(beta_id)
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
     assert_eq!(alpha_title, "Custom Alpha");
     assert_eq!(env.tags_of(alpha_id).await, vec!["custom".to_string()]);
-    assert_eq!(beta_kind, "video");
     assert_eq!(beta_title, "beta");
     assert_eq!(env.tags_of(beta_id).await, vec!["root".to_string()]);
 }
@@ -1150,16 +1143,6 @@ async fn invalid_expand_children_leaves_database_untouched() {
                 "path": "Collections/Valid",
                 "kind": "video",
                 "title": "No Container",
-                "expandChildren": "direct"
-            }]
-        }),
-        json!({
-            "version": 1,
-            "items": [{
-                "path": "Collections/Valid",
-                "kind": "series",
-                "title": "Wrong Kind",
-                "isContainer": true,
                 "expandChildren": "direct"
             }]
         }),
@@ -1426,20 +1409,14 @@ async fn containers_expand_recursively_without_expand_children() {
 
     let (status, body) = env.post("/api/import").await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["found"], 4);
-    assert_eq!(body["created"], 4);
-    assert_eq!(body["expanded"], 2);
+    assert_eq!(body["found"], 5);
+    assert_eq!(body["created"], 5);
+    assert_eq!(body["expanded"], 3);
     assert_eq!(body["warnings"], 0);
 
     env.media_id("folders/game-h/top.mp4").await;
     env.media_id("folders/game-h/sub/deep.mp4").await;
-
-    let series_child_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE path = ?")
-        .bind("Series/Show/episode.mkv")
-        .fetch_one(&env.pool)
-        .await
-        .unwrap();
-    assert_eq!(series_child_count, 0);
+    env.media_id("Series/Show/episode.mkv").await;
 }
 
 #[tokio::test]

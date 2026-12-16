@@ -95,7 +95,6 @@ fn container_item(root: &Path, directory: &Path) -> LibraryItem {
 
     LibraryItem {
         path: path_to_slash(directory),
-        kind: "video".to_string(),
         title,
         is_container: true,
         expand_children: None,
@@ -169,7 +168,6 @@ mod tests {
         );
 
         let kiriko = &document.items[2];
-        assert_eq!(kiriko.kind, "video");
         assert!(kiriko.is_container);
         assert_eq!(kiriko.title, "kiriko");
         assert_eq!(

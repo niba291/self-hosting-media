@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
@@ -37,7 +37,11 @@ pub struct PersistOutcome {
     pub message: Option<String>,
 }
 
-pub async fn prepare(document: LibraryDocument, base: &Path) -> PreparedImport {
+pub async fn prepare(
+    document: LibraryDocument,
+    base: &Path,
+    existing_durations: &HashMap<String, (Option<i64>, Option<f64>)>,
+) -> PreparedImport {
     let root = tokio::fs::canonicalize(base).await.ok();
     let mut source_items = document.items;
     let mut warnings = 0i64;
@@ -50,11 +54,12 @@ pub async fn prepare(document: LibraryDocument, base: &Path) -> PreparedImport {
     }
 
     let mut items = Vec::with_capacity(source_items.len());
-    for item in source_items {
+    for mut item in source_items {
         let mut available = false;
         let mut size_bytes = None;
         let mut mtime = None;
         let mut warning = None;
+        let mut resolved_path: Option<PathBuf> = None;
 
         match &root {
             None => {
@@ -62,6 +67,7 @@ pub async fn prepare(document: LibraryDocument, base: &Path) -> PreparedImport {
             }
             Some(root) => {
                 let candidate = root.join(&item.path);
+                resolved_path = Some(candidate.clone());
                 match tokio::fs::canonicalize(&candidate).await {
                     Ok(canonical) => match tokio::fs::metadata(&canonical).await {
                         Ok(metadata) => {
@@ -102,6 +108,17 @@ pub async fn prepare(document: LibraryDocument, base: &Path) -> PreparedImport {
             }
         }
 
+        if available && !item.is_container && item.duration_secs.is_none() {
+            if let Some((existing_mtime, existing_duration)) = existing_durations.get(&item.path)
+                && *existing_mtime == mtime
+                && existing_duration.is_some()
+            {
+                item.duration_secs = *existing_duration;
+            } else if let Some(path) = &resolved_path {
+                item.duration_secs = probe_duration(path).await;
+            }
+        }
+
         if warning.is_some() {
             warnings += 1;
         }
@@ -122,6 +139,34 @@ pub async fn prepare(document: LibraryDocument, base: &Path) -> PreparedImport {
     }
 }
 
+async fn probe_duration(path: &Path) -> Option<f64> {
+    let output = tokio::time::timeout(
+        Duration::from_secs(10),
+        tokio::process::Command::new("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "csv=p=0",
+            ])
+            .arg(path)
+            .output(),
+    )
+    .await
+    .ok()?
+    .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|duration| duration.is_finite() && *duration >= 0.0)
+}
+
 struct ExpansionOutcome {
     expanded: i64,
     warnings: i64,
@@ -134,22 +179,23 @@ async fn expand_children(items: &mut Vec<LibraryItem>, root: &Path) -> Expansion
         .filter(|item| item.is_container)
         .map(|item| item.path.clone())
         .collect();
-    let jobs: Vec<(String, String, Vec<String>, ExpandMode)> = items
+    let parents_with_explicit_children: HashSet<&str> = items
+        .iter()
+        .filter(|item| !item.is_container)
+        .filter_map(|item| item.parent_path.as_deref())
+        .collect();
+    let jobs: Vec<(String, Vec<String>, ExpandMode)> = items
         .iter()
         .filter_map(|item| {
             let mode = item.expand_children.or_else(|| {
-                if item.is_container && (item.kind == "short" || item.kind == "video") {
+                if item.is_container && !parents_with_explicit_children.contains(item.path.as_str())
+                {
                     Some(ExpandMode::Recursive)
                 } else {
                     None
                 }
             })?;
-            Some((
-                item.path.clone(),
-                item.kind.clone(),
-                item.tags.clone(),
-                mode,
-            ))
+            Some((item.path.clone(), item.tags.clone(), mode))
         })
         .collect();
 
@@ -157,7 +203,7 @@ async fn expand_children(items: &mut Vec<LibraryItem>, root: &Path) -> Expansion
     let mut generated = Vec::new();
     let mut warnings = 0i64;
 
-    for (container_path, kind, tags, mode) in jobs {
+    for (container_path, tags, mode) in jobs {
         let (children, unreadable) =
             scan_container(root, &container_path, mode, &explicit_containers).await;
         if unreadable {
@@ -170,7 +216,6 @@ async fn expand_children(items: &mut Vec<LibraryItem>, root: &Path) -> Expansion
             generated.push(LibraryItem {
                 title: child_title(&child_path),
                 path: child_path,
-                kind: kind.clone(),
                 is_container: false,
                 expand_children: None,
                 parent_path: Some(container_path.clone()),
@@ -375,12 +420,11 @@ pub async fn persist(
 
         let media_id = if let Some(&existing_id) = existing.get(&item.path) {
             sqlx::query(
-                "UPDATE media SET kind = ?, title = ?, description = ?, nsfw = ?, rating_url = ?, \
+                "UPDATE media SET title = ?, description = ?, nsfw = ?, rating_url = ?, \
                  thumbnail_path = ?, banner_path = ?, duration_secs = ?, size_bytes = ?, mtime = ?, \
                  year = ?, episode_number = ?, season_number = ?, parent_id = ?, is_container = ?, \
                  available = ?, updated_at = datetime('now') WHERE id = ?",
             )
-            .bind(&item.kind)
             .bind(&item.title)
             .bind(&item.description)
             .bind(i64::from(item.nsfw))
@@ -403,16 +447,15 @@ pub async fn persist(
             existing_id
         } else {
             let result = sqlx::query(
-                "INSERT INTO media (path, kind, title, description, nsfw, rating_url, thumbnail_path, \
+                "INSERT INTO media (path, title, description, nsfw, rating_url, thumbnail_path, \
                  banner_path, duration_secs, size_bytes, mtime, year, episode_number, season_number, \
                  parent_id, is_container, available, created_at, updated_at) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
                  COALESCE(?, CASE WHEN ? IS NOT NULL \
                  THEN strftime('%Y-%m-%dT%H:%M:%SZ', ?, 'unixepoch') \
                  ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END), datetime('now'))",
             )
             .bind(&item.path)
-            .bind(&item.kind)
             .bind(&item.title)
             .bind(&item.description)
             .bind(i64::from(item.nsfw))

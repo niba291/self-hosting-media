@@ -1,7 +1,6 @@
 CREATE TABLE media (
   id             INTEGER PRIMARY KEY,
   path           TEXT NOT NULL UNIQUE,
-  kind           TEXT NOT NULL CHECK (kind IN ('movie','series','short','video')),
   title          TEXT NOT NULL,
   description    TEXT,
   nsfw           INTEGER NOT NULL DEFAULT 0,
@@ -21,7 +20,6 @@ CREATE TABLE media (
   updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE INDEX media_kind_idx   ON media(kind);
 CREATE INDEX media_parent_idx ON media(parent_id);
 CREATE INDEX media_season_idx ON media(parent_id, season_number, episode_number);
 

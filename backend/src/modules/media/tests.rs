@@ -107,6 +107,7 @@ fn flag(value: bool) -> i64 {
     if value { 1 } else { 0 }
 }
 
+#[allow(dead_code)]
 struct Seed {
     id: i64,
     path: String,
@@ -218,11 +219,10 @@ impl Seed {
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {
     sqlx::query(
-        "INSERT INTO media (id, path, kind, title, description, nsfw, year, episode_number, season_number, parent_id, is_container, available, duration_secs, size_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
+        "INSERT INTO media (id, path, title, description, nsfw, year, episode_number, season_number, parent_id, is_container, available, duration_secs, size_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
     )
     .bind(seed.id)
     .bind(&seed.path)
-    .bind(&seed.kind)
     .bind(&seed.title)
     .bind(&seed.description)
     .bind(flag(seed.nsfw))
@@ -308,7 +308,7 @@ fn sorted_ids(value: &Value) -> Vec<i64> {
 }
 
 #[tokio::test]
-async fn list_filters_by_kind_tag_query_and_nsfw() {
+async fn list_filters_by_tag_query_and_nsfw() {
     let app = TestApp::new().await;
     insert_media(
         &app.pool,
@@ -346,23 +346,19 @@ async fn list_filters_by_kind_tag_query_and_nsfw() {
     attach_tag(&app.pool, 3, 2).await;
     attach_tag(&app.pool, 4, 2).await;
 
-    let (status, body) = app
-        .get("/api/media?kind=movie&kind=series&tag=fantasy&q=FANTASY")
-        .await;
+    let (status, body) = app.get("/api/media?tag=fantasy&q=FANTASY").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 2);
     assert_eq!(sorted_ids(&body), vec![1, 2]);
 
     let (status, body) = app
-        .get("/api/media?kind=movie&kind=series&tag=fantasy&q=fantasy&nsfw=include")
+        .get("/api/media?tag=fantasy&q=fantasy&nsfw=include")
         .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 3);
     assert_eq!(sorted_ids(&body), vec![1, 2, 3]);
 
-    let (status, body) = app
-        .get("/api/media?kind=movie&tag=fantasy&q=fantasy&nsfw=only")
-        .await;
+    let (status, body) = app.get("/api/media?tag=fantasy&q=fantasy&nsfw=only").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 1);
     assert_eq!(sorted_ids(&body), vec![3]);
@@ -502,7 +498,6 @@ async fn list_orders_by_title_year_added_and_last_watched() {
 async fn list_rejects_invalid_filter_values() {
     let app = TestApp::new().await;
     for uri in [
-        "/api/media?kind=book",
         "/api/media?status=paused",
         "/api/media?nsfw=maybe",
         "/api/media?sort=rating",
@@ -682,7 +677,6 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["id"], 10);
     assert_eq!(body["title"], "Show");
-    assert_eq!(body["kind"], "series");
     assert_eq!(body["isContainer"], true);
     assert_eq!(body["thumbnailUrl"], "/api/media/10/thumbnail");
     assert_eq!(body["posterUrl"], "/api/media/10/thumbnail");
@@ -756,7 +750,7 @@ async fn detail_returns_404_and_invalid_id_returns_400() {
 }
 
 #[tokio::test]
-async fn library_includes_shorts_and_videos() {
+async fn library_includes_all_top_level_entities() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(1, "movie", "Movie")).await;
     insert_media(&app.pool, Seed::new(2, "short", "Clip")).await;
@@ -768,22 +762,6 @@ async fn library_includes_shorts_and_videos() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 4);
     assert_eq!(sorted_ids(&body), vec![1, 2, 3, 10]);
-
-    let (status, body) = app.get("/api/library?kind=video").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(sorted_ids(&body), vec![3]);
-
-    let (status, body) = app.get("/api/library?kind=short").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(sorted_ids(&body), vec![2]);
-
-    let (status, body) = app.get("/api/media?kind=short").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(sorted_ids(&body), vec![2]);
-
-    let (status, body) = app.get("/api/media?kind=video").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(sorted_ids(&body), vec![3]);
 }
 
 #[tokio::test]
@@ -994,10 +972,6 @@ async fn library_list_returns_only_entities_with_container_aggregates() {
         .expect("movie should be listed");
     assert_eq!(movie["episodeCount"], Value::Null);
     assert_eq!(movie["seasonCount"], Value::Null);
-
-    let (status, body) = app.get("/api/library?kind=series").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(sorted_ids(&body), vec![10]);
 }
 
 #[tokio::test]

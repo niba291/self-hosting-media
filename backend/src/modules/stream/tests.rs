@@ -70,13 +70,11 @@ impl TestEnv {
     }
 
     async fn insert(&self, id: i64, path: &str, is_container: bool, available: bool) {
-        let kind = if is_container { "series" } else { "movie" };
         sqlx::query(
-            "INSERT INTO media (id, path, kind, title, is_container, available) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO media (id, path, title, is_container, available) VALUES (?, ?, ?, ?, ?)",
         )
         .bind(id)
         .bind(path)
-        .bind(kind)
         .bind("Test")
         .bind(i64::from(is_container))
         .bind(i64::from(available))

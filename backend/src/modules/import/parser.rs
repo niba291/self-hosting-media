@@ -22,7 +22,6 @@ pub enum ExpandMode {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LibraryItem {
     pub path: String,
-    pub kind: String,
     pub title: String,
     pub is_container: bool,
     pub expand_children: Option<ExpandMode>,
@@ -50,7 +49,6 @@ struct RawDocument {
 #[serde(rename_all = "camelCase")]
 struct RawItem {
     path: Option<String>,
-    kind: Option<String>,
     title: Option<String>,
     is_container: Option<bool>,
     expand_children: Option<String>,
@@ -110,16 +108,6 @@ fn parse_item(raw: RawItem, index: usize) -> Result<LibraryItem, AppError> {
         .ok_or_else(|| bad_request(format!("item {index}: path is required")))?;
     validate_path(&path, &format!("item {index} path"))?;
 
-    let kind = raw
-        .kind
-        .ok_or_else(|| bad_request(format!("item {index}: kind is required")))?;
-    let kind = match kind.trim() {
-        "movie" | "series" | "short" | "video" => kind.trim().to_string(),
-        other => {
-            return Err(bad_request(format!("item {index}: unknown kind {other:?}")));
-        }
-    };
-
     let title = raw
         .title
         .ok_or_else(|| bad_request(format!("item {index}: title is required")))?;
@@ -154,11 +142,6 @@ fn parse_item(raw: RawItem, index: usize) -> Result<LibraryItem, AppError> {
             if !is_container {
                 return Err(bad_request(format!(
                     "item {index}: expandChildren requires isContainer=true"
-                )));
-            }
-            if kind != "short" && kind != "video" {
-                return Err(bad_request(format!(
-                    "item {index}: expandChildren requires kind short or video"
                 )));
             }
             Some(mode)
@@ -237,7 +220,6 @@ fn parse_item(raw: RawItem, index: usize) -> Result<LibraryItem, AppError> {
 
     Ok(LibraryItem {
         path,
-        kind,
         title: title.to_string(),
         is_container,
         expand_children,
@@ -554,10 +536,6 @@ mod tests {
     #[test]
     fn rejects_invalid_fields() {
         for value in [
-            json!({
-                "version": 1,
-                "items": [{ "path": "a.mp4", "kind": "book", "title": "A" }]
-            }),
             json!({
                 "version": 1,
                 "items": [{ "path": "a.mp4", "kind": "movie", "title": "  " }]

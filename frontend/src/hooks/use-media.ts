@@ -12,7 +12,6 @@ import {
   listMedia,
   scan,
   type ContinueWatchingResponse,
-  type MediaKind,
   type NsfwFilter,
 } from "@/utils/api";
 
@@ -20,7 +19,6 @@ export const MEDIA_PAGE_SIZE = 40;
 export const CONTINUE_WATCHING_LIMIT = 20;
 
 export interface MediaFilters {
-  kind?: MediaKind;
   tag?: string;
   onlyContainers?: boolean;
   includeContainers?: boolean;
@@ -46,7 +44,6 @@ export function useMediaList(filters: MediaFilters, enabled = true) {
 }
 
 export interface LibraryFilters {
-  kind?: MediaKind;
   tag?: string;
   folder?: string;
   q?: string;

@@ -1,7 +1,6 @@
 import { API_URL } from "@/config/env";
 import { TEXTS } from "@/config/texts";
 
-export type MediaKind = "movie" | "series" | "short" | "video";
 export type WatchStatus = "none" | "watching" | "watched" | "dropped";
 export type NsfwFilter = "include" | "only" | "exclude";
 export type MediaSort = "title" | "added" | "year" | "lastWatched";
@@ -24,7 +23,6 @@ export interface WatchState {
 export interface MediaSummary {
   id: number;
   title: string;
-  kind: MediaKind;
   year: number | null;
   nsfw: boolean;
   episodeNumber: number | null;
@@ -135,7 +133,6 @@ export interface TagList {
 export interface UpdateMediaInput {
   title?: string;
   description?: string;
-  kind?: MediaKind;
   nsfw?: boolean;
   ratingUrl?: string;
   tags?: string[];
@@ -149,7 +146,6 @@ export interface WatchStatePatch {
 }
 
 export interface ListMediaParams {
-  kind?: MediaKind | MediaKind[];
   tag?: string | string[];
   /** Folder category key (e.g. `folders/series`; `__root__` for loose root files). */
   folder?: string;
@@ -310,7 +306,6 @@ export function getHealth(options?: RequestOptions): Promise<HealthResponse> {
 
 export function listMedia(params: ListMediaParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({
-    kind: params.kind,
     tag: params.tag,
     folder: params.folder,
     q: params.q,
@@ -338,7 +333,6 @@ export type ListLibraryParams = Omit<ListMediaParams, "topLevel" | "parentId" | 
 /** Library of top-level entities (movies, series, shorts, videos) — never episodes. */
 export function listLibrary(params: ListLibraryParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({
-    kind: params.kind,
     tag: params.tag,
     folder: params.folder,
     q: params.q,

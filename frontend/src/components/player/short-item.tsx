@@ -342,7 +342,7 @@ export function ShortItem({
   onEnded,
 }: ShortItemProps) {
   const showPlayer = isInWindow && item.available;
-  const badges: string[] = [TEXTS.kinds.short];
+  const badges: string[] = [TEXTS.shorts.title];
   if (item.durationSecs !== null) {
     badges.push(formatClock(item.durationSecs));
   }

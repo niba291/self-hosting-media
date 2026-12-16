@@ -4,7 +4,7 @@ use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
 
 use super::models::{MediaSummary, WatchStateBody};
 
-pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.kind, media.year, media.nsfw, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.updated_at AS watch_updated_at";
+pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.year, media.nsfw, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.updated_at AS watch_updated_at";
 
 pub const MEDIA_FROM: &str = " FROM media LEFT JOIN media parent ON parent.id = media.parent_id";
 
@@ -19,7 +19,6 @@ pub enum NsfwFilter {
 pub struct MediaRow {
     pub id: i64,
     pub title: String,
-    pub kind: String,
     pub year: Option<i64>,
     pub nsfw: i64,
     pub episode_number: Option<i64>,
@@ -41,7 +40,6 @@ impl MediaRow {
         MediaSummary {
             id: self.id,
             title: self.title.clone(),
-            kind: self.kind.clone(),
             year: self.year,
             nsfw: self.nsfw != 0,
             episode_number: self.episode_number,
