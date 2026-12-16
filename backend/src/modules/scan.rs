@@ -83,10 +83,15 @@ fn container_item(root: &Path, directory: &Path) -> LibraryItem {
             _ => None,
         })
         .collect();
-    let title = segments
+    let raw_title = segments
         .last()
         .cloned()
         .unwrap_or_else(|| directory.to_string_lossy().into_owned());
+    let title = prettify_segment(&raw_title);
+    let tags: Vec<String> = segments
+        .iter()
+        .map(|segment| prettify_segment(segment))
+        .collect();
     let parent_path = if segments.len() > 1 {
         directory.parent().map(path_to_slash)
     } else {
@@ -106,10 +111,23 @@ fn container_item(root: &Path, directory: &Path) -> LibraryItem {
         description: None,
         rating_url: None,
         nsfw: false,
-        tags: segments,
+        tags,
         poster_path: None,
         banner_path: None,
         added_at: None,
+    }
+}
+
+fn prettify_segment(segment: &str) -> String {
+    let cleaned = segment
+        .split(['_', '.'])
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    if cleaned.is_empty() {
+        segment.to_string()
+    } else {
+        cleaned
     }
 }
 
@@ -145,6 +163,7 @@ mod tests {
     async fn generates_containers_from_subdirectories_only() {
         let root = temp_root("tree");
         std::fs::create_dir_all(root.join("overwatch/kiriko")).unwrap();
+        std::fs::create_dir_all(root.join("neo_genesis_evangelion")).unwrap();
         std::fs::create_dir_all(root.join("game-h")).unwrap();
         std::fs::create_dir_all(root.join(".hidden")).unwrap();
         std::fs::create_dir_all(root.join("@eaDir")).unwrap();
@@ -162,12 +181,21 @@ mod tests {
             paths,
             vec![
                 format!("{root_text}/game-h"),
+                format!("{root_text}/neo_genesis_evangelion"),
                 format!("{root_text}/overwatch"),
                 format!("{root_text}/overwatch/kiriko"),
             ]
         );
 
-        let kiriko = &document.items[2];
+        let neo = document
+            .items
+            .iter()
+            .find(|item| item.path.ends_with("neo_genesis_evangelion"))
+            .expect("neo container");
+        assert_eq!(neo.title, "neo genesis evangelion");
+        assert_eq!(neo.tags, vec!["neo genesis evangelion".to_string()]);
+
+        let kiriko = &document.items[3];
         assert!(kiriko.is_container);
         assert_eq!(kiriko.title, "kiriko");
         assert_eq!(

@@ -530,7 +530,7 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
             ) : null}
           </View>
 
-          <View className="gap-2">
+          <View className="-mt-2 gap-2">
             <View className="flex-row items-start gap-3">
               <View className="flex-1 gap-1">
                 {parentId !== null && detail.parentTitle ? (
@@ -582,6 +582,23 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
                 <Text className="text-xs text-neutral-500 dark:text-neutral-400">{TEXTS.common.percentSeen(progress)}</Text>
               </View>
             ) : null}
+            {detail.tags.length > 0 ? (
+              <View className="gap-2">
+                <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                  {TEXTS.common.tagsLabel}
+                </Text>
+                <View className="flex-row flex-wrap gap-1.5">
+                  {detail.tags.map((tag) => (
+                    <View
+                      key={tag}
+                      className="rounded-full border border-neutral-300 px-3 py-1.5 dark:border-neutral-700"
+                    >
+                      <Text className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{tag}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
           </View>
 
           {hidePlayer && detail.parentId === null && detail.isContainer ? null : detail.isContainer ? (
@@ -625,24 +642,6 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
               {detail.description ?? TEXTS.detail.noDescription}
             </Text>
           </View>
-
-          {detail.tags.length > 0 ? (
-            <View className="gap-2">
-              <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                {TEXTS.common.tagsLabel}
-              </Text>
-              <View className="flex-row flex-wrap gap-1.5">
-                {detail.tags.map((tag) => (
-                  <View
-                    key={tag}
-                    className="rounded-full border border-neutral-300 px-3 py-1.5 dark:border-neutral-700"
-                  >
-                    <Text className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{tag}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          ) : null}
 
           {detail.ratingUrl ? (
             <View className="gap-2">
