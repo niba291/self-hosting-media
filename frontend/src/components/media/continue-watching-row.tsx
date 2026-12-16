@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { TEXTS } from "@/config/texts";
 import { absoluteMediaUrl, mediaThumbnailUrl, type ContinueWatchingItem } from "@/utils/api";
 
@@ -36,13 +37,14 @@ function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
   const [failedId, setFailedId] = useState<number | null>(null);
   const progress = Math.min(100, Math.max(0, item.progressPct));
   const showImage = item.media.available && failedId !== item.media.id;
+  const gradientId = `continuefade-${item.media.id}`;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={TEXTS.continueWatching.itemA11y(item.media.title)}
       onPress={onPress ? () => onPress(item.media.id) : undefined}
-      className="gap-1.5 active:opacity-80"
+      className="active:opacity-80"
       style={{ width: CARD_WIDTH }}
     >
       <View
@@ -66,13 +68,25 @@ function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
             </Text>
           </View>
         )}
+        <Svg style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="none">
+          <Defs>
+            <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0.55" stopColor="#000000" stopOpacity="0" />
+              <Stop offset="1" stopColor="#000000" stopOpacity="0.85" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
+        </Svg>
+        <Text
+          numberOfLines={2}
+          className="absolute bottom-4 left-4 right-4 text-xs font-semibold text-white"
+        >
+          {item.media.title}
+        </Text>
         <View className="absolute bottom-0 left-0 right-0 h-1 bg-neutral-950/50">
           <View className="h-1 bg-blue-500" style={{ width: `${progress}%` }} />
         </View>
       </View>
-      <Text numberOfLines={2} className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
-        {item.media.title}
-      </Text>
     </Pressable>
   );
 }

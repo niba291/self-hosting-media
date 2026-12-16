@@ -108,7 +108,7 @@ export default function LibraryScreen() {
   const header = (
     <View className="gap-3 pb-1">
       <View className="flex-row items-center justify-between gap-2">
-        <View className="flex-row items-center gap-2">
+        <View className="flex-row items-center gap-2 pt-4">
           <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.library.title}</Text>
           {mediaQuery.total > 0 ? (
             <Text className="text-xs text-neutral-500 dark:text-neutral-400">{totalLabel}</Text>

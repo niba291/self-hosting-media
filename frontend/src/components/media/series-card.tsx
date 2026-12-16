@@ -54,7 +54,7 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
           <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
         </Svg>
         {watchLabel ? (
-          <View className="absolute right-2 top-2 rounded-md bg-blue-600/90 px-1.5 py-0.5">
+          <View className="absolute right-3 top-3 rounded-md bg-blue-600/90 px-1.5 py-0.5">
             <Text className="text-[10px] font-semibold text-white">{watchLabel}</Text>
           </View>
         ) : null}
@@ -117,15 +117,19 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
                 {TEXTS.detail.episodesCount(item.episodeCount ?? 0)}
               </Text>
             ) : null}
-            {item.tags.slice(0, 2).map((tag) => (
-              <View key={tag} className="rounded-full bg-neutral-200 px-1.5 py-0.5 dark:bg-neutral-800">
-                <Text className="text-[10px] font-medium text-neutral-700 dark:text-neutral-200">{tag}</Text>
-              </View>
-            ))}
+            {!item.isContainer
+              ? item.tags.slice(0, 2).map((tag) => (
+                  <View key={tag} className="rounded-full bg-neutral-200 px-1.5 py-0.5 dark:bg-neutral-800">
+                    <Text className="text-[10px] font-medium text-neutral-700 dark:text-neutral-200">{tag}</Text>
+                  </View>
+                ))
+              : null}
           </View>
-          <Text numberOfLines={3} className="text-xs leading-4 text-neutral-600 dark:text-neutral-300">
-            {item.description ?? TEXTS.detail.noDescription}
-          </Text>
+          {!item.isContainer ? (
+            <Text numberOfLines={3} className="text-xs leading-4 text-neutral-600 dark:text-neutral-300">
+              {item.description ?? TEXTS.detail.noDescription}
+            </Text>
+          ) : null}
         </View>
       </View>
     </Pressable>

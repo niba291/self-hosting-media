@@ -1,19 +1,16 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { TEXTS } from "@/config/texts";
 import { absoluteMediaUrl, mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
-import { cn } from "@/utils/cn";
-import { formatDuration, formatYear } from "@/utils/format";
+import { formatDuration } from "@/utils/format";
 
 export interface PosterCardProps {
   item: MediaSummary;
   width: number;
   revealNsfw?: boolean;
   onPress?: () => void;
-  /** Library grid only: show the year line under the title. */
-  showYear?: boolean;
-  /** Library grid only: container cards show episode count instead of duration. */
   showEpisodeCount?: boolean;
 }
 
@@ -22,7 +19,6 @@ export function PosterCard({
   width,
   revealNsfw = false,
   onPress,
-  showYear = false,
   showEpisodeCount = false,
 }: PosterCardProps) {
   const [failedId, setFailedId] = useState<number | null>(null);
@@ -30,6 +26,7 @@ export function PosterCard({
   const showImage = item.available && failedId !== item.id;
   const progress = Math.min(100, Math.max(0, item.progressPct));
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
+  const gradientId = `posterfade-${item.id}`;
   const posterUri = absoluteMediaUrl(item.posterUrl) ?? mediaThumbnailUrl(item.id);
   const bottomChip =
     showEpisodeCount && item.isContainer && item.episodeCount !== null
@@ -43,11 +40,11 @@ export function PosterCard({
       accessibilityRole="button"
       accessibilityLabel={item.title}
       onPress={onPress}
-      className="gap-1.5 active:opacity-80"
+      className="active:opacity-80"
       style={{ width }}
     >
       <View
-        className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-200 dark:border-neutral-800 dark:bg-neutral-800"
+        className="overflow-hidden bg-neutral-200 dark:bg-neutral-800"
         style={{ aspectRatio: 2 / 3 }}
       >
         {showImage ? (
@@ -67,19 +64,31 @@ export function PosterCard({
           </View>
         )}
 
+        <Svg style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="none">
+          <Defs>
+            <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0.55" stopColor="#000000" stopOpacity="0" />
+              <Stop offset="1" stopColor="#000000" stopOpacity="0.85" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
+        </Svg>
+
+        <Text
+          numberOfLines={2}
+          className="absolute bottom-4 left-4 right-4 text-sm font-semibold text-white"
+        >
+          {item.title}
+        </Text>
+
         {watchLabel ? (
-          <View className="absolute right-1.5 top-1.5 rounded-md bg-blue-600/90 px-1.5 py-0.5">
+          <View className="absolute right-4 top-4 rounded-md bg-blue-600/90 px-1.5 py-0.5">
             <Text className="text-[10px] font-semibold text-white">{watchLabel}</Text>
           </View>
         ) : null}
 
         {bottomChip ? (
-          <View
-            className={cn(
-              "absolute left-1.5 rounded-md bg-neutral-950/70 px-1.5 py-0.5",
-              progress > 0 ? "bottom-2.5" : "bottom-1.5",
-            )}
-          >
+          <View className="absolute left-4 top-4 rounded-md bg-neutral-950/70 px-1.5 py-0.5">
             <Text className="text-[10px] font-semibold text-white">{bottomChip}</Text>
           </View>
         ) : null}
@@ -102,12 +111,6 @@ export function PosterCard({
           </View>
         ) : null}
       </View>
-      <Text numberOfLines={2} className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
-        {item.title}
-      </Text>
-      {showYear && item.year !== null ? (
-        <Text className="text-xs text-neutral-500 dark:text-neutral-400">{formatYear(item.year)}</Text>
-      ) : null}
     </Pressable>
   );
 }

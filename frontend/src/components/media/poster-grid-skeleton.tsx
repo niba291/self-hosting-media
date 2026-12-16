@@ -34,11 +34,10 @@ export function PosterGridSkeleton({ columns, cardWidth, rows = 3 }: PosterGridS
   const placeholders = Array.from({ length: columns * rows }, (_, index) => index);
 
   return (
-    <Animated.View className="flex-row flex-wrap gap-3" style={{ opacity }}>
+    <Animated.View className="flex-row flex-wrap" style={{ opacity }}>
       {placeholders.map((index) => (
-        <View key={index} className="gap-1.5" style={{ width: cardWidth }}>
-          <View className="rounded-xl bg-neutral-200 dark:bg-neutral-800" style={{ aspectRatio: 2 / 3 }} />
-          <View className="h-3 w-3/4 rounded bg-neutral-200 dark:bg-neutral-800" />
+        <View key={index} style={{ width: cardWidth }}>
+          <View className="bg-neutral-200 dark:bg-neutral-800" style={{ aspectRatio: 2 / 3 }} />
         </View>
       ))}
     </Animated.View>

@@ -23,8 +23,8 @@ import { useTags } from "@/hooks/use-tags";
 import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { ApiError } from "@/utils/api";
 
-const GRID_GAP = 12;
-const GRID_PADDING = 16;
+const GRID_GAP = 0;
+const GRID_PADDING = 0;
 
 export default function HomeScreen() {
   const { width } = useWindowDimensions();
@@ -61,7 +61,7 @@ export default function HomeScreen() {
     mediaQuery.error instanceof ApiError ? mediaQuery.error.message : TEXTS.common.backendUnavailable;
 
   const header = (
-    <View className="gap-3 pb-1">
+    <View className="gap-3 px-4 pb-1 pt-4">
       <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.home.title}</Text>
       {continueQuery.items.length > 0 ? (
         <ContinueWatchingRow items={continueQuery.items} onPressItem={openMedia} />
