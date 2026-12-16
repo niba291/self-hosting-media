@@ -16,6 +16,7 @@ use axum::routing::get;
 use serde::Deserialize;
 use tokio_util::io::ReaderStream;
 
+use crate::core::VIDEO_EXTENSIONS;
 use crate::core::error::AppError;
 use crate::state::AppState;
 
@@ -48,7 +49,6 @@ const BANNER_FILES: &[&str] = &[
     "backdrop.png",
     "backdrop.webp",
 ];
-const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv", "ts"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Variant {

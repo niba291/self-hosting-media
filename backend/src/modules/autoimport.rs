@@ -6,9 +6,9 @@ use std::time::Duration;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use tokio::sync::{Mutex, mpsc};
 
+use crate::core::VIDEO_EXTENSIONS;
 use crate::state::AppState;
 
-const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv", "ts"];
 const QUIET_PERIOD: Duration = Duration::from_secs(2);
 const MAX_DEBOUNCE: Duration = Duration::from_secs(15);
 

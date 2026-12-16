@@ -5,8 +5,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
 use super::parser::{ExpandMode, LibraryDocument, LibraryItem};
-
-const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv", "ts"];
+use crate::core::VIDEO_EXTENSIONS;
 
 #[derive(Debug)]
 pub struct PreparedItem {
