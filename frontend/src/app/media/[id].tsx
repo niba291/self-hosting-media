@@ -20,7 +20,6 @@ import { Loading } from "@/components/ui/loading";
 import { TEXTS } from "@/config/texts";
 import { useLibraryDetail } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
-import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import {
   absoluteMediaUrl,
   mediaBannerUrl,
@@ -215,7 +214,6 @@ interface MediaDetailInnerProps {
 function MediaDetailInner({ numericId, onBack, onSelectMedia, hidePlayer }: MediaDetailInnerProps) {
   const detailQuery = useLibraryDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
-  const tabSwipe = useHorizontalTabSwipe();
   const { showNsfw } = useAppPreferences();
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
@@ -426,7 +424,7 @@ function MediaDetailInner({ numericId, onBack, onSelectMedia, hidePlayer }: Medi
 
   return (
     <AnimatedScreen>
-      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["bottom"]} {...tabSwipe}>
+      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["bottom"]}>
         <ScrollView
           className="flex-1"
           contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}

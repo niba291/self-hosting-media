@@ -22,8 +22,6 @@ import { Loading } from "@/components/ui/loading";
 import { useReportShortProgress, useShorts } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
-import { AnimatedScreen } from "@/components/ui/animated-screen";
-import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { ApiError, type MediaSummary } from "@/utils/api";
 
 const SHORTS_NAV_OFFSET = 84;
@@ -63,7 +61,6 @@ export default function ShortsScreen() {
   } = useShorts({ nsfw: showNsfw ? "include" : "exclude", seed: shuffleShorts ? shuffleSeed : undefined });
 
   const reportProgress = useReportShortProgress();
-  const tabSwipe = useHorizontalTabSwipe();
 
   useEffect(() => {
     pageHeightRef.current = pageHeight;
@@ -237,30 +234,28 @@ export default function ShortsScreen() {
   }
 
   return (
-    <AnimatedScreen>
-      <View
-        className="flex-1 bg-black"
-        style={{ paddingBottom: SHORTS_NAV_OFFSET + insets.bottom }}
-        onLayout={handleLayout}
-        {...tabSwipe}
-      >
-      {content}
-      {isFetchingNextPage ? (
-        <View className="absolute bottom-6 left-0 right-0 items-center" pointerEvents="none">
-          <ActivityIndicator color="#ffffff" />
-        </View>
-      ) : null}
-      {isFetchNextPageError && hasNextPage ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={TEXTS.shorts.retryMoreA11y}
-          onPress={handleRetryNextPage}
-          className="absolute bottom-6 self-center rounded-full bg-neutral-950/80 px-4 py-2 active:bg-neutral-950"
-        >
-          <Text className="text-xs font-semibold text-white">{TEXTS.shorts.retryMore}</Text>
-        </Pressable>
-      ) : null}
+    <View
+      className="flex-1 bg-black"
+      style={{ paddingBottom: SHORTS_NAV_OFFSET + insets.bottom }}
+      onLayout={handleLayout}
+     
+    >
+    {content}
+    {isFetchingNextPage ? (
+      <View className="absolute bottom-6 left-0 right-0 items-center" pointerEvents="none">
+        <ActivityIndicator color="#ffffff" />
       </View>
-    </AnimatedScreen>
+    ) : null}
+    {isFetchNextPageError && hasNextPage ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={TEXTS.shorts.retryMoreA11y}
+        onPress={handleRetryNextPage}
+        className="absolute bottom-6 self-center rounded-full bg-neutral-950/80 px-4 py-2 active:bg-neutral-950"
+      >
+        <Text className="text-xs font-semibold text-white">{TEXTS.shorts.retryMore}</Text>
+      </Pressable>
+    ) : null}
+    </View>
   );
 }

@@ -16,8 +16,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
-import { AnimatedScreen } from "@/components/ui/animated-screen";
-import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { useAppPreferences } from "@/context/app-preferences";
 import { useLibraryList, useMediaList, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
@@ -69,7 +67,6 @@ export default function LibraryScreen() {
   );
   const mediaQuery = tag !== undefined ? flatQuery : libraryQuery;
   const tagsQuery = useTags();
-  const tabSwipe = useHorizontalTabSwipe();
 
   const hasActiveFilters =
     tag !== undefined ||
@@ -174,42 +171,40 @@ export default function LibraryScreen() {
   ) : undefined;
 
   return (
-    <AnimatedScreen>
-      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]} {...tabSwipe}>
-      <FlatList
-        key={`grid-${columns}`}
-        data={mediaQuery.items}
-        keyExtractor={(item) => String(item.id)}
-        numColumns={columns}
-        renderItem={({ item }) => (
-          <SeriesCard
-            item={item}
-            width={cardWidth}
-            revealNsfw={showNsfw}
-            onPress={() => openMedia(item.id)}
-          />
-        )}
-        columnWrapperStyle={{ gap: GRID_GAP }}
-        contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}
-        ListHeaderComponent={header}
-        ListEmptyComponent={emptyComponent}
-        ListFooterComponent={footerComponent}
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={0.6}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => {
-              void handleRefresh();
-            }}
-            tintColor="#3b82f6"
-            colors={["#3b82f6"]}
-          />
-        }
-      />
-      </SafeAreaView>
-    </AnimatedScreen>
+    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
+    <FlatList
+      key={`grid-${columns}`}
+      data={mediaQuery.items}
+      keyExtractor={(item) => String(item.id)}
+      numColumns={columns}
+      renderItem={({ item }) => (
+        <SeriesCard
+          item={item}
+          width={cardWidth}
+          revealNsfw={showNsfw}
+          onPress={() => openMedia(item.id)}
+        />
+      )}
+      columnWrapperStyle={{ gap: GRID_GAP }}
+      contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}
+      ListHeaderComponent={header}
+      ListEmptyComponent={emptyComponent}
+      ListFooterComponent={footerComponent}
+      onEndReached={handleEndReached}
+      onEndReachedThreshold={0.6}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={() => {
+            void handleRefresh();
+          }}
+          tintColor="#3b82f6"
+          colors={["#3b82f6"]}
+        />
+      }
+    />
+    </SafeAreaView>
   );
 }

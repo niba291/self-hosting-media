@@ -1,6 +1,6 @@
-import { Tabs } from "expo-router/js-tabs";
+import { TopTabs, type MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { BlurTargetView, BlurView } from "expo-blur";
-import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { Appearance, Keyboard, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -16,7 +16,7 @@ function TabIcon({ name, color }: TabIconProps) {
   return <Icon name={name} size={24} color={color} />;
 }
 
-type FloatingTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0] & {
+type FloatingTabBarProps = MaterialTopTabBarProps & {
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
 };
 
@@ -118,7 +118,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTarget
             }}
             style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 2 }}
           >
-            {options.tabBarIcon?.({ color, focused: isFocused, size: 24 })}
+            {options.tabBarIcon?.({ color, focused: isFocused })}
             <Text style={{ fontSize: 11, fontWeight: "600", color }}>{options.title}</Text>
           </Pressable>
         );
@@ -133,16 +133,16 @@ export default function TabsLayout() {
 
   return (
     <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
-    <Tabs
+    <TopTabs
+      tabBarPosition="bottom"
       tabBar={(props) => <FloatingTabBar {...props} blurTargetRef={blurTargetRef} />}
       screenOptions={{
-        headerShown: false,
         sceneStyle: {
           backgroundColor: isDark ? "#0a0a0a" : "#fafafa",
         },
       }}
     >
-      <Tabs.Screen
+      <TopTabs.Screen
         name="index"
         options={{
           title: TEXTS.tabs.home,
@@ -151,7 +151,7 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen
+      <TopTabs.Screen
         name="library"
         options={{
           title: TEXTS.tabs.library,
@@ -160,7 +160,7 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen
+      <TopTabs.Screen
         name="shorts"
         options={{
           title: TEXTS.tabs.shorts,
@@ -169,7 +169,7 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen
+      <TopTabs.Screen
         name="settings"
         options={{
           title: TEXTS.tabs.settings,
@@ -178,7 +178,7 @@ export default function TabsLayout() {
           ),
         }}
       />
-    </Tabs>
+    </TopTabs>
     </BlurTargetView>
   );
 }

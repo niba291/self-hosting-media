@@ -9,7 +9,6 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ContinueWatchingRow } from "@/components/media/continue-watching-row";
@@ -20,7 +19,6 @@ import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { useContinueWatching, useMediaList } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
-import { useHorizontalTabSwipe } from "@/hooks/use-tab-swipe";
 import { ApiError } from "@/utils/api";
 
 const GRID_GAP = 0;
@@ -32,7 +30,6 @@ export default function HomeScreen() {
   const cardWidth = Math.max(0, Math.floor((width - GRID_PADDING * 2 - GRID_GAP * (columns - 1)) / columns));
   const router = useRouter();
   const { showNsfw } = useAppPreferences();
-  const tabSwipe = useHorizontalTabSwipe();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [tag, setTag] = useState<string | undefined>(undefined);
 
@@ -113,41 +110,39 @@ export default function HomeScreen() {
   ) : undefined;
 
   return (
-    <AnimatedScreen>
-      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]} {...tabSwipe}>
-        <FlatList
-          key={`grid-${columns}`}
-          data={mediaQuery.items}
-          keyExtractor={(item) => String(item.id)}
-          numColumns={columns}
-          renderItem={({ item }) => (
-            <PosterCard item={item} width={cardWidth} revealNsfw={showNsfw} onPress={() => openMedia(item.id)} />
-          )}
-          columnWrapperStyle={{ gap: GRID_GAP }}
-          contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}
-          ListHeaderComponent={header}
-          ListEmptyComponent={emptyComponent}
-          ListFooterComponent={footerComponent}
-          onEndReached={() => {
-            if (mediaQuery.hasNextPage && !mediaQuery.isFetchingNextPage) {
-              void mediaQuery.fetchNextPage();
-            }
-          }}
-          onEndReachedThreshold={0.6}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={() => {
-                void handleRefresh();
-              }}
-              tintColor="#3b82f6"
-              colors={["#3b82f6"]}
-            />
+    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
+      <FlatList
+        key={`grid-${columns}`}
+        data={mediaQuery.items}
+        keyExtractor={(item) => String(item.id)}
+        numColumns={columns}
+        renderItem={({ item }) => (
+          <PosterCard item={item} width={cardWidth} revealNsfw={showNsfw} onPress={() => openMedia(item.id)} />
+        )}
+        columnWrapperStyle={{ gap: GRID_GAP }}
+        contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}
+        ListHeaderComponent={header}
+        ListEmptyComponent={emptyComponent}
+        ListFooterComponent={footerComponent}
+        onEndReached={() => {
+          if (mediaQuery.hasNextPage && !mediaQuery.isFetchingNextPage) {
+            void mediaQuery.fetchNextPage();
           }
-        />
-      </SafeAreaView>
-    </AnimatedScreen>
+        }}
+        onEndReachedThreshold={0.6}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => {
+              void handleRefresh();
+            }}
+            tintColor="#3b82f6"
+            colors={["#3b82f6"]}
+          />
+        }
+      />
+    </SafeAreaView>
   );
 }
