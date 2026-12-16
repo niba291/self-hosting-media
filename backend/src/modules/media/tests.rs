@@ -998,6 +998,41 @@ async fn media_list_only_containers_returns_only_containers() {
 }
 
 #[tokio::test]
+async fn detail_nested_container_episode_includes_its_episode_count() {
+    let app = TestApp::new().await;
+    insert_media(&app.pool, Seed::new(10, "video", "Anime").container()).await;
+    insert_media(
+        &app.pool,
+        Seed::new(20, "video", "Neo")
+            .container()
+            .child_without_number(10),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(21, "video", "Episode 1").episode(1, 20),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(22, "video", "Episode 2").episode(2, 20),
+    )
+    .await;
+
+    let (status, body) = app.get("/api/media/10").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    let nested = body["episodes"]
+        .as_array()
+        .expect("episodes")
+        .iter()
+        .find(|episode| episode["id"] == 20)
+        .expect("nested container episode");
+    assert_eq!(nested["isContainer"], true);
+    assert_eq!(nested["episodeCount"], 2);
+    assert_eq!(nested["seasonCount"], 1);
+}
+
+#[tokio::test]
 async fn library_detail_orders_unnumbered_episodes_newest_first() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(10, "video", "Collection").container()).await;

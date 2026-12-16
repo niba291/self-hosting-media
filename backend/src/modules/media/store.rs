@@ -238,13 +238,19 @@ pub async fn fetch_episodes(
         .await?;
 
     let ids: Vec<i64> = rows.iter().map(|row| row.id).collect();
+    let container_ids: Vec<i64> = rows
+        .iter()
+        .filter(|row| row.is_container != 0)
+        .map(|row| row.id)
+        .collect();
+    let aggregates = load_container_aggregates(pool, &container_ids).await?;
     let mut tags = load_tags_for(pool, &ids).await?;
 
     Ok(rows
         .into_iter()
         .map(|row| {
             let media_tags = tags.remove(&row.id).unwrap_or_default();
-            row.to_summary(media_tags, None)
+            row.to_summary(media_tags, aggregates.get(&row.id))
         })
         .collect())
 }
