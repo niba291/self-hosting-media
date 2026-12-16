@@ -32,7 +32,6 @@ pub struct LibraryItem {
     pub duration_secs: Option<f64>,
     pub description: Option<String>,
     pub rating_url: Option<String>,
-    pub nsfw: bool,
     pub tags: Vec<String>,
     pub poster_path: Option<String>,
     pub banner_path: Option<String>,
@@ -59,7 +58,6 @@ struct RawItem {
     duration_secs: Option<f64>,
     description: Option<String>,
     rating_url: Option<String>,
-    nsfw: Option<bool>,
     tags: Option<Vec<String>>,
     poster_path: Option<String>,
     banner_path: Option<String>,
@@ -230,7 +228,6 @@ fn parse_item(raw: RawItem, index: usize) -> Result<LibraryItem, AppError> {
         duration_secs: raw.duration_secs,
         description: raw.description,
         rating_url,
-        nsfw: raw.nsfw.unwrap_or(false),
         tags: normalize_tags(raw.tags.unwrap_or_default()),
         poster_path,
         banner_path,
@@ -432,7 +429,6 @@ mod tests {
         let item = &document.items[0];
         assert_eq!(item.title, "Dune");
         assert!(!item.is_container);
-        assert!(!item.nsfw);
         assert!(item.tags.is_empty());
         assert_eq!(item.parent_path, None);
         assert_eq!(item.poster_path, None);
@@ -451,7 +447,6 @@ mod tests {
                 "posterPath": "folders/overwatch/kiriko/poster.jpg",
                 "bannerPath": "folders/overwatch/kiriko/banner.jpg",
                 "ratingUrl": "https://example.com/1",
-                "nsfw": true,
                 "year": 2024,
                 "durationSecs": 12.5,
                 "description": "desc",
@@ -466,7 +461,6 @@ mod tests {
             item.poster_path.as_deref(),
             Some("folders/overwatch/kiriko/poster.jpg")
         );
-        assert!(item.nsfw);
         assert_eq!(item.year, Some(2024));
         assert_eq!(item.duration_secs, Some(12.5));
         assert_eq!(item.added_at.as_deref(), Some("2026-12-15T10:00:00Z"));

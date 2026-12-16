@@ -34,20 +34,11 @@ pub async fn library_folders(
     State(state): State<AppState>,
     Query(params): Query<Vec<(String, String)>>,
 ) -> Result<Json<LibraryFoldersResponse>, AppError> {
-    let filters = query::parse(params)?;
+    query::parse(params)?;
     let pool = state.pool();
 
     let mut builder =
         QueryBuilder::new("SELECT path, is_container FROM media WHERE parent_id IS NULL");
-    match filters.nsfw {
-        query::NsfwFilter::Exclude => {
-            builder.push(" AND nsfw = 0");
-        }
-        query::NsfwFilter::Only => {
-            builder.push(" AND nsfw = 1");
-        }
-        query::NsfwFilter::Include => {}
-    }
 
     let rows: Vec<(String, i64)> = builder.build_query_as().fetch_all(pool).await?;
 

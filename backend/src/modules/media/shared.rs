@@ -1,20 +1,13 @@
 use std::collections::HashMap;
 
 use serde::Serialize;
-use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
+use sqlx::{FromRow, QueryBuilder, SqlitePool};
 
 use crate::core::error::AppError;
 
-pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.year, media.nsfw, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, media.description, media.path, media.rating_url, media.size_bytes, media.mtime, media.updated_at, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.favorite AS watch_favorite, ws.updated_at AS watch_updated_at";
+pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.year, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, media.description, media.path, media.rating_url, media.size_bytes, media.mtime, media.updated_at, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.favorite AS watch_favorite, ws.updated_at AS watch_updated_at";
 
 pub const MEDIA_FROM: &str = " FROM media LEFT JOIN media parent ON parent.id = media.parent_id LEFT JOIN watch_state ws ON ws.media_id = media.id";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NsfwFilter {
-    Include,
-    Only,
-    Exclude,
-}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,7 +15,6 @@ pub struct MediaSummary {
     pub id: i64,
     pub title: String,
     pub year: Option<i64>,
-    pub nsfw: bool,
     pub episode_number: Option<i64>,
     pub season_number: Option<i64>,
     pub parent_id: Option<i64>,
@@ -73,7 +65,6 @@ pub struct MediaRow {
     pub id: i64,
     pub title: String,
     pub year: Option<i64>,
-    pub nsfw: i64,
     pub episode_number: Option<i64>,
     pub season_number: Option<i64>,
     pub parent_id: Option<i64>,
@@ -148,7 +139,6 @@ impl MediaRow {
             id: self.id,
             title: self.title.clone(),
             year: self.year,
-            nsfw: self.nsfw != 0,
             episode_number: self.episode_number,
             season_number: self.season_number,
             parent_id: self.parent_id,
@@ -192,18 +182,6 @@ impl MediaRow {
             favorite: self.watch_favorite.map(|value| value != 0).unwrap_or(false),
             updated_at: iso8601_utc(self.watch_updated_at.as_deref().unwrap_or(&self.updated_at)),
         }
-    }
-}
-
-pub fn apply_nsfw(builder: &mut QueryBuilder<'_, Sqlite>, nsfw: NsfwFilter) {
-    match nsfw {
-        NsfwFilter::Exclude => {
-            builder.push(" AND media.nsfw = 0");
-        }
-        NsfwFilter::Only => {
-            builder.push(" AND media.nsfw = 1");
-        }
-        NsfwFilter::Include => {}
     }
 }
 
@@ -265,15 +243,6 @@ pub fn parse_id(raw_id: &str) -> Result<i64, AppError> {
     raw_id
         .parse::<i64>()
         .map_err(|_| bad_request(format!("invalid media id {raw_id:?}")))
-}
-
-pub fn parse_nsfw(value: &str) -> Result<NsfwFilter, AppError> {
-    match value.trim() {
-        "include" => Ok(NsfwFilter::Include),
-        "only" => Ok(NsfwFilter::Only),
-        "exclude" => Ok(NsfwFilter::Exclude),
-        other => Err(bad_request(format!("invalid nsfw {other:?}"))),
-    }
 }
 
 pub fn not_found(id: i64) -> AppError {

@@ -964,7 +964,6 @@ async fn expanded_children_inherit_tags_and_build_title() {
         Option<f64>,
         Option<String>,
         Option<String>,
-        i64,
         Option<String>,
         Option<String>,
     );
@@ -979,12 +978,11 @@ async fn expanded_children_inherit_tags_and_build_title() {
         duration,
         description,
         rating_url,
-        nsfw,
         thumbnail_path,
         banner_path,
     ): ChildRow = sqlx::query_as(
         "SELECT title, parent_id, is_container, season_number, episode_number, year, \
-         duration_secs, description, rating_url, nsfw, thumbnail_path, banner_path \
+         duration_secs, description, rating_url, thumbnail_path, banner_path \
          FROM media WHERE id = ?",
     )
     .bind(child_id)
@@ -1001,7 +999,6 @@ async fn expanded_children_inherit_tags_and_build_title() {
     assert_eq!(duration, None);
     assert_eq!(description, None);
     assert_eq!(rating_url, None);
-    assert_eq!(nsfw, 0);
     assert_eq!(thumbnail_path, None);
     assert_eq!(banner_path, None);
     assert_eq!(

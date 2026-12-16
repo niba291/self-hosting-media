@@ -108,7 +108,6 @@ struct Seed {
     id: i64,
     kind: String,
     title: String,
-    nsfw: bool,
     available: bool,
     is_container: bool,
     duration_secs: Option<f64>,
@@ -121,7 +120,6 @@ impl Seed {
             id,
             kind: kind.to_string(),
             title: title.to_string(),
-            nsfw: false,
             available: true,
             is_container: false,
             duration_secs: Some(30.0),
@@ -136,11 +134,6 @@ impl Seed {
 
     fn without_duration(mut self) -> Self {
         self.duration_secs = None;
-        self
-    }
-
-    fn nsfw(mut self) -> Self {
-        self.nsfw = true;
         self
     }
 
@@ -162,12 +155,11 @@ impl Seed {
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {
     sqlx::query(
-        "INSERT INTO media (id, path, title, nsfw, available, is_container, duration_secs, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
+        "INSERT INTO media (id, path, title, available, is_container, duration_secs, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
     )
     .bind(seed.id)
     .bind(format!("{}.mp4", seed.id))
     .bind(&seed.title)
-    .bind(flag(seed.nsfw))
     .bind(flag(seed.available))
     .bind(flag(seed.is_container))
     .bind(seed.duration_secs)
@@ -273,32 +265,64 @@ async fn shorts_lists_available_shorts_and_videos_in_default_order() {
 }
 
 #[tokio::test]
-async fn shorts_respects_nsfw() {
+async fn shorts_respects_duration_boundary_and_eligibility() {
     let app = TestApp::new().await;
     insert_media(
         &app.pool,
-        Seed::new(1, "short", "Clean").created("2024-01-01 00:00:00"),
+        Seed::new(1, "short", "Under Limit")
+            .duration(479.0)
+            .created("2024-01-01 00:00:00"),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(2, "short", "Spicy")
-            .nsfw()
+        Seed::new(2, "short", "At Limit")
+            .duration(480.0)
             .created("2024-01-02 00:00:00"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(3, "video", "Long")
+            .duration(600.0)
+            .created("2024-01-03 00:00:00"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(4, "short", "No Duration")
+            .without_duration()
+            .created("2024-01-04 00:00:00"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(5, "short", "Unavailable")
+            .duration(30.0)
+            .unavailable()
+            .created("2024-01-05 00:00:00"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(6, "video", "Container")
+            .duration(30.0)
+            .container()
+            .created("2024-01-06 00:00:00"),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(7, "video", "Included Video")
+            .duration(120.0)
+            .created("2023-12-31 00:00:00"),
     )
     .await;
 
     let (status, body) = app.get("/api/shorts").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(item_ids(&body), vec![1]);
-
-    let (status, body) = app.get("/api/shorts?nsfw=include").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(item_ids(&body), vec![2, 1]);
-
-    let (status, body) = app.get("/api/shorts?nsfw=only").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(item_ids(&body), vec![2]);
+    assert_eq!(body["total"], 2);
+    assert_eq!(item_ids(&body), vec![1, 7]);
 }
 
 #[tokio::test]
@@ -346,7 +370,6 @@ async fn shorts_rejects_invalid_query() {
         "/api/shorts?pageSize=0",
         "/api/shorts?pageSize=31",
         "/api/shorts?pageSize=xyz",
-        "/api/shorts?nsfw=maybe",
     ] {
         let (status, body) = app.get(uri).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "uri {uri}");

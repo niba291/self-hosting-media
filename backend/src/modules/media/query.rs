@@ -2,9 +2,7 @@ use sqlx::{QueryBuilder, Sqlite};
 
 use crate::core::error::AppError;
 
-use super::shared::{bad_request, parse_nsfw};
-
-pub use super::shared::NsfwFilter;
+use super::shared::bad_request;
 
 const DEFAULT_PAGE: i64 = 1;
 const DEFAULT_PAGE_SIZE: i64 = 40;
@@ -30,7 +28,6 @@ pub struct MediaFilters {
     pub q: Option<String>,
     pub status: Option<String>,
     pub favorite: Option<bool>,
-    pub nsfw: NsfwFilter,
     pub parent_id: Option<i64>,
     pub include_containers: bool,
     pub only_containers: bool,
@@ -49,7 +46,6 @@ impl Default for MediaFilters {
             q: None,
             status: None,
             favorite: None,
-            nsfw: NsfwFilter::Exclude,
             parent_id: None,
             include_containers: true,
             only_containers: false,
@@ -87,9 +83,6 @@ pub fn parse(raw: Vec<(String, String)>) -> Result<MediaFilters, AppError> {
             }
             "favorite" => {
                 filters.favorite = Some(parse_bool("favorite", &value)?);
-            }
-            "nsfw" => {
-                filters.nsfw = parse_nsfw(&value)?;
             }
             "parentId" => {
                 let parent_id = parse_i64("parentId", &value)?;
@@ -173,16 +166,6 @@ pub fn apply_filters(builder: &mut QueryBuilder<'_, Sqlite>, filters: &MediaFilt
     if let Some(favorite) = filters.favorite {
         builder.push(" AND COALESCE(ws.favorite, 0) = ");
         builder.push_bind(if favorite { 1 } else { 0 });
-    }
-
-    match filters.nsfw {
-        NsfwFilter::Exclude => {
-            builder.push(" AND media.nsfw = 0");
-        }
-        NsfwFilter::Only => {
-            builder.push(" AND media.nsfw = 1");
-        }
-        NsfwFilter::Include => {}
     }
 
     if let Some(parent_id) = filters.parent_id {
@@ -336,7 +319,6 @@ mod tests {
         assert_eq!(filters.page, 1);
         assert_eq!(filters.page_size, 40);
         assert!(filters.include_containers);
-        assert_eq!(filters.nsfw, NsfwFilter::Exclude);
         assert_eq!(filters.sort, SortField::Added);
         assert_eq!(filters.order, SortOrder::Desc);
     }

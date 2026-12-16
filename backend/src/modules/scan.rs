@@ -110,7 +110,6 @@ fn container_item(root: &Path, directory: &Path) -> LibraryItem {
         duration_secs: None,
         description: None,
         rating_url: None,
-        nsfw: false,
         tags,
         poster_path: None,
         banner_path: None,

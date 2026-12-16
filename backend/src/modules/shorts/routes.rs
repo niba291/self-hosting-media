@@ -7,8 +7,7 @@ use crate::state::AppState;
 
 use super::models::ShortsResponse;
 use crate::modules::media::shared::{
-    MEDIA_COLUMNS, MEDIA_FROM, MediaRow, NsfwFilter, apply_nsfw, bad_request, load_tags_for,
-    parse_nsfw,
+    MEDIA_COLUMNS, MEDIA_FROM, MediaRow, bad_request, load_tags_for,
 };
 
 const DEFAULT_PAGE: i64 = 1;
@@ -25,7 +24,6 @@ pub async fn list_shorts(
     let mut count = QueryBuilder::new(
         "SELECT COUNT(*) FROM media WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
     );
-    apply_nsfw(&mut count, query.nsfw);
     let total: i64 = count.build_query_scalar().fetch_one(pool).await?;
 
     let offset = (query.page - 1).saturating_mul(query.page_size);
@@ -34,7 +32,6 @@ pub async fn list_shorts(
         "SELECT {}{} WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
         MEDIA_COLUMNS, MEDIA_FROM
     ));
-    apply_nsfw(&mut builder, query.nsfw);
 
     let rows: Vec<MediaRow> = if query.seed.is_some() {
         builder.build_query_as().fetch_all(pool).await?
@@ -88,7 +85,6 @@ pub async fn list_shorts(
 struct ShortsQuery {
     page: i64,
     page_size: i64,
-    nsfw: NsfwFilter,
     seed: Option<String>,
 }
 
@@ -96,7 +92,6 @@ fn parse_query(params: &[(String, String)]) -> Result<ShortsQuery, AppError> {
     let mut query = ShortsQuery {
         page: DEFAULT_PAGE,
         page_size: DEFAULT_PAGE_SIZE,
-        nsfw: NsfwFilter::Exclude,
         seed: None,
     };
 
@@ -117,9 +112,6 @@ fn parse_query(params: &[(String, String)]) -> Result<ShortsQuery, AppError> {
                     )));
                 }
                 query.page_size = page_size;
-            }
-            "nsfw" => {
-                query.nsfw = parse_nsfw(value)?;
             }
             "seed" => {
                 let trimmed = value.trim();

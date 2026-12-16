@@ -114,7 +114,6 @@ struct Seed {
     kind: String,
     title: String,
     description: Option<String>,
-    nsfw: bool,
     year: Option<i64>,
     episode_number: Option<i64>,
     season_number: Option<i64>,
@@ -135,7 +134,6 @@ impl Seed {
             kind: kind.to_string(),
             title: title.to_string(),
             description: None,
-            nsfw: false,
             year: None,
             episode_number: None,
             season_number: None,
@@ -151,11 +149,6 @@ impl Seed {
 
     fn description(mut self, description: &str) -> Self {
         self.description = Some(description.to_string());
-        self
-    }
-
-    fn nsfw(mut self) -> Self {
-        self.nsfw = true;
         self
     }
 
@@ -219,13 +212,12 @@ impl Seed {
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {
     sqlx::query(
-        "INSERT INTO media (id, path, title, description, nsfw, year, episode_number, season_number, parent_id, is_container, available, duration_secs, size_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
+        "INSERT INTO media (id, path, title, description, year, episode_number, season_number, parent_id, is_container, available, duration_secs, size_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
     )
     .bind(seed.id)
     .bind(&seed.path)
     .bind(&seed.title)
     .bind(&seed.description)
-    .bind(flag(seed.nsfw))
     .bind(seed.year)
     .bind(seed.episode_number)
     .bind(seed.season_number)
@@ -308,7 +300,7 @@ fn sorted_ids(value: &Value) -> Vec<i64> {
 }
 
 #[tokio::test]
-async fn list_filters_by_tag_query_and_nsfw() {
+async fn list_filters_by_tag_and_query() {
     let app = TestApp::new().await;
     insert_media(
         &app.pool,
@@ -326,8 +318,8 @@ async fn list_filters_by_tag_query_and_nsfw() {
     .await;
     insert_media(
         &app.pool,
-        Seed::new(3, "movie", "Fantasy NSFW")
-            .nsfw()
+        Seed::new(3, "movie", "Fantasy Three")
+            .description("Third fantasy")
             .created("2024-01-01 00:00:03"),
     )
     .await;
@@ -348,24 +340,10 @@ async fn list_filters_by_tag_query_and_nsfw() {
 
     let (status, body) = app.get("/api/media?tag=fantasy&q=FANTASY").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["total"], 2);
-    assert_eq!(sorted_ids(&body), vec![1, 2]);
-
-    let (status, body) = app
-        .get("/api/media?tag=fantasy&q=fantasy&nsfw=include")
-        .await;
-    assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 3);
     assert_eq!(sorted_ids(&body), vec![1, 2, 3]);
 
-    let (status, body) = app.get("/api/media?tag=fantasy&q=fantasy&nsfw=only").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["total"], 1);
-    assert_eq!(sorted_ids(&body), vec![3]);
-
-    let (status, body) = app
-        .get("/api/media?tag=fantasy&tag=drama&nsfw=include")
-        .await;
+    let (status, body) = app.get("/api/media?tag=fantasy&tag=drama").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 2);
     assert_eq!(sorted_ids(&body), vec![1, 3]);
@@ -499,7 +477,6 @@ async fn list_rejects_invalid_filter_values() {
     let app = TestApp::new().await;
     for uri in [
         "/api/media?status=paused",
-        "/api/media?nsfw=maybe",
         "/api/media?sort=rating",
         "/api/media?order=sideways",
         "/api/media?favorite=perhaps",
@@ -803,7 +780,7 @@ async fn library_folders_and_folder_filter() {
     .await;
     insert_media(&app.pool, Seed::new(5, "movie", "Root").path("root.mp4")).await;
 
-    let (status, body) = app.get("/api/library/folders?nsfw=include").await;
+    let (status, body) = app.get("/api/library/folders").await;
     assert_eq!(status, StatusCode::OK);
     let folders: Vec<(String, i64)> = body["items"]
         .as_array()
@@ -830,23 +807,19 @@ async fn library_folders_and_folder_filter() {
         ]
     );
 
-    let (status, body) = app
-        .get("/api/library?folder=folders/series&nsfw=include")
-        .await;
+    let (status, body) = app.get("/api/library?folder=folders/series").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![10]);
 
-    let (status, body) = app.get("/api/library?folder=__root__&nsfw=include").await;
+    let (status, body) = app.get("/api/library?folder=__root__").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![5]);
 
-    let (status, body) = app.get("/api/library?folder=folders&nsfw=include").await;
+    let (status, body) = app.get("/api/library?folder=folders").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![4]);
 
-    let (status, body) = app
-        .get("/api/library?folder=folders/peliculas&nsfw=include")
-        .await;
+    let (status, body) = app.get("/api/library?folder=folders/peliculas").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![1]);
 }

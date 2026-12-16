@@ -3,7 +3,6 @@ CREATE TABLE media (
   path           TEXT NOT NULL UNIQUE,
   title          TEXT NOT NULL,
   description    TEXT,
-  nsfw           INTEGER NOT NULL DEFAULT 0,
   rating_url     TEXT,
   thumbnail_path TEXT,
   banner_path    TEXT,

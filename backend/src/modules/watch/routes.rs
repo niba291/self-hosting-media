@@ -10,7 +10,7 @@ use crate::state::AppState;
 use super::models::{ContinueItem, ContinueResponse, WatchStateBody};
 use super::store::{self, WatchRow};
 use crate::modules::media::shared::{
-    MediaRow, NsfwFilter, bad_request, iso8601_utc, load_tags_for, not_found, parse_id, parse_nsfw,
+    MediaRow, bad_request, iso8601_utc, load_tags_for, not_found, parse_id,
 };
 
 const DEFAULT_LIMIT: i64 = 20;
@@ -131,14 +131,13 @@ pub async fn continue_watching(
     State(state): State<AppState>,
     Query(params): Query<Vec<(String, String)>>,
 ) -> Result<Json<ContinueResponse>, AppError> {
-    let (limit, nsfw) = parse_continue_query(&params)?;
+    let limit = parse_continue_query(&params)?;
     let pool = state.pool();
 
-    let mut candidates = store::fetch_in_progress(pool, false, nsfw).await?;
-    let containers = store::fetch_in_progress(pool, true, nsfw).await?;
+    let mut candidates = store::fetch_in_progress(pool, false).await?;
+    let containers = store::fetch_in_progress(pool, true).await?;
     for container in &containers {
-        if let Some(child) = store::fetch_latest_child_in_progress(pool, container.id, nsfw).await?
-        {
+        if let Some(child) = store::fetch_latest_child_in_progress(pool, container.id).await? {
             candidates.push(child);
         }
     }
@@ -196,32 +195,25 @@ fn derive_put_status(
     }
 }
 
-fn parse_continue_query(params: &[(String, String)]) -> Result<(i64, NsfwFilter), AppError> {
+fn parse_continue_query(params: &[(String, String)]) -> Result<i64, AppError> {
     let mut limit = DEFAULT_LIMIT;
-    let mut nsfw = NsfwFilter::Exclude;
 
     for (key, value) in params {
-        match key.as_str() {
-            "limit" => {
-                let parsed = value
-                    .trim()
-                    .parse::<i64>()
-                    .map_err(|_| bad_request(format!("invalid number for limit: {value:?}")))?;
-                if !(1..=MAX_LIMIT).contains(&parsed) {
-                    return Err(bad_request(format!(
-                        "limit must be between 1 and {MAX_LIMIT}"
-                    )));
-                }
-                limit = parsed;
+        if key.as_str() == "limit" {
+            let parsed = value
+                .trim()
+                .parse::<i64>()
+                .map_err(|_| bad_request(format!("invalid number for limit: {value:?}")))?;
+            if !(1..=MAX_LIMIT).contains(&parsed) {
+                return Err(bad_request(format!(
+                    "limit must be between 1 and {MAX_LIMIT}"
+                )));
             }
-            "nsfw" => {
-                nsfw = parse_nsfw(value)?;
-            }
-            _ => {}
+            limit = parsed;
         }
     }
 
-    Ok((limit, nsfw))
+    Ok(limit)
 }
 
 fn required_number(object: &serde_json::Map<String, Value>, name: &str) -> Result<f64, AppError> {

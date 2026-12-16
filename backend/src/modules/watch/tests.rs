@@ -120,7 +120,6 @@ struct Seed {
     id: i64,
     kind: String,
     title: String,
-    nsfw: bool,
     available: bool,
     is_container: bool,
     parent_id: Option<i64>,
@@ -135,7 +134,6 @@ impl Seed {
             id,
             kind: kind.to_string(),
             title: title.to_string(),
-            nsfw: false,
             available: true,
             is_container: false,
             parent_id: None,
@@ -143,11 +141,6 @@ impl Seed {
             created_at: None,
             updated_at: None,
         }
-    }
-
-    fn nsfw(mut self) -> Self {
-        self.nsfw = true;
-        self
     }
 
     fn unavailable(mut self) -> Self {
@@ -169,12 +162,11 @@ impl Seed {
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {
     sqlx::query(
-        "INSERT INTO media (id, path, title, nsfw, episode_number, parent_id, is_container, available, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
+        "INSERT INTO media (id, path, title, episode_number, parent_id, is_container, available, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')))",
     )
     .bind(seed.id)
     .bind(format!("{}.mp4", seed.id))
     .bind(&seed.title)
-    .bind(flag(seed.nsfw))
     .bind(seed.episode_number)
     .bind(seed.parent_id)
     .bind(flag(seed.is_container))
@@ -659,11 +651,11 @@ async fn continue_watching_includes_only_in_progress_available() {
 }
 
 #[tokio::test]
-async fn continue_watching_respects_nsfw_limit_and_order() {
+async fn continue_watching_respects_limit_and_order() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(1, "movie", "Oldest")).await;
     insert_media(&app.pool, Seed::new(2, "movie", "Middle")).await;
-    insert_media(&app.pool, Seed::new(3, "movie", "Newest NSFW").nsfw()).await;
+    insert_media(&app.pool, Seed::new(3, "movie", "Newest")).await;
 
     insert_watch_state(
         &app.pool,
@@ -698,23 +690,15 @@ async fn continue_watching_respects_nsfw_limit_and_order() {
 
     let (status, body) = app.get("/api/continue-watching").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(continue_ids(&body), vec![2, 1]);
-
-    let (status, body) = app.get("/api/continue-watching?nsfw=include").await;
-    assert_eq!(status, StatusCode::OK);
     assert_eq!(continue_ids(&body), vec![3, 2, 1]);
 
-    let (status, body) = app.get("/api/continue-watching?nsfw=only").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(continue_ids(&body), vec![3]);
-
-    let (status, body) = app.get("/api/continue-watching?nsfw=include&limit=2").await;
+    let (status, body) = app.get("/api/continue-watching?limit=2").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(continue_ids(&body), vec![3, 2]);
 
     let (status, body) = app.get("/api/continue-watching?limit=1").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(continue_ids(&body), vec![2]);
+    assert_eq!(continue_ids(&body), vec![3]);
 }
 
 #[tokio::test]
@@ -725,7 +709,6 @@ async fn continue_watching_rejects_invalid_query() {
         "/api/continue-watching?limit=0",
         "/api/continue-watching?limit=51",
         "/api/continue-watching?limit=abc",
-        "/api/continue-watching?nsfw=maybe",
     ] {
         let (status, body) = app.get(uri).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "uri {uri}");

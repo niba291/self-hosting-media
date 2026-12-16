@@ -257,7 +257,6 @@ async fn expand_children(items: &mut Vec<LibraryItem>, root: &Path) -> Expansion
                 duration_secs: None,
                 description: None,
                 rating_url: None,
-                nsfw: false,
                 tags: tags.clone(),
                 poster_path: None,
                 banner_path: None,
@@ -505,14 +504,13 @@ async fn upsert_item(
     let item = &prepared_item.item;
     if let Some(existing_id) = existing_id {
         sqlx::query(
-            "UPDATE media SET title = ?, description = ?, nsfw = ?, rating_url = ?, \
+            "UPDATE media SET title = ?, description = ?, rating_url = ?, \
              thumbnail_path = ?, banner_path = ?, duration_secs = ?, size_bytes = ?, mtime = ?, \
              year = ?, episode_number = ?, season_number = ?, parent_id = ?, is_container = ?, \
              available = ?, updated_at = datetime('now') WHERE id = ?",
         )
         .bind(&item.title)
         .bind(&item.description)
-        .bind(i64::from(item.nsfw))
         .bind(&item.rating_url)
         .bind(&item.poster_path)
         .bind(&item.banner_path)
@@ -532,10 +530,10 @@ async fn upsert_item(
     }
 
     let result = sqlx::query(
-        "INSERT INTO media (path, title, description, nsfw, rating_url, thumbnail_path, \
+        "INSERT INTO media (path, title, description, rating_url, thumbnail_path, \
          banner_path, duration_secs, size_bytes, mtime, year, episode_number, season_number, \
          parent_id, is_container, available, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
          COALESCE(?, CASE WHEN ? IS NOT NULL \
          THEN strftime('%Y-%m-%dT%H:%M:%SZ', ?, 'unixepoch') \
          ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END), datetime('now'))",
@@ -543,7 +541,6 @@ async fn upsert_item(
     .bind(&item.path)
     .bind(&item.title)
     .bind(&item.description)
-    .bind(i64::from(item.nsfw))
     .bind(&item.rating_url)
     .bind(&item.poster_path)
     .bind(&item.banner_path)
