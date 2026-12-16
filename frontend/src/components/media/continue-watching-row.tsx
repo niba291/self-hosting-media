@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Platform, Pressable, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { TEXTS } from "@/config/texts";
 import { absoluteMediaUrl, mediaThumbnailUrl, type ContinueWatchingItem } from "@/utils/api";
@@ -38,6 +38,8 @@ function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
   const progress = Math.min(100, Math.max(0, item.progressPct));
   const showImage = item.media.available && failedId !== item.media.id;
   const gradientId = `continuefade-${item.media.id}`;
+  const gradientStart = Platform.OS === "web" ? "0.7" : "0.55";
+  const gradientOpacity = Platform.OS === "web" ? 0.45 : 0.85;
 
   return (
     <Pressable
@@ -68,11 +70,16 @@ function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
             </Text>
           </View>
         )}
-        <Svg style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="none">
+        <Svg
+          width="100%"
+          height="100%"
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          pointerEvents="none"
+        >
           <Defs>
             <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0.55" stopColor="#000000" stopOpacity="0" />
-              <Stop offset="1" stopColor="#000000" stopOpacity="0.85" />
+              <Stop offset={gradientStart} stopColor="#000000" stopOpacity="0" />
+              <Stop offset="1" stopColor="#000000" stopOpacity={gradientOpacity} />
             </LinearGradient>
           </Defs>
           <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
