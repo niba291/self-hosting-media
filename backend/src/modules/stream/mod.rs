@@ -3,6 +3,7 @@ mod range;
 mod resolve;
 #[cfg(test)]
 mod tests;
+mod transcode;
 
 use axum::Router;
 use axum::body::Body;

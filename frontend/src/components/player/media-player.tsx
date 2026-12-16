@@ -230,6 +230,7 @@ export function MediaPlayer({ id, watchState, knownDurationSecs, title, autoPlay
           style={{ width: "100%", height: "100%" }}
           nativeControls
           contentFit="contain"
+          surfaceType="surfaceView"
           fullscreenOptions={{ enable: true }}
           onFirstFrameRender={() => setFirstFrameRendered(true)}
         />

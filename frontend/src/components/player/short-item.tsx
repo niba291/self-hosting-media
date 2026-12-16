@@ -279,7 +279,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
         style={{ width: "100%", height: "100%" }}
         nativeControls={false}
         contentFit="contain"
-        surfaceType="textureView"
+        surfaceType="surfaceView"
         playsInline
         onFirstFrameRender={handleFirstFrame}
       />

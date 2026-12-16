@@ -19,10 +19,15 @@ export function AnimatedScreen({ children }: { children: ReactNode }) {
     }, [opacity, translateX]),
   );
 
-  const style = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateX: translateX.value }],
-  }));
+  const style = useAnimatedStyle(() => {
+    if (opacity.value === 1 && translateX.value === 0) {
+      return {};
+    }
+    return {
+      opacity: opacity.value,
+      transform: [{ translateX: translateX.value }],
+    };
+  });
 
   return <Animated.View style={[{ flex: 1 }, style]}>{children}</Animated.View>;
 }
