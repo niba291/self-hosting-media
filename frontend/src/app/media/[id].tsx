@@ -3,10 +3,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { useColorScheme } from "nativewind";
 import { useId, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { MediaPlayer } from "@/components/player/media-player";
+import { PosterCard } from "@/components/media/poster-card";
+import { Input } from "@/components/ui/input";
+import { useAppPreferences } from "@/context/app-preferences";
 import { AnimatedScreen } from "@/components/ui/animated-screen";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -213,6 +216,7 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
   const detailQuery = useLibraryDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
   const tabSwipe = useHorizontalTabSwipe();
+  const { showNsfw } = useAppPreferences();
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -222,6 +226,9 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
   const [nsfwWarningVisible, setNsfwWarningVisible] = useState(false);
   const [externalError, setExternalError] = useState<string | null>(null);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
+  const [contentSearch, setContentSearch] = useState("");
+  const [contentTab, setContentTab] = useState<"containers" | "videos">("containers");
+  const { width: windowWidth } = useWindowDimensions();
 
   const seasons = useMemo<SeasonSummary[]>(() => {
     const data = detailQuery.data;
@@ -341,6 +348,30 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
       ? selectedSeason
       : watchingSeason;
   const activeSeasonData = seasons.find((season) => season.seasonNumber === activeSeason) ?? null;
+  const activeEpisodes = activeSeasonData?.episodes ?? detail.episodes;
+  const allChildContainers = activeEpisodes.filter((episode) => episode.isContainer);
+  const allChildVideos = activeEpisodes.filter((episode) => !episode.isContainer);
+  const normalizedContentSearch = contentSearch.trim().toLowerCase();
+  const filteredEpisodes = activeEpisodes.filter(
+    (episode) =>
+      normalizedContentSearch.length === 0 || episode.title.toLowerCase().includes(normalizedContentSearch),
+  );
+  const childContainers = filteredEpisodes.filter((episode) => episode.isContainer);
+  const childVideos = filteredEpisodes.filter((episode) => !episode.isContainer);
+  const showContentTabs = allChildContainers.length > 0 && allChildVideos.length > 0;
+  const activeContentTab =
+    contentTab === "videos" && allChildVideos.length > 0 && showContentTabs
+      ? "videos"
+      : allChildContainers.length > 0
+        ? "containers"
+        : "videos";
+  const activeGroupEmpty =
+    activeContentTab === "containers" ? childContainers.length === 0 : childVideos.length === 0;
+  const containerCardWidth = Math.max(0, Math.floor((windowWidth - 32 - 12) / 2));
+  const containerRows: MediaSummary[][] = [];
+  for (let index = 0; index < childContainers.length; index += 2) {
+    containerRows.push(childContainers.slice(index, index + 2));
+  }
 
   const resumeEpisode = detail.episodes.find((episode) => episode.watchStatus === "watching" && episode.available);
   const firstAvailableEpisode = detail.episodes.find((episode) => episode.available) ?? null;
@@ -389,7 +420,7 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
           contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ marginHorizontal: -16, marginTop: -16 }}>
+          <View style={{ marginHorizontal: -16, marginTop: -16, position: "relative" }}>
             <DetailBanner
               key={`${detail.id}-${bannerUri ?? ""}-${fallbackUri ?? ""}`}
               bannerUri={bannerUri}
@@ -397,27 +428,106 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
               title={detail.title}
               fadeColor={isDark ? "#0a0a0a" : "#fafafa"}
             />
+            <View
+              className="flex-col items-center gap-2"
+              style={{ position: "absolute", right: 16, top: insets.top + 8 }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={status === "watched" ? TEXTS.detail.unmarkSeen : TEXTS.detail.markSeen}
+                accessibilityState={{ disabled: patchMutation.isPending, selected: status === "watched" }}
+                disabled={patchMutation.isPending}
+                onPress={() => handlePatch("watch-status", { status: status === "watched" ? "none" : "watched" })}
+                className={`h-10 w-10 items-center justify-center rounded-full border active:opacity-80 ${
+                  status === "watched"
+                    ? "border-blue-600 bg-blue-600/10"
+                    : "border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
+                }`}
+                style={{ opacity: patchMutation.isPending ? 0.5 : 1 }}
+              >
+                {pendingAction === "watch-status" ? (
+                  <ActivityIndicator size="small" color="#2563eb" />
+                ) : (
+                  <Icon name="check" size={20} color={status === "watched" ? "#2563eb" : "#737373"} />
+                )}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={favorite ? TEXTS.detail.favoriteRemove : TEXTS.detail.favoriteAdd}
+                accessibilityState={{ disabled: patchMutation.isPending, selected: favorite }}
+                disabled={patchMutation.isPending}
+                onPress={() => handlePatch("favorite", { favorite: !favorite })}
+                className={`h-10 w-10 items-center justify-center rounded-full border active:opacity-80 ${
+                  favorite
+                    ? "border-red-600 bg-red-600/10"
+                    : "border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
+                }`}
+                style={{ opacity: patchMutation.isPending ? 0.5 : 1 }}
+              >
+                {pendingAction === "favorite" ? (
+                  <ActivityIndicator size="small" color="#dc2626" />
+                ) : (
+                  <Icon
+                    name={favorite ? "heart" : "heart-outline"}
+                    size={20}
+                    color={favorite ? "#dc2626" : "#737373"}
+                  />
+                )}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={status === "dropped" ? TEXTS.detail.droppedRemove : TEXTS.detail.droppedAdd}
+                accessibilityState={{ disabled: patchMutation.isPending, selected: status === "dropped" }}
+                disabled={patchMutation.isPending}
+                onPress={() =>
+                  handlePatch("dropped", { status: status === "dropped" ? "none" : "dropped" })
+                }
+                className={`h-10 w-10 items-center justify-center rounded-full border active:opacity-80 ${
+                  status === "dropped"
+                    ? "border-amber-600 bg-amber-600/10"
+                    : "border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
+                }`}
+                style={{ opacity: patchMutation.isPending ? 0.5 : 1 }}
+              >
+                {pendingAction === "dropped" ? (
+                  <ActivityIndicator size="small" color="#d97706" />
+                ) : (
+                  <Icon
+                    name={status === "dropped" ? "eye" : "eye-outline"}
+                    size={20}
+                    color={status === "dropped" ? "#d97706" : "#737373"}
+                  />
+                )}
+              </Pressable>
+            </View>
           </View>
 
           <View className="gap-2">
-            {parentId !== null && detail.parentTitle ? (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={detail.parentTitle}
-                onPress={() => {
-                  if (onSelectMedia) {
-                    onSelectMedia(parentId);
-                    return;
-                  }
-                  router.push({ pathname: "/media/[id]", params: { id: String(parentId) } });
-                }}
-              >
-                <Text className="text-sm font-semibold text-blue-600 dark:text-blue-400">{detail.parentTitle}</Text>
-              </Pressable>
-            ) : null}
-            <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{detail.title}</Text>
-            {detail.parentId !== null ? (
-              <Text className="text-sm text-neutral-500 dark:text-neutral-400">{episodeLabel(detail)}</Text>
+            <View className="flex-row items-start gap-3">
+              <View className="flex-1 gap-1">
+                {parentId !== null && detail.parentTitle ? (
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel={detail.parentTitle}
+                    onPress={() => {
+                      if (onSelectMedia) {
+                        onSelectMedia(parentId);
+                        return;
+                      }
+                      router.push({ pathname: "/media/[id]", params: { id: String(parentId) } });
+                    }}
+                  >
+                    <Text className="text-sm font-semibold text-blue-600 dark:text-blue-400">{detail.parentTitle}</Text>
+                  </Pressable>
+                ) : null}
+                <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{detail.title}</Text>
+                {detail.parentId !== null ? (
+                  <Text className="text-sm text-neutral-500 dark:text-neutral-400">{episodeLabel(detail)}</Text>
+                ) : null}
+              </View>
+            </View>
+            {patchMutation.isError ? (
+              <Text className="text-xs text-red-600 dark:text-red-400">{TEXTS.detail.saveError}</Text>
             ) : null}
             <View className="flex-row flex-wrap gap-1.5">
               {detail.year !== null ? <Badge label={formatYear(detail.year)} /> : null}
@@ -436,8 +546,6 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
               {detail.isContainer && detail.seasonCount !== null && detail.seasonCount > 1 ? (
                 <Badge label={`${detail.seasonCount} ${detail.seasonCount === 1 ? "temporada" : "temporadas"}`} />
               ) : null}
-              <Badge label={TEXTS.watchStatus[status]} />
-              {favorite ? <Badge label={TEXTS.detail.favoriteBadge} /> : null}
               {detail.nsfw ? <Badge label={TEXTS.common.nsfw} /> : null}
               {!detail.available ? <Badge label={TEXTS.common.unavailable} /> : null}
             </View>
@@ -514,61 +622,6 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
             </View>
           ) : null}
 
-          <View className="gap-2">
-            <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-              {TEXTS.detail.statusSectionLabel}
-            </Text>
-            <View className="flex-row flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant={status === "watched" ? "secondary" : "primary"}
-                disabled={patchMutation.isPending}
-                loading={pendingAction === "watch-status"}
-                onPress={() => handlePatch("watch-status", { status: status === "watched" ? "none" : "watched" })}
-              >
-                {status === "watched" ? TEXTS.detail.unmarkSeen : TEXTS.detail.markSeen}
-              </Button>
-              <Button
-                size="sm"
-                variant={favorite ? "primary" : "secondary"}
-                disabled={patchMutation.isPending}
-                loading={pendingAction === "favorite"}
-                onPress={() => handlePatch("favorite", { favorite: !favorite })}
-              >
-                <>
-                  <Icon
-                    name={favorite ? "heart" : "heart-outline"}
-                    size={18}
-                    color={favorite ? "#ffffff" : "#737373"}
-                  />
-                  <Text
-                    className={
-                      favorite
-                        ? "text-sm font-semibold text-white"
-                        : "text-sm font-semibold text-neutral-900 dark:text-neutral-100"
-                    }
-                  >
-                    {favorite ? TEXTS.detail.favoriteRemove : TEXTS.detail.favoriteAdd}
-                  </Text>
-                </>
-              </Button>
-              <Button
-                size="sm"
-                variant={status === "dropped" ? "secondary" : "ghost"}
-                disabled={patchMutation.isPending}
-                loading={pendingAction === "dropped"}
-                onPress={() =>
-                  handlePatch("dropped", { status: status === "dropped" ? "none" : "dropped" })
-                }
-              >
-                {status === "dropped" ? TEXTS.detail.droppedRemove : TEXTS.detail.droppedAdd}
-              </Button>
-            </View>
-            {patchMutation.isError ? (
-              <Text className="text-xs text-red-600 dark:text-red-400">{TEXTS.detail.saveError}</Text>
-            ) : null}
-          </View>
-
           {detail.ratingUrl ? (
             <View className="gap-2">
               {nsfwWarningVisible ? (
@@ -620,9 +673,55 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
                       ))}
                     </View>
                   ) : null}
-                  {(activeSeasonData?.episodes ?? detail.episodes).map((episode) => (
-                    <EpisodeRow key={episode.id} episode={episode} onPress={() => openEpisode(episode, true)} />
-                  ))}
+                  <Input
+                    placeholder={TEXTS.library.searchPlaceholder}
+                    value={contentSearch}
+                    onChangeText={setContentSearch}
+                    autoCapitalize="none"
+                    returnKeyType="search"
+                  />
+                  {showContentTabs ? (
+                    <View className="flex-row gap-2">
+                      <Chip
+                        label={TEXTS.detail.containersTitle}
+                        selected={activeContentTab === "containers"}
+                        onPress={() => setContentTab("containers")}
+                      />
+                      <Chip
+                        label={TEXTS.detail.videosTitle}
+                        selected={activeContentTab === "videos"}
+                        onPress={() => setContentTab("videos")}
+                      />
+                    </View>
+                  ) : null}
+                  {activeGroupEmpty ? (
+                    <EmptyState
+                      title={TEXTS.library.emptyFilteredTitle}
+                      description={TEXTS.library.emptyFilteredDescription}
+                    />
+                  ) : activeContentTab === "containers" ? (
+                    <View className="gap-3">
+                      {containerRows.map((row) => (
+                        <View key={row[0].id} className="flex-row gap-3">
+                          {row.map((item) => (
+                            <PosterCard
+                              key={item.id}
+                              item={item}
+                              width={containerCardWidth}
+                              revealNsfw={showNsfw}
+                              onPress={() => openEpisode(item, false)}
+                            />
+                          ))}
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <View className="gap-3">
+                      {childVideos.map((episode) => (
+                        <EpisodeRow key={episode.id} episode={episode} onPress={() => openEpisode(episode, true)} />
+                      ))}
+                    </View>
+                  )}
                 </>
               )}
             </View>
