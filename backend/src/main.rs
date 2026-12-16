@@ -42,26 +42,30 @@ async fn main() -> ExitCode {
     let state = AppState::new(Arc::clone(&config), pool);
 
     if config.import_on_startup {
-        let library_path = &config.library_json_path;
+        let library_path = config.library_json_path.clone();
         let should_import =
-            config.scan_root.is_some() || tokio::fs::metadata(library_path).await.is_ok();
+            config.scan_root.is_some() || tokio::fs::metadata(&library_path).await.is_ok();
         if should_import {
-            match modules::import::run_import(&state).await {
-                Ok(result) => tracing::info!(
-                    run_id = result.run_id,
-                    found = result.found,
-                    created = result.created,
-                    updated = result.updated,
-                    removed = result.removed,
-                    warnings = result.warnings,
-                    "library imported at startup"
-                ),
-                Err(err) => tracing::warn!(
-                    path = %library_path.display(),
-                    error = %err,
-                    "library import failed at startup; continuing in degraded mode"
-                ),
-            }
+            let state = state.clone();
+            tokio::spawn(async move {
+                tracing::info!("library import started");
+                match modules::import::run_import(&state).await {
+                    Ok(result) => tracing::info!(
+                        run_id = result.run_id,
+                        found = result.found,
+                        created = result.created,
+                        updated = result.updated,
+                        removed = result.removed,
+                        warnings = result.warnings,
+                        "library imported at startup"
+                    ),
+                    Err(err) => tracing::warn!(
+                        path = %library_path.display(),
+                        error = %err,
+                        "library import failed at startup; continuing in degraded mode"
+                    ),
+                }
+            });
         } else {
             tracing::warn!(
                 path = %library_path.display(),

@@ -54,6 +54,7 @@ pub async fn prepare(
     }
 
     let mut items = Vec::with_capacity(source_items.len());
+    let mut probe_jobs: Vec<(usize, PathBuf)> = Vec::new();
     for mut item in source_items {
         let mut available = false;
         let mut size_bytes = None;
@@ -115,7 +116,7 @@ pub async fn prepare(
             {
                 item.duration_secs = *existing_duration;
             } else if let Some(path) = &resolved_path {
-                item.duration_secs = probe_duration(path).await;
+                probe_jobs.push((items.len(), path.clone()));
             }
         }
 
@@ -130,6 +131,18 @@ pub async fn prepare(
             mtime,
             warning,
         });
+    }
+
+    if !probe_jobs.is_empty() {
+        let mut probe_set = tokio::task::JoinSet::new();
+        for (index, path) in probe_jobs {
+            probe_set.spawn(async move { (index, probe_duration(&path).await) });
+        }
+        while let Some(Ok((index, duration))) = probe_set.join_next().await {
+            if let Some(prepared_item) = items.get_mut(index) {
+                prepared_item.item.duration_secs = duration;
+            }
+        }
     }
 
     PreparedImport {
