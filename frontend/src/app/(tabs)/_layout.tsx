@@ -21,11 +21,11 @@ type FloatingTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["t
 };
 
 function useSystemDark() {
-  const [isDark, setIsDark] = useState(() => Appearance.getColorScheme() === "dark");
+  const [isDark, setIsDark] = useState(() => Platform.OS !== "web" && Appearance.getColorScheme() === "dark");
   useEffect(() => {
-    const subscription = Appearance.addChangeListener(({ colorScheme: scheme }) => {
-      setIsDark(scheme === "dark");
-    });
+    const apply = (scheme: string | null | undefined) => setIsDark(scheme === "dark");
+    apply(Appearance.getColorScheme());
+    const subscription = Appearance.addChangeListener(({ colorScheme: scheme }) => apply(scheme));
     return () => subscription.remove();
   }, []);
   return isDark;
