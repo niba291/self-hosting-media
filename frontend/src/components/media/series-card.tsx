@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { TEXTS } from "@/config/texts";
-import { mediaBannerUrl, mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
+import { absoluteMediaUrl, mediaBannerUrl, mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
 import { formatDuration, formatYear } from "@/utils/format";
 
 export interface SeriesCardProps {
@@ -34,7 +34,7 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
       <View style={{ height: Math.round(width * 0.52) }} className="bg-neutral-200 dark:bg-neutral-800">
         {showBanner ? (
           <Image
-            source={{ uri: mediaBannerUrl(item.id) }}
+            source={{ uri: absoluteMediaUrl(item.backdropUrl) ?? mediaBannerUrl(item.id) }}
             style={{ width: "100%", height: "100%" }}
             contentFit="cover"
             transition={200}
@@ -81,7 +81,7 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
       <View className="flex-row gap-2.5 p-3" style={{ marginTop: -36 }}>
         {showPoster ? (
           <Image
-            source={{ uri: mediaThumbnailUrl(item.id) }}
+            source={{ uri: absoluteMediaUrl(item.posterUrl) ?? mediaThumbnailUrl(item.id) }}
             style={{ width: 56, aspectRatio: 2 / 3 }}
             className="rounded-md border border-neutral-200 bg-neutral-200 dark:border-neutral-800 dark:bg-neutral-800"
             contentFit="cover"

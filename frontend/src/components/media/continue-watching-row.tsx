@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { TEXTS } from "@/config/texts";
-import { mediaThumbnailUrl, type ContinueWatchingItem } from "@/utils/api";
+import { absoluteMediaUrl, mediaThumbnailUrl, type ContinueWatchingItem } from "@/utils/api";
 
 const CARD_WIDTH = 168;
 
@@ -51,7 +51,7 @@ function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
       >
         {showImage ? (
           <Image
-            source={{ uri: mediaThumbnailUrl(item.media.id) }}
+            source={{ uri: absoluteMediaUrl(item.media.posterUrl) ?? mediaThumbnailUrl(item.media.id) }}
             style={{ width: "100%", height: "100%" }}
             contentFit="cover"
             transition={200}

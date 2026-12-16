@@ -6,7 +6,7 @@ import { Dimensions, PanResponder, Pressable, Text, View, type GestureResponderE
 import type { ReportShortProgress } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
 import { Icon } from "@/components/ui/icon";
-import { mediaStreamUrl, mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
+import { absoluteMediaUrl, mediaStreamUrl, mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
 
 export interface ShortItemProps {
   item: MediaSummary;
@@ -50,7 +50,7 @@ function PosterBackground({ item }: { item: MediaSummary }) {
   return (
     <View className="absolute bottom-0 left-0 right-0 top-0 bg-neutral-900">
       <Image
-        source={{ uri: mediaThumbnailUrl(item.id) }}
+        source={{ uri: absoluteMediaUrl(item.posterUrl) ?? mediaThumbnailUrl(item.id) }}
         style={{ width: "100%", height: "100%" }}
         contentFit="contain"
         transition={200}
