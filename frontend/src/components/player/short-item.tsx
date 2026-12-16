@@ -1,8 +1,8 @@
 import { useEvent, useEventListener } from "expo";
 import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Dimensions, PanResponder, Pressable, Text, View, type GestureResponderEvent } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Dimensions, Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import type { ReportShortProgress } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
 import { Icon } from "@/components/ui/icon";
@@ -67,6 +67,8 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
   const [holdPaused, setHoldPaused] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
+  const [positionSecs, setPositionSecs] = useState(0);
+  const [durationSecs, setDurationSecs] = useState(item.durationSecs ?? 0);
   const positionRef = useRef(0);
   const durationRef = useRef(item.durationSecs ?? 0);
   const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
@@ -121,6 +123,8 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
     if (duration > 0) {
       durationRef.current = duration;
     }
+    setPositionSecs(currentTime);
+    setDurationSecs(duration > 0 ? duration : durationRef.current);
     setProgressPct(duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0);
   });
 
@@ -134,6 +138,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       positionRef.current = 0;
       lastReportedRef.current = null;
       setProgressPct(0);
+      setPositionSecs(0);
       player.play();
     }
   });
@@ -145,6 +150,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
         player.currentTime = 0;
         positionRef.current = 0;
         setProgressPct(0);
+        setPositionSecs(0);
       }
       player.play();
       return;
@@ -175,6 +181,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       player.currentTime = next;
       endedRef.current = false;
       positionRef.current = next;
+      setPositionSecs(next);
       setProgressPct((next / duration) * 100);
     },
     [player],
@@ -192,21 +199,14 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       player.currentTime = next;
       endedRef.current = false;
       positionRef.current = next;
+      setPositionSecs(next);
       setProgressPct(fraction * 100);
     },
     [player],
   );
 
-  const barPanResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onStartShouldSetPanResponderCapture: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (event) => seekFromLocationX(event.nativeEvent.locationX),
-        onPanResponderMove: (event) => seekFromLocationX(event.nativeEvent.locationX),
-        onPanResponderTerminationRequest: () => false,
-      }),
+  const handleBarRespond = useCallback(
+    (event: GestureResponderEvent) => seekFromLocationX(event.nativeEvent.locationX),
     [seekFromLocationX],
   );
 
@@ -314,7 +314,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
           min: 0,
           max: 100,
           now: Math.round(progressPct),
-          text: `${formatClock(positionRef.current)} de ${formatClock(durationRef.current || item.durationSecs)}`,
+          text: `${formatClock(positionSecs)} de ${formatClock(durationSecs)}`,
         }}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === "increment") {
@@ -327,7 +327,12 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
           barWidthRef.current = event.nativeEvent.layout.width;
         }}
         className="absolute bottom-0 left-0 right-0 h-6 justify-end"
-        {...barPanResponder.panHandlers}
+        onStartShouldSetResponder={() => true}
+        onStartShouldSetResponderCapture={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderGrant={handleBarRespond}
+        onResponderMove={handleBarRespond}
+        onResponderTerminationRequest={() => false}
       >
         <View className="h-1 bg-white/30">
           <View className="h-1 bg-blue-500" style={{ width: `${progressPct}%` }} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Platform, View } from "react-native";
 
 export interface PosterGridSkeletonProps {
@@ -8,7 +8,7 @@ export interface PosterGridSkeletonProps {
 }
 
 export function PosterGridSkeleton({ columns, cardWidth, rows = 3 }: PosterGridSkeletonProps) {
-  const opacity = useRef(new Animated.Value(0.5)).current;
+  const [opacity] = useState(() => new Animated.Value(0.5));
 
   useEffect(() => {
     const animation = Animated.loop(

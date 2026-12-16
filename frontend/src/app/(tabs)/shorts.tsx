@@ -9,11 +9,6 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
-
-interface ViewableToken {
-  index: number | null | undefined;
-  isViewable: boolean;
-}
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ShortItem } from "@/components/player/short-item";
 import { Button } from "@/components/ui/button";
@@ -23,6 +18,11 @@ import { useReportShortProgress, useShorts } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { ApiError, type MediaSummary } from "@/utils/api";
+
+interface ViewableToken {
+  index: number | null | undefined;
+  isViewable: boolean;
+}
 
 const SHORTS_NAV_OFFSET = 84;
 
@@ -41,13 +41,7 @@ export default function ShortsScreen() {
   const [pageHeight, setPageHeight] = useState(windowHeight);
   const [activeIndex, setActiveIndex] = useState(0);
   const { shuffleShorts, showNsfw } = useAppPreferences();
-  const [shuffleSeed, setShuffleSeed] = useState(() => newShuffleSeed());
-
-  useEffect(() => {
-    if (shuffleShorts) {
-      setShuffleSeed(newShuffleSeed());
-    }
-  }, [shuffleShorts]);
+  const [shuffleSeed] = useState(() => newShuffleSeed());
   const {
     items,
     isLoading,
@@ -61,18 +55,11 @@ export default function ShortsScreen() {
   } = useShorts({ nsfw: showNsfw ? "include" : "exclude", seed: shuffleShorts ? shuffleSeed : undefined });
 
   const reportProgress = useReportShortProgress();
+  const currentIndex = items.length > 0 ? Math.min(activeIndex, items.length - 1) : activeIndex;
 
   useEffect(() => {
     pageHeightRef.current = pageHeight;
   }, [pageHeight]);
-
-  useEffect(() => {
-    if (items.length > 0 && activeIndex >= items.length) {
-      const nextIndex = items.length - 1;
-      activeIndexRef.current = nextIndex;
-      setActiveIndex(nextIndex);
-    }
-  }, [activeIndex, items.length]);
 
   useEffect(() => {
     if (
@@ -80,11 +67,11 @@ export default function ShortsScreen() {
       hasNextPage &&
       !isFetchingNextPage &&
       items.length > 0 &&
-      activeIndex >= items.length - 3
+      currentIndex >= items.length - 3
     ) {
       void fetchNextPage();
     }
-  }, [activeIndex, items.length, isFocused, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [currentIndex, items.length, isFocused, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -120,7 +107,7 @@ export default function ShortsScreen() {
     [items.length],
   );
 
-  const onViewableItemsChanged = useRef(
+  const onViewableItemsChanged = useCallback(
     (info: { viewableItems: ViewableToken[]; changed: ViewableToken[] }) => {
       const visible = info.viewableItems.find(
         (viewToken) => viewToken.isViewable && typeof viewToken.index === "number",
@@ -131,7 +118,8 @@ export default function ShortsScreen() {
         setActiveIndex(nextIndex);
       }
     },
-  ).current;
+    [],
+  );
 
   const viewabilityConfig = useMemo(() => ({ itemVisiblePercentThreshold: 80 }), []);
 
@@ -149,14 +137,14 @@ export default function ShortsScreen() {
       <ShortItem
         item={item}
         height={pageHeight}
-        isActive={index === activeIndex}
-        isInWindow={Math.abs(index - activeIndex) <= 1}
+        isActive={index === currentIndex}
+        isInWindow={Math.abs(index - currentIndex) <= 1}
         isFocused={isFocused}
         onReportProgress={reportProgress}
         onEnded={() => handleShortEnded(index)}
       />
     ),
-    [activeIndex, handleShortEnded, isFocused, pageHeight, reportProgress],
+    [currentIndex, handleShortEnded, isFocused, pageHeight, reportProgress],
   );
 
   const keyExtractor = useCallback((item: MediaSummary) => String(item.id), []);
@@ -189,7 +177,7 @@ export default function ShortsScreen() {
         initialNumToRender={3}
         maxToRenderPerBatch={3}
         removeClippedSubviews={false}
-        extraData={activeIndex}
+        extraData={currentIndex}
       />
     );
   } else if (isLoading) {
@@ -238,7 +226,6 @@ export default function ShortsScreen() {
       className="flex-1 bg-black"
       style={{ paddingBottom: SHORTS_NAV_OFFSET + insets.bottom }}
       onLayout={handleLayout}
-     
     >
     {content}
     {isFetchingNextPage ? (
