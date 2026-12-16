@@ -24,6 +24,7 @@ const ENDPOINTS: &[&str] = &[
     "/api/media/{id}/watch-state",
     "/api/import",
     "/api/import/status",
+    "/api/events",
     "/api/shorts",
     "/api/continue-watching",
     "/api/tags",
