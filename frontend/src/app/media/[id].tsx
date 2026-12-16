@@ -261,17 +261,14 @@ function MediaDetailInner({ numericId, onBack, onSelectMedia, hidePlayer }: Medi
   };
 
   const header = (
-    <Button
-      variant="secondary"
-      size="sm"
-      className="self-start bg-white/70 backdrop-blur-sm dark:bg-neutral-900/70"
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={TEXTS.common.back}
       onPress={goBack}
+      className="h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-white/60 backdrop-blur-sm active:opacity-80 dark:border-white/20 dark:bg-neutral-900/60"
     >
-      <>
-        <Icon name="arrow-left" size={16} color="#737373" />
-        <Text className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.common.back}</Text>
-      </>
-    </Button>
+      <Icon name="arrow-left" size={20} color={isDark ? "#a3a3a3" : "#737373"} />
+    </Pressable>
   );
 
   if (numericId === null) {

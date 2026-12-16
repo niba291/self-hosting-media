@@ -276,9 +276,9 @@ export function MediaPlayer({
             accessibilityRole="button"
             accessibilityLabel={TEXTS.detail.fullscreen}
             onPress={() => void videoViewRef.current?.enterFullscreen().catch(() => undefined)}
-            className="absolute right-4 bottom-4 h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm active:opacity-80"
+            className="absolute right-4 bottom-4 h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-white/60 backdrop-blur-sm active:opacity-80 dark:border-white/20 dark:bg-neutral-900/60"
           >
-            <Icon name="fullscreen" size={20} color="#ffffff" />
+            <Icon name="fullscreen" size={20} color="#737373" />
           </Pressable>
         ) : null}
         {playerError ? (
