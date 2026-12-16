@@ -411,6 +411,31 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
   const bannerUri = absoluteMediaUrl(detail.backdropUrl) ?? mediaBannerUrl(detail.id);
   const fallbackUri = absoluteMediaUrl(detail.posterUrl) ?? mediaThumbnailUrl(detail.id);
   const parentId = detail.parentId;
+  const bannerPlayButton =
+    detail.isContainer && seriesPlayTarget && !(hidePlayer && detail.parentId === null) ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={seriesPlayLabel}
+        onPress={() => openEpisode(seriesPlayTarget, true)}
+        className="size-18 items-center justify-center rounded-full bg-blue-600 shadow-lg shadow-black/30 active:opacity-80"
+        style={{ paddingLeft: 2 }}
+      >
+        <Icon name="play" size={64} color="#ffffff" />
+      </Pressable>
+    ) : !detail.isContainer &&
+      detail.available &&
+      !playerStarted &&
+      !(hidePlayer && detail.parentId !== null) ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={verLabel}
+        onPress={() => setPlayerStarted(true)}
+        className="size-18 items-center justify-center rounded-full bg-blue-600 shadow-lg shadow-black/30 active:opacity-80"
+        style={{ paddingLeft: 2 }}
+      >
+        <Icon name="play" size={64} color="#ffffff" />
+      </Pressable>
+    ) : null;
 
   return (
     <AnimatedScreen>
@@ -500,6 +525,9 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
                 )}
               </Pressable>
             </View>
+            {bannerPlayButton ? (
+              <View style={{ position: "absolute", right: 16, bottom: 16 }}>{bannerPlayButton}</View>
+            ) : null}
           </View>
 
           <View className="gap-2">
@@ -521,9 +549,6 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
                   </Pressable>
                 ) : null}
                 <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{detail.title}</Text>
-                {detail.parentId !== null ? (
-                  <Text className="text-sm text-neutral-500 dark:text-neutral-400">{episodeLabel(detail)}</Text>
-                ) : null}
               </View>
             </View>
             {patchMutation.isError ? (
@@ -560,9 +585,7 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
           </View>
 
           {hidePlayer && detail.parentId === null && detail.isContainer ? null : detail.isContainer ? (
-            seriesPlayTarget ? (
-              <Button onPress={() => openEpisode(seriesPlayTarget, true)}>{seriesPlayLabel}</Button>
-            ) : (
+            seriesPlayTarget ? null : (
               <Card className="gap-1">
                 <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.common.unavailable}</Text>
                 <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.detail.unavailableDescription}</Text>
@@ -580,7 +603,6 @@ function MediaDetailInner({ numericId, wantPlay, onBack, onSelectMedia, hidePlay
               />
             ) : (
               <View className="gap-1.5">
-                <Button onPress={() => setPlayerStarted(true)}>{verLabel}</Button>
                 {canResume && knownDuration !== null ? (
                   <Text className="text-center text-xs text-neutral-500 dark:text-neutral-400">
                     {TEXTS.detail.resumeAt(formatDuration(detail.watchState.positionSecs), formatDuration(knownDuration))}
