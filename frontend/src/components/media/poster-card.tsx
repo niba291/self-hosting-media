@@ -8,7 +8,6 @@ import { posterUri } from "@/utils/media";
 export interface PosterCardProps {
   item: MediaSummary;
   width: number;
-  revealNsfw?: boolean;
   onPress?: () => void;
   showEpisodeCount?: boolean;
 }
@@ -16,11 +15,9 @@ export interface PosterCardProps {
 export function PosterCard({
   item,
   width,
-  revealNsfw = false,
   onPress,
   showEpisodeCount = false,
 }: PosterCardProps) {
-  const blurred = item.nsfw && !revealNsfw;
   const progress = Math.min(100, Math.max(0, item.progressPct));
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
   const bottomChip =
@@ -43,7 +40,6 @@ export function PosterCard({
           uri={posterUri(item)}
           title={item.title}
           available={item.available}
-          blurred={blurred}
           recyclingKey={String(item.id)}
         />
         <FadeGradient id={`posterfade-${item.id}`} preset="poster" />
@@ -61,14 +57,6 @@ export function PosterCard({
         {bottomChip ? (
           <View className="absolute left-4 top-4 rounded-md bg-neutral-950/70 px-1.5 py-0.5">
             <Text className="text-[10px] font-semibold text-white">{bottomChip}</Text>
-          </View>
-        ) : null}
-
-        {blurred ? (
-          <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center bg-neutral-950/40">
-            <Text className="rounded-full bg-neutral-950/70 px-2 py-0.5 text-[10px] font-semibold text-white">
-              {TEXTS.common.nsfw}
-            </Text>
           </View>
         ) : null}
 

@@ -9,7 +9,6 @@ export interface ArtworkImageProps {
   fallbackUri?: string | null;
   title: string;
   available?: boolean;
-  blurred?: boolean;
   fallback?: string;
   fallbackClassName?: string;
   contentFit?: "cover" | "contain";
@@ -25,7 +24,6 @@ export function ArtworkImage({
   fallbackUri,
   title,
   available = true,
-  blurred = false,
   fallback,
   fallbackClassName = "text-3xl font-bold text-neutral-500 dark:text-neutral-400",
   contentFit = "cover",
@@ -57,7 +55,6 @@ export function ArtworkImage({
           contentFit={contentFit}
           transition={transition}
           recyclingKey={recyclingKey ?? activeUri}
-          blurRadius={blurred ? 20 : 0}
           onError={handleError}
           accessibilityLabel={title}
         />

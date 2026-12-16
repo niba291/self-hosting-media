@@ -8,12 +8,10 @@ import { bannerUri, posterUri } from "@/utils/media";
 export interface SeriesCardProps {
   item: MediaSummary;
   width: number;
-  revealNsfw?: boolean;
   onPress?: () => void;
 }
 
-export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesCardProps) {
-  const blurred = item.nsfw && !revealNsfw;
+export function SeriesCard({ item, width, onPress }: SeriesCardProps) {
   const progress = Math.min(100, Math.max(0, item.progressPct));
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
 
@@ -30,7 +28,6 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
           uri={bannerUri(item)}
           title={item.title}
           available={item.available}
-          blurred={blurred}
           recyclingKey={`banner-${item.id}`}
           showFallback={false}
         />
@@ -38,13 +35,6 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
         {watchLabel ? (
           <View className="absolute right-3 top-3 rounded-md bg-blue-600/90 px-1.5 py-0.5">
             <Text className="text-[10px] font-semibold text-white">{watchLabel}</Text>
-          </View>
-        ) : null}
-        {blurred ? (
-          <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center bg-neutral-950/40">
-            <Text className="rounded-full bg-neutral-950/70 px-2 py-0.5 text-[10px] font-semibold text-white">
-              {TEXTS.common.nsfw}
-            </Text>
           </View>
         ) : null}
         {!item.available ? (
@@ -65,7 +55,6 @@ export function SeriesCard({ item, width, revealNsfw = false, onPress }: SeriesC
           uri={posterUri(item)}
           title={item.title}
           available={item.available}
-          blurred={blurred}
           recyclingKey={String(item.id)}
           className="rounded-md border border-neutral-200 bg-neutral-200 dark:border-neutral-800 dark:bg-neutral-800"
           style={{ width: 56, aspectRatio: 2 / 3 }}

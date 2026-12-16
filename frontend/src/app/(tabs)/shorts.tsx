@@ -40,7 +40,7 @@ export default function ShortsScreen() {
 
   const [pageHeight, setPageHeight] = useState(windowHeight);
   const [activeIndex, setActiveIndex] = useState(0);
-  const { shuffleShorts, showNsfw } = useAppPreferences();
+  const { shuffleShorts } = useAppPreferences();
   const [shuffleSeed] = useState(() => newShuffleSeed());
   const {
     items,
@@ -52,7 +52,7 @@ export default function ShortsScreen() {
     hasNextPage,
     fetchNextPage,
     refetch,
-  } = useShorts({ nsfw: showNsfw ? "include" : "exclude", seed: shuffleShorts ? shuffleSeed : undefined });
+  } = useShorts({ seed: shuffleShorts ? shuffleSeed : undefined });
 
   const reportProgress = useReportShortProgress();
   const currentIndex = items.length > 0 ? Math.min(activeIndex, items.length - 1) : activeIndex;

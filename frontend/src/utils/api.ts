@@ -2,7 +2,6 @@ import { API_URL } from "@/config/env";
 import { TEXTS } from "@/config/texts";
 
 export type WatchStatus = "none" | "watching" | "watched" | "dropped";
-export type NsfwFilter = "include" | "only" | "exclude";
 export type MediaSort = "title" | "added" | "year" | "lastWatched";
 export type SortOrder = "asc" | "desc";
 
@@ -24,7 +23,6 @@ export interface MediaSummary {
   id: number;
   title: string;
   year: number | null;
-  nsfw: boolean;
   episodeNumber: number | null;
   seasonNumber: number | null;
   parentId: number | null;
@@ -107,7 +105,6 @@ export interface ListMediaParams {
   q?: string;
   status?: WatchStatus;
   favorite?: boolean;
-  nsfw?: NsfwFilter;
   parentId?: number;
   topLevel?: boolean;
   includeContainers?: boolean;
@@ -121,7 +118,6 @@ export interface ListMediaParams {
 export interface ListShortsParams {
   page?: number;
   pageSize?: number;
-  nsfw?: NsfwFilter;
   seed?: string | number;
 }
 
@@ -256,7 +252,6 @@ export function listMedia(params: ListMediaParams = {}, options?: RequestOptions
     q: params.q,
     status: params.status,
     favorite: params.favorite,
-    nsfw: params.nsfw,
     parentId: params.parentId,
     topLevel: params.topLevel,
     includeContainers: params.includeContainers,
@@ -282,7 +277,6 @@ export function listLibrary(params: ListLibraryParams = {}, options?: RequestOpt
     q: params.q,
     status: params.status,
     favorite: params.favorite,
-    nsfw: params.nsfw,
     sort: params.sort,
     order: params.order,
     page: params.page,
@@ -299,17 +293,16 @@ export function listShorts(params: ListShortsParams = {}, options?: RequestOptio
   const query = buildQuery({
     page: params.page,
     pageSize: params.pageSize,
-    nsfw: params.nsfw,
     seed: params.seed,
   });
   return request<PaginatedMedia>(`/api/shorts${query}`, options);
 }
 
 export function continueWatching(
-  params: { limit?: number; nsfw?: NsfwFilter } = {},
+  params: { limit?: number } = {},
   options?: RequestOptions,
 ): Promise<ContinueWatchingResponse> {
-  const query = buildQuery({ limit: params.limit, nsfw: params.nsfw });
+  const query = buildQuery({ limit: params.limit });
   return request<ContinueWatchingResponse>(`/api/continue-watching${query}`, options);
 }
 

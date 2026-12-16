@@ -1,7 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { TEXTS } from "@/config/texts";
-import { useAppPreferences } from "@/context/app-preferences";
 import {
   ApiError,
   continueWatching,
@@ -10,7 +9,6 @@ import {
   listLibrary,
   listMedia,
   type ContinueWatchingResponse,
-  type NsfwFilter,
 } from "@/utils/api";
 
 export const MEDIA_PAGE_SIZE = 40;
@@ -21,7 +19,6 @@ export interface MediaFilters {
   onlyContainers?: boolean;
   includeContainers?: boolean;
   q?: string;
-  nsfw: NsfwFilter;
   topLevel?: boolean;
 }
 
@@ -44,7 +41,6 @@ export function useMediaList(filters: MediaFilters, enabled = true) {
 export interface LibraryFilters {
   tag?: string;
   q?: string;
-  nsfw: NsfwFilter;
 }
 
 /** Top-level library entities only (posters of movies/series/shorts/videos). */
@@ -65,15 +61,11 @@ export function useLibraryList(filters: LibraryFilters, enabled = true) {
 }
 
 export function useContinueWatching() {
-  const { showNsfw } = useAppPreferences();
   const query = useQuery({
-    queryKey: ["continue-watching", showNsfw],
+    queryKey: ["continue-watching"],
     queryFn: async (): Promise<ContinueWatchingResponse> => {
       try {
-        return await continueWatching({
-          limit: CONTINUE_WATCHING_LIMIT,
-          nsfw: showNsfw ? "include" : "exclude",
-        });
+        return await continueWatching({ limit: CONTINUE_WATCHING_LIMIT });
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
           return { items: [] };

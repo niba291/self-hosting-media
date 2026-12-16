@@ -356,9 +356,6 @@ export function ShortItem({
   if (item.durationSecs !== null) {
     badges.push(formatClock(item.durationSecs));
   }
-  if (item.nsfw) {
-    badges.push(TEXTS.common.nsfw);
-  }
   if (item.watchStatus !== "none") {
     badges.push(TEXTS.watchStatus[item.watchStatus]);
   }

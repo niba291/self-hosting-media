@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
-import { useAppPreferences } from "@/context/app-preferences";
 import { useLibraryList, useMediaList, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError } from "@/utils/api";
@@ -42,17 +41,14 @@ export default function LibraryScreen() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  const { showNsfw } = useAppPreferences();
   const router = useRouter();
-  const nsfwFilter = showNsfw ? "include" : "exclude";
 
   const filters = useMemo<LibraryFilters>(
     () => ({
       tag,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
-      nsfw: nsfwFilter,
     }),
-    [tag, debouncedQuery, nsfwFilter],
+    [tag, debouncedQuery],
   );
 
   const libraryQuery = useLibraryList(filters, tag === undefined);
@@ -61,7 +57,6 @@ export default function LibraryScreen() {
       tag,
       onlyContainers: true,
       q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
-      nsfw: nsfwFilter,
     },
     tag !== undefined,
   );
@@ -181,7 +176,6 @@ export default function LibraryScreen() {
         <SeriesCard
           item={item}
           width={cardWidth}
-          revealNsfw={showNsfw}
           onPress={() => openMedia(item.id)}
         />
       )}

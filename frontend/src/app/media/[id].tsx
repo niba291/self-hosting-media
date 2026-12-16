@@ -16,7 +16,6 @@ import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
 import { TEXTS } from "@/config/texts";
-import { useAppPreferences } from "@/context/app-preferences";
 import { useLibraryDetail } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
 import type { MediaSummary, SeasonSummary, WatchStatePatch } from "@/utils/api";
@@ -50,13 +49,11 @@ interface MediaDetailContentProps {
 function MediaDetailContent({ numericId }: MediaDetailContentProps) {
   const detailQuery = useLibraryDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
-  const { showNsfw } = useAppPreferences();
   const insets = useSafeAreaInsets();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
 
   const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [nsfwWarningVisible, setNsfwWarningVisible] = useState(false);
   const [externalError, setExternalError] = useState<string | null>(null);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
   const [contentSearch, setContentSearch] = useState("");
@@ -219,10 +216,6 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
     if (!url) {
       return;
     }
-    if (detail.nsfw && !nsfwWarningVisible) {
-      setNsfwWarningVisible(true);
-      return;
-    }
     setExternalError(null);
     void openBrowserAsync(url).catch(() => {
       setExternalError(TEXTS.detail.externalOpenError);
@@ -382,7 +375,6 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
             {detail.isContainer && detail.seasonCount !== null && detail.seasonCount > 1 ? (
               <Badge label={`${detail.seasonCount} ${detail.seasonCount === 1 ? "temporada" : "temporadas"}`} />
             ) : null}
-            {detail.nsfw ? <Badge label={TEXTS.common.nsfw} /> : null}
             {!detail.available ? <Badge label={TEXTS.common.unavailable} /> : null}
           </View>
           {progress > 0 ? (
@@ -426,20 +418,10 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
 
         {detail.ratingUrl ? (
           <View className="gap-2">
-            {nsfwWarningVisible ? (
-              <Card>
-                <Text className="text-sm text-neutral-700 dark:text-neutral-200">{TEXTS.detail.nsfwExternalWarning}</Text>
-              </Card>
-            ) : null}
             <View className="flex-row flex-wrap gap-2">
               <Button variant="secondary" size="sm" onPress={handleOpenRating}>
-                {nsfwWarningVisible ? TEXTS.detail.openExternal : TEXTS.detail.viewExternalRating}
+                {TEXTS.detail.viewExternalRating}
               </Button>
-              {nsfwWarningVisible ? (
-                <Button variant="ghost" size="sm" onPress={() => setNsfwWarningVisible(false)}>
-                  {TEXTS.common.cancel}
-                </Button>
-              ) : null}
             </View>
             {externalError ? <Text className="text-xs text-red-600 dark:text-red-400">{externalError}</Text> : null}
           </View>
@@ -501,7 +483,6 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
                             key={item.id}
                             item={item}
                             width={containerCardWidth}
-                            revealNsfw={showNsfw}
                             onPress={() => openEpisode(item)}
                           />
                         ))}

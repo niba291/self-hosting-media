@@ -40,7 +40,7 @@ export default function SettingsScreen() {
     retry: false,
   });
 
-  const { shuffleShorts, setShuffleShorts, showNsfw, setShowNsfw } = useAppPreferences();
+  const { shuffleShorts, setShuffleShorts } = useAppPreferences();
 
   return (
     <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
@@ -91,25 +91,6 @@ export default function SettingsScreen() {
             </Button>
           </View>
         ) : null}
-      </Card>
-
-      <Card className="gap-3">
-        <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.librarySection}</Text>
-        <View className="flex-row items-center justify-between gap-3">
-          <View className="flex-1 gap-1">
-            <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
-              {TEXTS.settings.nsfwLabel}
-            </Text>
-            <Text className="text-xs text-neutral-600 dark:text-neutral-400">
-              {TEXTS.settings.nsfwDescription}
-            </Text>
-          </View>
-          <Switch
-            checked={showNsfw}
-            onCheckedChange={setShowNsfw}
-            accessibilityLabel={TEXTS.settings.nsfwA11y}
-          />
-        </View>
       </Card>
 
       <Card className="gap-3">

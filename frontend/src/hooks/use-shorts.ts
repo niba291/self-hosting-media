@@ -1,13 +1,10 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { listShorts, putWatchState, type NsfwFilter } from "@/utils/api";
+import { listShorts, putWatchState } from "@/utils/api";
 
 export const SHORTS_PAGE_SIZE = 10;
 
-export type ShortsNsfwInput = NsfwFilter | boolean;
-
 export interface UseShortsParams {
-  nsfw?: ShortsNsfwInput;
   seed?: string;
 }
 
@@ -17,21 +14,13 @@ export type ReportShortProgress = (
   durationSecs: number | null | undefined,
 ) => void;
 
-function normalizeNsfw(nsfw: ShortsNsfwInput): NsfwFilter {
-  if (typeof nsfw === "boolean") {
-    return nsfw ? "include" : "exclude";
-  }
-  return nsfw;
-}
-
 export function useShorts(params: UseShortsParams = {}) {
-  const nsfw = normalizeNsfw(params.nsfw ?? "exclude");
   const seed = params.seed;
 
   const query = useInfiniteQuery({
-    queryKey: ["shorts", nsfw, seed ?? ""],
+    queryKey: ["shorts", seed ?? ""],
     queryFn: ({ pageParam }) =>
-      listShorts({ nsfw, seed, page: pageParam, pageSize: SHORTS_PAGE_SIZE }),
+      listShorts({ seed, page: pageParam, pageSize: SHORTS_PAGE_SIZE }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
     placeholderData: keepPreviousData,

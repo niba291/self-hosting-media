@@ -16,7 +16,6 @@ import { PosterCard } from "@/components/media/poster-card";
 import { TagChips } from "@/components/media/tag-chips";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { TEXTS } from "@/config/texts";
-import { useAppPreferences } from "@/context/app-preferences";
 import { useContinueWatching, useMediaList } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
 import { ApiError } from "@/utils/api";
@@ -29,14 +28,12 @@ export default function HomeScreen() {
   const columns = width < 500 ? 2 : width < 800 ? 3 : 5;
   const cardWidth = Math.max(0, Math.floor((width - GRID_PADDING * 2 - GRID_GAP * (columns - 1)) / columns));
   const router = useRouter();
-  const { showNsfw } = useAppPreferences();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [tag, setTag] = useState<string | undefined>(undefined);
 
   const mediaQuery = useMediaList({
     tag,
     includeContainers: false,
-    nsfw: showNsfw ? "include" : "exclude",
   });
   const tagsQuery = useTags();
   const continueQuery = useContinueWatching();
@@ -117,7 +114,7 @@ export default function HomeScreen() {
         keyExtractor={(item) => String(item.id)}
         numColumns={columns}
         renderItem={({ item }) => (
-          <PosterCard item={item} width={cardWidth} revealNsfw={showNsfw} onPress={() => openMedia(item.id)} />
+          <PosterCard item={item} width={cardWidth} onPress={() => openMedia(item.id)} />
         )}
         columnWrapperStyle={{ gap: GRID_GAP }}
         contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}
