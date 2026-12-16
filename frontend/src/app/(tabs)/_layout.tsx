@@ -1,8 +1,7 @@
 import { Tabs } from "expo-router/js-tabs";
-import { BlurView } from "expo-blur";
-import { useColorScheme } from "nativewind";
-import { useEffect, type ComponentProps } from "react";
-import { Keyboard, Pressable, Text } from "react-native";
+import { BlurTargetView, BlurView } from "expo-blur";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type RefObject } from "react";
+import { Appearance, Keyboard, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { TEXTS } from "@/config/texts";
@@ -17,12 +16,24 @@ function TabIcon({ name, color }: TabIconProps) {
   return <Icon name={name} size={24} color={color} />;
 }
 
-type FloatingTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
+type FloatingTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0] & {
+  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
+};
 
-function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: FloatingTabBarProps) {
+function useSystemDark() {
+  const [isDark, setIsDark] = useState(() => Appearance.getColorScheme() === "dark");
+  useEffect(() => {
+    const subscription = Appearance.addChangeListener(({ colorScheme: scheme }) => {
+      setIsDark(scheme === "dark");
+    });
+    return () => subscription.remove();
+  }, []);
+  return isDark;
+}
+
+function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTargetRef }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const isDark = useSystemDark();
   const translateY = useSharedValue(0);
 
   useEffect(() => {
@@ -76,6 +87,9 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: Floating
       <BlurView
         intensity={60}
         tint={isDark ? "dark" : "light"}
+        {...(Platform.OS === "android"
+          ? { blurMethod: "dimezisBlurViewSdk31Plus" as const, blurTarget: blurTargetRef }
+          : {})}
         style={{
           position: "absolute",
           top: 0,
@@ -114,12 +128,13 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: Floating
 }
 
 export default function TabsLayout() {
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const isDark = useSystemDark();
+  const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
 
   return (
+    <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
     <Tabs
-      tabBar={(props) => <FloatingTabBar {...props} />}
+      tabBar={(props) => <FloatingTabBar {...props} blurTargetRef={blurTargetRef} />}
       screenOptions={{
         headerShown: false,
         sceneStyle: {
@@ -164,5 +179,6 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    </BlurTargetView>
   );
 }

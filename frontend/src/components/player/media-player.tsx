@@ -2,7 +2,7 @@ import { useEventListener } from "expo";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
@@ -55,6 +55,7 @@ export function MediaPlayer({
   nativeControls = true,
 }: MediaPlayerProps) {
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
+  const effectiveMuted = muted || (fill && Platform.OS === "web");
   const putMutation = usePutWatchState(id);
 
   const lastPositionRef = useRef<number>(initialResume);
@@ -67,7 +68,7 @@ export function MediaPlayer({
 
   const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
     instance.loop = false;
-    instance.muted = muted;
+    instance.muted = effectiveMuted;
     instance.bufferOptions = {
       preferredForwardBufferDuration: 60,
       minBufferForPlayback: 10,
@@ -86,6 +87,12 @@ export function MediaPlayer({
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [firstFrameRendered, setFirstFrameRendered] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
+
+  useEffect(() => {
+    if (autoPlay && playerStatus === "readyToPlay") {
+      player.play();
+    }
+  }, [autoPlay, player, playerStatus]);
 
   const reportPosition = (positionSecs: number, durationSecs: number, force = false) => {
     if (!Number.isFinite(positionSecs) || positionSecs < 0 || !isPositiveFinite(durationSecs)) {
@@ -251,6 +258,7 @@ export function MediaPlayer({
           nativeControls={nativeControls}
           contentFit={fill ? "cover" : "contain"}
           surfaceType="surfaceView"
+          playsInline
           fullscreenOptions={{ enable: true }}
           onFirstFrameRender={() => setFirstFrameRendered(true)}
         />

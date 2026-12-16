@@ -21,7 +21,12 @@ export default function RootLayout() {
       return;
     }
     const applyScheme = (scheme: string | null | undefined) => {
-      colorScheme.set(scheme === "dark" ? "dark" : "light");
+      document.documentElement.classList.toggle("dark", scheme === "dark");
+      try {
+        colorScheme.set(scheme === "dark" ? "dark" : "light");
+      } catch {
+        return;
+      }
     };
     applyScheme(Appearance.getColorScheme());
     const subscription = Appearance.addChangeListener(({ colorScheme: scheme }) => applyScheme(scheme));
