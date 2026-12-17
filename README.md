@@ -12,7 +12,7 @@ Sin usuarios ni autenticación: está pensado para una red de confianza (LAN o T
 ## Arquitectura
 
 - **Backend** (`backend/`): Rust (edición 2024) + Axum con SQLite vía `sqlx` y migraciones embebidas en `backend/migrations/`. Importa desde `SCAN_ROOT` o `LIBRARY_JSON_PATH` mediante `POST /api/import`, al arrancar (`IMPORT_ON_STARTUP=true`) y por watcher con debounce (`WATCH_LIBRARY=true`). Las importaciones exitosas se notifican por SSE en `GET /api/events` y el frontend invalida sus queries. Genera thumbnails (320 px por defecto, configurable con `w=64..1024`) y banners 1280×720 con `ffmpeg`, con artwork explícito del JSON, sidecars (`poster.*`/`banner.*`/etc.), fallback de episodios en contenedores y caché con ETag/304. No hay `PATCH`/`DELETE` de media: el único estado escribible es `watch-state`.
-- **Frontend** (`frontend/`): Expo SDK 58 + Expo Router + NativeWind (Tailwind) + TanStack Query + `expo-video`/`expo-image`. Habla con el backend por HTTP/SSE; la URL se configura con `EXPO_PUBLIC_API_URL` (fallback `http://192.168.1.71:8081`).
+- **Frontend** (`frontend/`): Expo SDK 58 + Expo Router + NativeWind (Tailwind) + TanStack Query + `expo-video`/`expo-image`. Habla con el backend por HTTP/SSE; la URL inicial se configura con `EXPO_PUBLIC_API_URL` (fallback `http://192.168.1.71:8081`) y se puede cambiar desde Ajustes.
 - **Despliegue**: `docker-compose.yml` en la raíz construye `backend/Dockerfile` (multi-stage; la imagen final incluye `ffmpeg`/`ffprobe`). El compose publica `${API_PORT:-8081}` en el host hacia el puerto `8080` del contenedor.
 
 Diseño y reglas completas en [`docs/plan.md`](./docs/plan.md) y contrato HTTP en [`docs/api.md`](./docs/api.md).
@@ -90,7 +90,7 @@ No hay endpoint para editar metadatos desde la app: para cambiar título, tags, 
 
 ## Frontend
 
-La URL del backend se define en `frontend/.env` (`EXPO_PUBLIC_API_URL=http://192.168.1.71:8081`) o al iniciar; si no está definida, la app usa `http://192.168.1.71:8081`:
+La URL inicial del backend se define en `frontend/.env` (`EXPO_PUBLIC_API_URL=http://192.168.1.71:8081`) o al iniciar; si no está definida, la app usa `http://192.168.1.71:8081`. También se puede cambiar en **Ajustes** (se valida la URL, se guarda en el dispositivo y se restaura la predeterminada cuando se desea):
 
 ```bash
 cd frontend
@@ -111,7 +111,7 @@ npm test           # Jest con jest-expo (tests unitarios en __tests__/)
 npx tsc --noEmit   # verificar tipos
 ```
 
-El backend debe ser accesible desde el teléfono (misma LAN/Wi-Fi o Tailscale). En la app: **Inicio** muestra videos y «Continuar viendo», **Biblioteca** permite buscar y filtrar por tag, **Detalle** reproduce con reanudación y acciones de visto/favorito/abandonado, **Shorts** muestra el feed vertical paginado con orden aleatorio estable opcional, y **Ajustes** muestra el estado del servidor, preferencias de shorts y un árbol de contenedores para ocultar o mostrar cada contenedor y todo su subárbol en la app (preferencia en memoria).
+El backend debe ser accesible desde el teléfono (misma LAN/Wi-Fi o Tailscale). En la app: **Inicio** muestra videos y «Continuar viendo», **Biblioteca** permite buscar y filtrar por tag, **Detalle** reproduce con reanudación y acciones de visto/favorito/abandonado, **Shorts** muestra el feed vertical paginado con orden aleatorio estable opcional, y **Ajustes** permite cambiar la URL del servidor, muestra su estado, preferencias de shorts y un árbol de contenedores para ocultar o mostrar cada contenedor y todo su subárbol en la app (preferencia en memoria).
 
 ## Desarrollo backend local (sin Docker)
 
