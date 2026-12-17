@@ -5,7 +5,6 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import { MediaPlayer } from "@/components/player/media-player";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
@@ -38,10 +37,10 @@ function PlayerStatusScreen({ title, description, action, loading = false, onClo
         accessibilityRole="button"
         accessibilityLabel={TEXTS.player.exitFullscreen}
         onPress={onClose}
-        className="absolute left-4 h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-neutral-950/60 active:opacity-80"
-        style={{ top: insets.top + 12 }}
+        className="absolute left-4 h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
+        style={{ top: insets.top + 8 }}
       >
-        <Icon name="x" size={20} color="#ffffff" />
+        <Icon name="arrow-left" size={26} color="#ffffff" />
       </Pressable>
     </View>
   );
@@ -122,7 +121,11 @@ function PlayerContent({ numericId }: PlayerContentProps) {
 
   const status = detail.watchState.status;
   const favorite = detail.watchState.favorite;
-  const progress = Math.min(100, Math.max(0, detail.progressPct));
+  const metaParts = [
+    detail.year !== null ? formatYear(detail.year) : null,
+    detail.durationSecs !== null ? formatDuration(detail.durationSecs) : null,
+    status !== "none" ? TEXTS.watchStatus[status] : null,
+  ].filter((value): value is string => value !== null);
 
   const handlePatch = (action: string, body: WatchStatePatch) => {
     setPendingAction(action);
@@ -142,22 +145,19 @@ function PlayerContent({ numericId }: PlayerContentProps) {
         autoPlay
         onClose={goBack}
         overlay={
-          <View className="gap-3">
-            <View className="gap-1">
-              <Text numberOfLines={2} className="text-base font-bold text-neutral-900 dark:text-neutral-50">
-                {detail.title}
+          <View className="gap-2">
+            {metaParts.length > 0 ? (
+              <Text
+                className="text-xs font-medium text-white/85"
+                style={{
+                  textShadowColor: "rgba(0,0,0,0.6)",
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 4,
+                }}
+              >
+                {metaParts.join(" · ")}
               </Text>
-              <View className="flex-row flex-wrap items-center gap-1.5">
-                {detail.year !== null ? <Badge label={formatYear(detail.year)} /> : null}
-                {detail.durationSecs !== null ? <Badge label={formatDuration(detail.durationSecs)} /> : null}
-                {status !== "none" ? <Badge label={TEXTS.watchStatus[status]} /> : null}
-              </View>
-              {progress > 0 ? (
-                <View className="mt-1 h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-                  <View className="h-1 bg-blue-500" style={{ width: `${progress}%` }} />
-                </View>
-              ) : null}
-            </View>
+            ) : null}
             <MediaActionButtons
               status={status}
               favorite={favorite}
@@ -165,10 +165,11 @@ function PlayerContent({ numericId }: PlayerContentProps) {
               disabled={patchMutation.isPending}
               layout="horizontal"
               showLabels
+              variant="overlay"
               onPatch={handlePatch}
             />
             {patchMutation.isError ? (
-              <Text className="text-xs text-red-600 dark:text-red-400">{TEXTS.detail.saveError}</Text>
+              <Text className="text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
             ) : null}
           </View>
         }

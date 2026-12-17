@@ -90,10 +90,20 @@ export interface FadeGradientProps {
   start?: string;
   opacity?: number;
   color?: string;
+  direction?: "down" | "up";
 }
 
-export function FadeGradient({ id, preset = "poster", start, opacity, color = "#000000" }: FadeGradientProps) {
+export function FadeGradient({
+  id,
+  preset = "poster",
+  start,
+  opacity,
+  color = "#000000",
+  direction = "down",
+}: FadeGradientProps) {
   const presetValues = PRESETS[preset];
+  const y1 = direction === "up" ? "1" : "0";
+  const y2 = direction === "up" ? "0" : "1";
 
   return (
     <Svg
@@ -103,7 +113,7 @@ export function FadeGradient({ id, preset = "poster", start, opacity, color = "#
       pointerEvents="none"
     >
       <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={id} x1="0" y1={y1} x2="0" y2={y2}>
           <Stop offset={start ?? presetValues.start} stopColor={color} stopOpacity="0" />
           <Stop offset="1" stopColor={color} stopOpacity={opacity ?? presetValues.opacity} />
         </LinearGradient>

@@ -3,8 +3,9 @@ import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FadeGradient } from "@/components/media/artwork";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
@@ -28,6 +29,21 @@ export interface MediaPlayerProps {
 }
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
+
+function formatClock(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return "0:00";
+  }
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  if (hours > 0) {
+    return `${hours}:${pad(minutes)}:${pad(secs)}`;
+  }
+  return `${minutes}:${pad(secs)}`;
+}
 
 function isPositiveFinite(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
@@ -61,6 +77,8 @@ export function MediaPlayer({
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
   const putMutation = usePutWatchState(id);
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const bottomScrimHeight = Math.min(420, Math.max(220, windowHeight * 0.5));
 
   const lastPositionRef = useRef<number>(initialResume);
   const lastDurationRef = useRef<number>(knownDurationSecs ?? watchState.durationSecs ?? 0);
@@ -78,7 +96,7 @@ export function MediaPlayer({
       minBufferForPlayback: 10,
       waitsToMinimizeStalling: true,
     };
-    instance.timeUpdateEventInterval = 10;
+    instance.timeUpdateEventInterval = 1;
     if (initialResume > 0) {
       instance.currentTime = initialResume;
     }
@@ -93,6 +111,11 @@ export function MediaPlayer({
   const [isRetrying, setIsRetrying] = useState(false);
   const [isPlaying, setIsPlaying] = useState(player.playing);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [currentTime, setCurrentTime] = useState(initialResume);
+  const [durationSecs, setDurationSecs] = useState(() => {
+    const duration = knownDurationSecs ?? watchState.durationSecs;
+    return isPositiveFinite(duration) ? duration : 0;
+  });
 
   useEffect(() => {
     if (autoPlay && playerStatus === "readyToPlay") {
@@ -172,23 +195,26 @@ export function MediaPlayer({
     putMutation.mutate({ positionSecs, durationSecs });
   };
 
-  const applyResumeWithDuration = (durationSecs: number) => {
+  const applyResumeWithDuration = (duration: number) => {
     if (resumeCheckedRef.current) {
       return;
     }
-    if (!isPositiveFinite(durationSecs)) {
+    if (!isPositiveFinite(duration)) {
       return;
     }
     resumeCheckedRef.current = true;
-    lastDurationRef.current = durationSecs;
-    const target = initialResume >= durationSecs * 0.95 ? 0 : initialResume;
+    lastDurationRef.current = duration;
+    setDurationSecs(duration);
+    const target = initialResume >= duration * 0.95 ? 0 : initialResume;
     player.currentTime = target;
     lastPositionRef.current = target;
+    setCurrentTime(target);
   };
 
   useEventListener(player, "sourceLoad", ({ duration }) => {
     if (isPositiveFinite(duration)) {
       lastDurationRef.current = duration;
+      setDurationSecs(duration);
     }
     applyResumeWithDuration(duration);
   });
@@ -207,13 +233,15 @@ export function MediaPlayer({
     }
   });
 
-  useEventListener(player, "timeUpdate", ({ currentTime }) => {
+  useEventListener(player, "timeUpdate", ({ currentTime: time }) => {
     hasPlayedRef.current = true;
-    lastPositionRef.current = currentTime;
+    lastPositionRef.current = time;
+    setCurrentTime(time);
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
     if (isPositiveFinite(duration)) {
       lastDurationRef.current = duration;
-      reportPosition(currentTime, duration);
+      setDurationSecs(duration);
+      reportPosition(time, duration);
     }
   });
 
@@ -226,6 +254,7 @@ export function MediaPlayer({
       }
       if (isPositiveFinite(player.duration)) {
         lastDurationRef.current = player.duration;
+        setDurationSecs(player.duration);
       }
       return;
     }
@@ -321,7 +350,7 @@ export function MediaPlayer({
   ) : null;
 
   const errorOverlay = playerError ? (
-    <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-3 bg-neutral-950/85 p-4">
+    <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-3 bg-black/60 p-4">
       <Text className="text-center text-base font-semibold text-white">{TEXTS.player.playErrorTitle}</Text>
       <Text numberOfLines={3} className="text-center text-sm text-neutral-200">
         {playerError}
@@ -338,6 +367,9 @@ export function MediaPlayer({
       </View>
     </View>
   ) : null;
+
+  const playedPct =
+    durationSecs > 0 ? Math.min(100, Math.max(0, (currentTime / durationSecs) * 100)) : 0;
 
   return (
     <View className="flex-1 bg-black">
@@ -360,35 +392,87 @@ export function MediaPlayer({
       />
       {controlsVisible ? (
         <View pointerEvents="box-none" className="absolute bottom-0 left-0 right-0 top-0">
-          {onClose ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={TEXTS.player.exitFullscreen}
-              onPress={onClose}
-              className="absolute left-4 h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-neutral-950/60 active:opacity-80"
-              style={{ top: insets.top + 12 }}
-            >
-              <Icon name="x" size={20} color="#ffffff" />
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={isPlaying ? TEXTS.player.pause : TEXTS.player.play}
-            onPress={togglePlayback}
-            className="absolute right-4 h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-neutral-950/60 active:opacity-80"
-            style={{ top: insets.top + 12 }}
+          <View
+            pointerEvents="none"
+            className="absolute left-0 right-0 top-0"
+            style={{ height: insets.top + 76 }}
           >
-            <Icon name={isPlaying ? "pause" : "play"} size={20} color="#ffffff" />
-          </Pressable>
-          {overlay ? (
-            <View
-              onTouchStart={() => showControls()}
-              className="absolute left-4 right-4 rounded-2xl border border-neutral-200 bg-white/95 p-4 dark:border-neutral-800 dark:bg-neutral-900/95"
-              style={{ bottom: insets.bottom + 16 }}
-            >
-              {overlay}
+            <FadeGradient id={`player-top-${id}`} direction="up" start="0" opacity={0.6} />
+          </View>
+          <View
+            className="absolute left-0 right-0 top-0 flex-row items-center gap-1 pr-4"
+            style={{ paddingTop: insets.top + 4 }}
+          >
+            {onClose ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={TEXTS.player.exitFullscreen}
+                onPress={onClose}
+                className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
+              >
+                <Icon name="arrow-left" size={26} color="#ffffff" />
+              </Pressable>
+            ) : null}
+            {title ? (
+              <Text
+                numberOfLines={1}
+                className="flex-1 text-base font-medium text-white"
+                style={{
+                  textShadowColor: "rgba(0,0,0,0.6)",
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 4,
+                }}
+              >
+                {title}
+              </Text>
+            ) : (
+              <View className="flex-1" />
+            )}
+          </View>
+          <View
+            pointerEvents="none"
+            className="absolute bottom-0 left-0 right-0"
+            style={{ height: bottomScrimHeight }}
+          >
+            <FadeGradient id={`player-bottom-${id}`} start="0" opacity={0.92} />
+          </View>
+          <View
+            onTouchStart={() => showControls()}
+            className="absolute bottom-0 left-0 right-0 px-4"
+            style={{ paddingBottom: insets.bottom + 10 }}
+          >
+            {overlay ? (
+              <View onTouchStart={() => showControls()} className="mb-4">
+                {overlay}
+              </View>
+            ) : null}
+            <View className="h-[3px] w-full overflow-hidden rounded-full bg-white/30">
+              <View
+                className="h-full rounded-full bg-blue-500"
+                style={{ width: `${playedPct}%`}}
+              />
             </View>
-          ) : null}
+            <View className="mt-2 flex-row items-center gap-2">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isPlaying ? TEXTS.player.pause : TEXTS.player.play}
+                onPress={togglePlayback}
+                className="h-11 w-11 items-center justify-center rounded-full active:bg-white/15"
+              >
+                <Icon name={isPlaying ? "pause" : "play"} size={28} color="#ffffff" />
+              </Pressable>
+              <Text
+                className="text-xs font-medium text-white"
+                style={{
+                  textShadowColor: "rgba(0,0,0,0.6)",
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 4,
+                }}
+              >
+                {formatClock(currentTime)} / {formatClock(durationSecs)}
+              </Text>
+            </View>
+          </View>
         </View>
       ) : null}
       {errorOverlay}
