@@ -43,24 +43,25 @@ export default function LibraryScreen() {
 
   const router = useRouter();
 
+  const hasQuery = debouncedQuery.length > 0;
   const filters = useMemo<LibraryFilters>(
     () => ({
       tag,
-      q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
+      q: hasQuery ? debouncedQuery : undefined,
     }),
-    [tag, debouncedQuery],
+    [tag, hasQuery, debouncedQuery],
   );
 
-  const libraryQuery = useLibraryList(filters, tag === undefined);
+  const libraryQuery = useLibraryList(filters, tag === undefined && !hasQuery);
   const flatQuery = useMediaList(
     {
       tag,
-      onlyContainers: true,
-      q: debouncedQuery.length > 0 ? debouncedQuery : undefined,
+      onlyContainers: hasQuery ? undefined : true,
+      q: hasQuery ? debouncedQuery : undefined,
     },
-    tag !== undefined,
+    tag !== undefined || hasQuery,
   );
-  const mediaQuery = tag !== undefined ? flatQuery : libraryQuery;
+  const mediaQuery = tag !== undefined || hasQuery ? flatQuery : libraryQuery;
   const tagsQuery = useTags();
 
   const hasActiveFilters =
