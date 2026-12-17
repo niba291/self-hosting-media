@@ -8,7 +8,7 @@ interface AppPreferencesValue {
 const AppPreferencesContext = createContext<AppPreferencesValue | null>(null);
 
 export function AppPreferencesProvider({ children }: { children: ReactNode }) {
-  const [shuffleShorts, setShuffleShorts] = useState(false);
+  const [shuffleShorts, setShuffleShorts] = useState(true);
 
   return (
     <AppPreferencesContext.Provider value={{ shuffleShorts, setShuffleShorts }}>
