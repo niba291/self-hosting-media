@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, Vi
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { DetailBanner } from "@/components/media/detail-banner";
 import { EpisodeRow } from "@/components/media/episode-row";
-import { PosterCard } from "@/components/media/poster-card";
+import { SeriesCard } from "@/components/media/series-card";
 import { MediaPlayer } from "@/components/player/media-player";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -479,7 +479,7 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
                     {containerRows.map((row) => (
                       <View key={row[0].id} className="flex-row gap-3">
                         {row.map((item) => (
-                          <PosterCard
+                          <SeriesCard
                             key={item.id}
                             item={item}
                             width={containerCardWidth}
