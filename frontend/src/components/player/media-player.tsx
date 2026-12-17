@@ -158,6 +158,27 @@ export function MediaPlayer({
   const [isLandscape, setIsLandscape] = useState(false);
 
   useEffect(() => {
+    if (Platform.OS === "web") {
+      return;
+    }
+    const update = (orientation: ScreenOrientation.Orientation) => {
+      setIsLandscape(
+        orientation === ScreenOrientation.Orientation.LANDSCAPE_LEFT ||
+          orientation === ScreenOrientation.Orientation.LANDSCAPE_RIGHT,
+      );
+    };
+    void ScreenOrientation.getOrientationAsync()
+      .then(update)
+      .catch(() => undefined);
+    const subscription = ScreenOrientation.addOrientationChangeListener((event) => {
+      update(event.orientationInfo.orientation);
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     if (autoPlay) {
       if (playerStatus === "readyToPlay") {
         player.play();
@@ -198,11 +219,6 @@ export function MediaPlayer({
       if (feedbackTimerRef.current !== null) {
         clearTimeout(feedbackTimerRef.current);
         feedbackTimerRef.current = null;
-      }
-      if (Platform.OS !== "web") {
-        void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
-          () => undefined,
-        );
       }
     };
   }, []);

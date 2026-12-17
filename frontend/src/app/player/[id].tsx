@@ -1,9 +1,11 @@
 import { Redirect, Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState, useRef, useMemo, useEffect, type ReactNode } from "react";
+import * as ScreenOrientation from "expo-screen-orientation";
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   Text,
   useWindowDimensions,
@@ -213,6 +215,7 @@ function PlayerContent({ numericId }: PlayerContentProps) {
 
   const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
   const listRef = useRef<FlatList<MediaSummary>>(null);
+  const resizingRef = useRef(false);
 
   useEffect(() => {
     pageHeightRef.current = pageHeight;
@@ -239,6 +242,17 @@ function PlayerContent({ numericId }: PlayerContentProps) {
   }, [sequence, numericId]);
 
   const activeIndex = scrolledIndex ?? initialIndex;
+
+  useEffect(() => {
+    if (!resizingRef.current) {
+      return undefined;
+    }
+    listRef.current?.scrollToIndex({ index: activeIndex, animated: false });
+    const frame = requestAnimationFrame(() => {
+      resizingRef.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pageHeight, activeIndex]);
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -321,6 +335,9 @@ function PlayerContent({ numericId }: PlayerContentProps) {
   };
 
   const onViewableItemsChanged = (info: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
+    if (resizingRef.current) {
+      return;
+    }
     const visible = info.viewableItems.find(
       (token) => token.isViewable && typeof token.index === "number",
     );
@@ -334,6 +351,7 @@ function PlayerContent({ numericId }: PlayerContentProps) {
     const height = event.nativeEvent.layout.height;
     if (height > 0 && Math.abs(height - pageHeightRef.current) > 1) {
       pageHeightRef.current = height;
+      resizingRef.current = true;
       setPageHeight(height);
     }
   };
@@ -384,6 +402,17 @@ function PlayerContent({ numericId }: PlayerContentProps) {
 export default function PlayerScreen() {
   const params = useLocalSearchParams<{ id: string | string[] }>();
   const numericId = parseMediaId(params.id);
+
+  useEffect(() => {
+    return () => {
+      if (Platform.OS === "web") {
+        return;
+      }
+      void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
+        () => undefined,
+      );
+    };
+  }, []);
 
   return (
     <>
