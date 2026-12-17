@@ -2,7 +2,10 @@ use sqlx::{QueryBuilder, Sqlite};
 
 use crate::core::error::AppError;
 
-use super::shared::bad_request;
+use super::shared::{
+    apply_exclude_container_ids, bad_request, parse_excluded_container_id,
+    push_excluded_container_id,
+};
 
 const DEFAULT_PAGE: i64 = 1;
 const DEFAULT_PAGE_SIZE: i64 = 40;
@@ -33,6 +36,7 @@ pub struct MediaFilters {
     pub only_containers: bool,
     pub top_level: bool,
     pub folder: Option<String>,
+    pub exclude_container_ids: Vec<i64>,
     pub sort: SortField,
     pub order: SortOrder,
     pub page: i64,
@@ -51,6 +55,7 @@ impl Default for MediaFilters {
             only_containers: false,
             top_level: false,
             folder: None,
+            exclude_container_ids: Vec::new(),
             sort: SortField::Added,
             order: SortOrder::Desc,
             page: DEFAULT_PAGE,
@@ -104,6 +109,10 @@ pub fn parse(raw: Vec<(String, String)>) -> Result<MediaFilters, AppError> {
                 } else {
                     Some(folder)
                 };
+            }
+            "excludeContainerIds" => {
+                let id = parse_excluded_container_id(&value)?;
+                push_excluded_container_id(&mut filters.exclude_container_ids, id);
             }
             "sort" => {
                 filters.sort = parse_sort(&value)?;
@@ -186,6 +195,7 @@ pub fn apply_filters(builder: &mut QueryBuilder<'_, Sqlite>, filters: &MediaFilt
     }
 
     apply_folder_filter(builder, filters.folder.as_deref());
+    apply_exclude_container_ids(builder, &filters.exclude_container_ids);
 }
 
 pub const ROOT_FOLDER: &str = "__root__";
@@ -207,24 +217,6 @@ fn apply_folder_filter(builder: &mut QueryBuilder<'_, Sqlite>, folder: Option<&s
         builder.push(") + 1) = ");
         builder.push_bind(format!("{folder}/"));
         builder.push(")");
-    }
-}
-
-pub fn folder_category_of_path(path: &str, is_container: bool) -> String {
-    let mut segments: Vec<&str> = path
-        .split('/')
-        .filter(|segment| !segment.is_empty())
-        .collect();
-    if !is_container && !segments.is_empty() {
-        segments.pop();
-    }
-    if segments.is_empty() {
-        return ROOT_FOLDER.to_string();
-    }
-    if segments[0].eq_ignore_ascii_case("folders") && segments.len() >= 2 {
-        format!("{}/{}", segments[0], segments[1])
-    } else {
-        segments[0].to_string()
     }
 }
 
@@ -331,5 +323,18 @@ mod tests {
         ])
         .expect("query should parse");
         assert_eq!(filters.tags, vec!["drama"]);
+    }
+
+    #[test]
+    fn parses_and_deduplicates_excluded_container_ids() {
+        let filters = parse(vec![
+            ("excludeContainerIds".to_string(), " 5 ".to_string()),
+            ("excludeContainerIds".to_string(), "5".to_string()),
+            ("excludeContainerIds".to_string(), "7".to_string()),
+        ])
+        .expect("query should parse");
+        assert_eq!(filters.exclude_container_ids, vec![5, 7]);
+        assert!(parse(vec![("excludeContainerIds".to_string(), "0".to_string())]).is_err());
+        assert!(parse(vec![("excludeContainerIds".to_string(), "abc".to_string())]).is_err());
     }
 }

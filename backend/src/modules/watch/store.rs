@@ -1,7 +1,9 @@
 use sqlx::{FromRow, QueryBuilder, SqlitePool};
 
 use super::models::WatchStateBody;
-use crate::modules::media::shared::{MEDIA_COLUMNS, MEDIA_FROM, MediaRow, iso8601_utc};
+use crate::modules::media::shared::{
+    MEDIA_COLUMNS, MEDIA_FROM, MediaRow, apply_exclude_container_ids, iso8601_utc,
+};
 
 #[derive(Debug, FromRow)]
 pub struct WatchRow {
@@ -92,6 +94,7 @@ fn in_progress_where() -> String {
 pub async fn fetch_in_progress(
     pool: &SqlitePool,
     is_container: bool,
+    exclude_container_ids: &[i64],
 ) -> Result<Vec<MediaRow>, sqlx::Error> {
     let mut builder = QueryBuilder::new(format!(
         "SELECT {MEDIA_COLUMNS}{MEDIA_FROM}{}",
@@ -100,6 +103,7 @@ pub async fn fetch_in_progress(
     builder
         .push(" AND media.is_container = ")
         .push_bind(if is_container { 1 } else { 0 });
+    apply_exclude_container_ids(&mut builder, exclude_container_ids);
     builder.push(" ORDER BY ws.updated_at DESC, media.id DESC");
 
     builder.build_query_as().fetch_all(pool).await
@@ -108,12 +112,14 @@ pub async fn fetch_in_progress(
 pub async fn fetch_latest_child_in_progress(
     pool: &SqlitePool,
     parent_id: i64,
+    exclude_container_ids: &[i64],
 ) -> Result<Option<MediaRow>, sqlx::Error> {
     let mut builder = QueryBuilder::new(format!(
         "SELECT {MEDIA_COLUMNS}{MEDIA_FROM}{}",
         in_progress_where()
     ));
     builder.push(" AND media.parent_id = ").push_bind(parent_id);
+    apply_exclude_container_ids(&mut builder, exclude_container_ids);
     builder.push(" ORDER BY ws.updated_at DESC, media.id DESC LIMIT 1");
 
     builder.build_query_as().fetch_optional(pool).await

@@ -7,7 +7,9 @@ use crate::state::AppState;
 
 use super::models::ShortsResponse;
 use crate::modules::media::shared::{
-    MEDIA_COLUMNS, MEDIA_FROM, MediaRow, bad_request, load_tags_for,
+    MEDIA_COLUMNS, MEDIA_FROM, MediaRow, apply_exclude_container_ids, bad_request,
+    expand_excluded_container_ids, load_tags_for, parse_excluded_container_id,
+    push_excluded_container_id,
 };
 
 const DEFAULT_PAGE: i64 = 1;
@@ -20,10 +22,12 @@ pub async fn list_shorts(
 ) -> Result<Json<ShortsResponse>, AppError> {
     let query = parse_query(&params)?;
     let pool = state.pool();
+    let excluded = expand_excluded_container_ids(pool, &query.exclude_container_ids).await?;
 
     let mut count = QueryBuilder::new(
         "SELECT COUNT(*) FROM media WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
     );
+    apply_exclude_container_ids(&mut count, &excluded);
     let total: i64 = count.build_query_scalar().fetch_one(pool).await?;
 
     let offset = (query.page - 1).saturating_mul(query.page_size);
@@ -32,6 +36,7 @@ pub async fn list_shorts(
         "SELECT {}{} WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
         MEDIA_COLUMNS, MEDIA_FROM
     ));
+    apply_exclude_container_ids(&mut builder, &excluded);
 
     let rows: Vec<MediaRow> = if query.seed.is_some() {
         builder.build_query_as().fetch_all(pool).await?
@@ -86,6 +91,7 @@ struct ShortsQuery {
     page: i64,
     page_size: i64,
     seed: Option<String>,
+    exclude_container_ids: Vec<i64>,
 }
 
 fn parse_query(params: &[(String, String)]) -> Result<ShortsQuery, AppError> {
@@ -93,6 +99,7 @@ fn parse_query(params: &[(String, String)]) -> Result<ShortsQuery, AppError> {
         page: DEFAULT_PAGE,
         page_size: DEFAULT_PAGE_SIZE,
         seed: None,
+        exclude_container_ids: Vec::new(),
     };
 
     for (key, value) in params {
@@ -120,6 +127,10 @@ fn parse_query(params: &[(String, String)]) -> Result<ShortsQuery, AppError> {
                 } else {
                     Some(trimmed.to_string())
                 };
+            }
+            "excludeContainerIds" => {
+                let id = parse_excluded_container_id(value)?;
+                push_excluded_container_id(&mut query.exclude_container_ids, id);
             }
             _ => {}
         }

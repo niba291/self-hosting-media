@@ -41,12 +41,13 @@ pub struct TagsResponse {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct LibraryFolderItem {
-    pub folder: String,
-    pub count: i64,
+pub struct LibraryContainerItem {
+    pub id: i64,
+    pub title: String,
+    pub parent_id: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct LibraryFoldersResponse {
-    pub items: Vec<LibraryFolderItem>,
+pub struct LibraryContainersResponse {
+    pub items: Vec<LibraryContainerItem>,
 }

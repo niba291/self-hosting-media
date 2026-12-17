@@ -158,6 +158,11 @@ impl Seed {
         self.parent_id = Some(parent_id);
         self
     }
+
+    fn child_of(mut self, parent_id: i64) -> Self {
+        self.parent_id = Some(parent_id);
+        self
+    }
 }
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {
@@ -709,6 +714,8 @@ async fn continue_watching_rejects_invalid_query() {
         "/api/continue-watching?limit=0",
         "/api/continue-watching?limit=51",
         "/api/continue-watching?limit=abc",
+        "/api/continue-watching?excludeContainerIds=abc",
+        "/api/continue-watching?excludeContainerIds=0",
     ] {
         let (status, body) = app.get(uri).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "uri {uri}");
@@ -799,6 +806,102 @@ async fn continue_watching_expands_container_to_latest_watching_episode() {
     assert_eq!(item["durationSecs"], 1000.0);
     assert_eq!(item["progressPct"], 50.0);
     assert_eq!(item["updatedAt"], "2024-02-05T00:00:00Z");
+}
+
+#[tokio::test]
+async fn continue_watching_excludes_container_subtree() {
+    let app = TestApp::new().await;
+    insert_media(&app.pool, Seed::new(10, "series", "Parent").container()).await;
+    insert_media(
+        &app.pool,
+        Seed::new(20, "series", "Child Container")
+            .container()
+            .child_of(10),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(21, "series", "Nested Episode").episode(1, 20),
+    )
+    .await;
+    insert_media(&app.pool, Seed::new(30, "series", "Other Show").container()).await;
+    insert_media(
+        &app.pool,
+        Seed::new(31, "series", "Other Episode").episode(1, 30),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(40, "movie", "Direct Movie").child_of(10),
+    )
+    .await;
+
+    insert_watch_state(
+        &app.pool,
+        10,
+        10.0,
+        Some(1000.0),
+        "watching",
+        false,
+        "2024-02-01 00:00:00",
+    )
+    .await;
+    insert_watch_state(
+        &app.pool,
+        20,
+        20.0,
+        Some(1000.0),
+        "watching",
+        false,
+        "2024-02-02 00:00:00",
+    )
+    .await;
+    insert_watch_state(
+        &app.pool,
+        21,
+        300.0,
+        Some(1000.0),
+        "watching",
+        false,
+        "2024-02-05 00:00:00",
+    )
+    .await;
+    insert_watch_state(
+        &app.pool,
+        31,
+        400.0,
+        Some(1000.0),
+        "watching",
+        false,
+        "2024-02-04 00:00:00",
+    )
+    .await;
+    insert_watch_state(
+        &app.pool,
+        40,
+        50.0,
+        Some(1000.0),
+        "watching",
+        false,
+        "2024-02-03 00:00:00",
+    )
+    .await;
+
+    let (status, body) = app.get("/api/continue-watching").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(continue_ids(&body), vec![21, 31, 40]);
+
+    let (status, body) = app
+        .get("/api/continue-watching?excludeContainerIds=20&excludeContainerIds=20")
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(continue_ids(&body), vec![31, 40]);
+
+    let (status, body) = app
+        .get("/api/continue-watching?excludeContainerIds=10")
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(continue_ids(&body), vec![31]);
 }
 
 #[tokio::test]

@@ -742,7 +742,7 @@ async fn library_includes_all_top_level_entities() {
 }
 
 #[tokio::test]
-async fn library_folders_and_folder_filter() {
+async fn library_folder_filter_returns_matching_top_level_entities() {
     let app = TestApp::new().await;
     insert_media(
         &app.pool,
@@ -779,33 +779,6 @@ async fn library_folders_and_folder_filter() {
     )
     .await;
     insert_media(&app.pool, Seed::new(5, "movie", "Root").path("root.mp4")).await;
-
-    let (status, body) = app.get("/api/library/folders").await;
-    assert_eq!(status, StatusCode::OK);
-    let folders: Vec<(String, i64)> = body["items"]
-        .as_array()
-        .expect("folder items")
-        .iter()
-        .map(|item| {
-            (
-                item["folder"].as_str().expect("folder").to_string(),
-                item["count"].as_i64().expect("count"),
-            )
-        })
-        .collect();
-    let mut sorted = folders.clone();
-    sorted.sort();
-    assert_eq!(
-        sorted,
-        vec![
-            ("__root__".to_string(), 1),
-            ("folders".to_string(), 1),
-            ("folders/peliculas".to_string(), 1),
-            ("folders/series".to_string(), 1),
-            ("folders/shorts".to_string(), 1),
-            ("folders/videos".to_string(), 1),
-        ]
-    );
 
     let (status, body) = app.get("/api/library?folder=folders/series").await;
     assert_eq!(status, StatusCode::OK);
@@ -863,6 +836,176 @@ async fn tags_endpoint_returns_counts_ordered() {
         .collect();
     assert_eq!(counts, vec![3, 2, 1, 1, 1]);
     assert!(items.iter().all(|item| item["id"].is_i64()));
+}
+
+#[tokio::test]
+async fn containers_lists_hierarchy_and_exclusion_hides_subtree_only() {
+    let app = TestApp::new().await;
+    insert_media(&app.pool, Seed::new(1, "movie", "Root Video")).await;
+    insert_media(&app.pool, Seed::new(10, "video", "short").container()).await;
+    insert_media(
+        &app.pool,
+        Seed::new(20, "video", "overwatch")
+            .container()
+            .child_without_number(10),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(21, "video", "kiriko")
+            .container()
+            .child_without_number(20),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(22, "video", "tracer")
+            .container()
+            .child_without_number(20),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(23, "video", "Kiriko Short").child_without_number(21),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(24, "video", "Overwatch Clip").child_without_number(20),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(30, "video", "apex")
+            .container()
+            .child_without_number(10),
+    )
+    .await;
+    insert_media(
+        &app.pool,
+        Seed::new(31, "video", "Apex Clip").child_without_number(30),
+    )
+    .await;
+    insert_media(&app.pool, Seed::new(40, "video", "anime").container()).await;
+    insert_media(
+        &app.pool,
+        Seed::new(41, "video", "Anime Episode").child_without_number(40),
+    )
+    .await;
+
+    insert_tag(&app.pool, 1, "hidden-tag").await;
+    insert_tag(&app.pool, 2, "shared").await;
+    insert_tag(&app.pool, 3, "visible-tag").await;
+    attach_tag(&app.pool, 23, 1).await;
+    attach_tag(&app.pool, 23, 2).await;
+    attach_tag(&app.pool, 31, 2).await;
+    attach_tag(&app.pool, 31, 3).await;
+
+    let (status, body) = app.get("/api/library/containers").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    let containers = body["items"].as_array().expect("container items");
+    let by_title = |title: &str| {
+        containers
+            .iter()
+            .find(|item| item["title"] == title)
+            .unwrap_or_else(|| panic!("container {title} should be listed"))
+    };
+    assert_eq!(by_title("short")["parentId"], Value::Null);
+    assert_eq!(by_title("overwatch")["parentId"], 10);
+    assert_eq!(by_title("kiriko")["parentId"], 20);
+    assert_eq!(by_title("tracer")["parentId"], 20);
+    assert_eq!(by_title("apex")["parentId"], 10);
+    assert_eq!(by_title("anime")["parentId"], Value::Null);
+    assert_eq!(containers.len(), 6);
+
+    let (status, body) = app.get("/api/media?excludeContainerIds=20").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(body["total"], 6);
+    assert_eq!(sorted_ids(&body), vec![1, 10, 30, 31, 40, 41]);
+
+    let (status, body) = app
+        .get("/api/media?excludeContainerIds=20&excludeContainerIds=20")
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(sorted_ids(&body), vec![1, 10, 30, 31, 40, 41]);
+
+    let (status, body) = app
+        .get("/api/media?excludeContainerIds=10&excludeContainerIds=40")
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(sorted_ids(&body), vec![1]);
+
+    let (status, body) = app.get("/api/library?excludeContainerIds=10").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(sorted_ids(&body), vec![1, 40]);
+
+    let (status, body) = app
+        .get("/api/library?q=overwatch&excludeContainerIds=20")
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(body["total"], 0);
+    assert_eq!(sorted_ids(&body), Vec::<i64>::new());
+
+    let (status, body) = app.get("/api/media?q=Kiriko&excludeContainerIds=20").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(body["total"], 0);
+
+    let (status, body) = app
+        .get("/api/media?tag=shared&excludeContainerIds=20")
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(sorted_ids(&body), vec![31]);
+
+    let (status, body) = app
+        .get("/api/media?tag=hidden-tag&excludeContainerIds=20")
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(body["total"], 0);
+
+    let (status, body) = app.get("/api/tags?excludeContainerIds=20").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    let tags: Vec<(&str, i64)> = body["items"]
+        .as_array()
+        .expect("tag items")
+        .iter()
+        .map(|item| {
+            (
+                item["name"].as_str().expect("tag name"),
+                item["count"].as_i64().expect("tag count"),
+            )
+        })
+        .collect();
+    assert_eq!(tags, vec![("shared", 1), ("visible-tag", 1)]);
+
+    let (status, body) = app.get("/api/tags").await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    let tags: Vec<(&str, i64)> = body["items"]
+        .as_array()
+        .expect("tag items")
+        .iter()
+        .map(|item| {
+            (
+                item["name"].as_str().expect("tag name"),
+                item["count"].as_i64().expect("tag count"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        tags,
+        vec![("shared", 2), ("hidden-tag", 1), ("visible-tag", 1)]
+    );
+
+    for uri in [
+        "/api/media?excludeContainerIds=abc",
+        "/api/media?excludeContainerIds=0",
+        "/api/library?excludeContainerIds=-1",
+        "/api/tags?excludeContainerIds=abc",
+        "/api/tags?excludeContainerIds=0",
+    ] {
+        let (status, body) = app.get(uri).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "uri {uri}");
+        assert_eq!(body["error"], "bad_request", "uri {uri}");
+    }
 }
 
 #[tokio::test]

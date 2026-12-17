@@ -10,7 +10,8 @@ use crate::state::AppState;
 use super::models::{ContinueItem, ContinueResponse, WatchStateBody};
 use super::store::{self, WatchRow};
 use crate::modules::media::shared::{
-    MediaRow, bad_request, iso8601_utc, load_tags_for, not_found, parse_id,
+    MediaRow, bad_request, expand_excluded_container_ids, iso8601_utc, load_tags_for, not_found,
+    parse_excluded_container_id, parse_id, push_excluded_container_id,
 };
 
 const DEFAULT_LIMIT: i64 = 20;
@@ -131,13 +132,18 @@ pub async fn continue_watching(
     State(state): State<AppState>,
     Query(params): Query<Vec<(String, String)>>,
 ) -> Result<Json<ContinueResponse>, AppError> {
-    let limit = parse_continue_query(&params)?;
+    let (limit, requested_exclude_container_ids) = parse_continue_query(&params)?;
     let pool = state.pool();
+    let exclude_container_ids =
+        expand_excluded_container_ids(pool, &requested_exclude_container_ids).await?;
 
-    let mut candidates = store::fetch_in_progress(pool, false).await?;
-    let containers = store::fetch_in_progress(pool, true).await?;
+    let mut candidates = store::fetch_in_progress(pool, false, &exclude_container_ids).await?;
+    let containers = store::fetch_in_progress(pool, true, &exclude_container_ids).await?;
     for container in &containers {
-        if let Some(child) = store::fetch_latest_child_in_progress(pool, container.id).await? {
+        if let Some(child) =
+            store::fetch_latest_child_in_progress(pool, container.id, &exclude_container_ids)
+                .await?
+        {
             candidates.push(child);
         }
     }
@@ -195,25 +201,33 @@ fn derive_put_status(
     }
 }
 
-fn parse_continue_query(params: &[(String, String)]) -> Result<i64, AppError> {
+fn parse_continue_query(params: &[(String, String)]) -> Result<(i64, Vec<i64>), AppError> {
     let mut limit = DEFAULT_LIMIT;
+    let mut exclude_container_ids = Vec::new();
 
     for (key, value) in params {
-        if key.as_str() == "limit" {
-            let parsed = value
-                .trim()
-                .parse::<i64>()
-                .map_err(|_| bad_request(format!("invalid number for limit: {value:?}")))?;
-            if !(1..=MAX_LIMIT).contains(&parsed) {
-                return Err(bad_request(format!(
-                    "limit must be between 1 and {MAX_LIMIT}"
-                )));
+        match key.as_str() {
+            "limit" => {
+                let parsed = value
+                    .trim()
+                    .parse::<i64>()
+                    .map_err(|_| bad_request(format!("invalid number for limit: {value:?}")))?;
+                if !(1..=MAX_LIMIT).contains(&parsed) {
+                    return Err(bad_request(format!(
+                        "limit must be between 1 and {MAX_LIMIT}"
+                    )));
+                }
+                limit = parsed;
             }
-            limit = parsed;
+            "excludeContainerIds" => {
+                let id = parse_excluded_container_id(value)?;
+                push_excluded_container_id(&mut exclude_container_ids, id);
+            }
+            _ => {}
         }
     }
 
-    Ok(limit)
+    Ok((limit, exclude_container_ids))
 }
 
 fn required_number(object: &serde_json::Map<String, Value>, name: &str) -> Result<f64, AppError> {

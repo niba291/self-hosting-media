@@ -6,11 +6,14 @@ use crate::core::error::AppError;
 use crate::state::AppState;
 
 use super::models::{
-    LibraryFolderItem, LibraryFoldersResponse, MediaDetail, MediaListResponse, MediaSummary,
+    LibraryContainerItem, LibraryContainersResponse, MediaDetail, MediaListResponse, MediaSummary,
     SeasonSummary, TagItem, TagsResponse,
 };
 use super::query;
-use super::shared::parse_id;
+use super::shared::{
+    apply_exclude_container_ids, expand_excluded_container_ids, parse_excluded_container_ids,
+    parse_id,
+};
 use super::store;
 
 pub async fn list(
@@ -30,36 +33,25 @@ pub async fn library_list(
     list_impl(&state, &filters).await
 }
 
-pub async fn library_folders(
+pub async fn library_containers(
     State(state): State<AppState>,
-    Query(params): Query<Vec<(String, String)>>,
-) -> Result<Json<LibraryFoldersResponse>, AppError> {
-    query::parse(params)?;
-    let pool = state.pool();
+) -> Result<Json<LibraryContainersResponse>, AppError> {
+    let rows: Vec<(i64, String, Option<i64>)> = sqlx::query_as(
+        "SELECT id, title, parent_id FROM media WHERE is_container = 1 ORDER BY title COLLATE NOCASE ASC, title ASC, id ASC",
+    )
+    .fetch_all(state.pool())
+    .await?;
 
-    let mut builder =
-        QueryBuilder::new("SELECT path, is_container FROM media WHERE parent_id IS NULL");
-
-    let rows: Vec<(String, i64)> = builder.build_query_as().fetch_all(pool).await?;
-
-    let mut counts: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
-    for (path, is_container) in rows {
-        let folder = query::folder_category_of_path(&path, is_container != 0);
-        *counts.entry(folder).or_insert(0) += 1;
-    }
-
-    let mut items: Vec<LibraryFolderItem> = counts
+    let items = rows
         .into_iter()
-        .map(|(folder, count)| LibraryFolderItem { folder, count })
+        .map(|(id, title, parent_id)| LibraryContainerItem {
+            id,
+            title,
+            parent_id,
+        })
         .collect();
-    items.sort_by(|left, right| {
-        right
-            .count
-            .cmp(&left.count)
-            .then_with(|| left.folder.to_lowercase().cmp(&right.folder.to_lowercase()))
-    });
 
-    Ok(Json(LibraryFoldersResponse { items }))
+    Ok(Json(LibraryContainersResponse { items }))
 }
 
 async fn list_impl(
@@ -67,11 +59,14 @@ async fn list_impl(
     filters: &query::MediaFilters,
 ) -> Result<Json<MediaListResponse>, AppError> {
     let pool = state.pool();
+    let mut filters = filters.clone();
+    filters.exclude_container_ids =
+        expand_excluded_container_ids(pool, &filters.exclude_container_ids).await?;
 
     let mut count = QueryBuilder::new(
         "SELECT COUNT(*) FROM media LEFT JOIN watch_state ws ON ws.media_id = media.id WHERE 1 = 1",
     );
-    query::apply_filters(&mut count, filters);
+    query::apply_filters(&mut count, &filters);
     let total: i64 = count.build_query_scalar().fetch_one(pool).await?;
 
     let offset = (filters.page - 1).saturating_mul(filters.page_size);
@@ -81,8 +76,8 @@ async fn list_impl(
         super::shared::MEDIA_COLUMNS,
         super::shared::MEDIA_FROM
     ));
-    query::apply_filters(&mut builder, filters);
-    builder.push(query::order_clause(filters));
+    query::apply_filters(&mut builder, &filters);
+    builder.push(query::order_clause(&filters));
     builder.push(" LIMIT ").push_bind(filters.page_size);
     builder.push(" OFFSET ").push_bind(offset);
 
@@ -141,12 +136,21 @@ pub async fn library_seasons(
     Ok(Json(detail.seasons))
 }
 
-pub async fn list_tags(State(state): State<AppState>) -> Result<Json<TagsResponse>, AppError> {
-    let rows = sqlx::query_as::<_, (i64, String, i64)>(
-        "SELECT t.id, t.name, COUNT(mt.media_id) AS count FROM tags t JOIN media_tags mt ON mt.tag_id = t.id GROUP BY t.id, t.name ORDER BY count DESC, t.name COLLATE NOCASE ASC, t.name ASC",
-    )
-    .fetch_all(state.pool())
-    .await?;
+pub async fn list_tags(
+    State(state): State<AppState>,
+    Query(params): Query<Vec<(String, String)>>,
+) -> Result<Json<TagsResponse>, AppError> {
+    let requested = parse_excluded_container_ids(&params)?;
+    let pool = state.pool();
+    let excluded = expand_excluded_container_ids(pool, &requested).await?;
+
+    let mut builder = QueryBuilder::new(
+        "SELECT t.id, t.name, COUNT(DISTINCT mt.media_id) AS count FROM tags t JOIN media_tags mt ON mt.tag_id = t.id JOIN media media ON media.id = mt.media_id WHERE 1 = 1",
+    );
+    apply_exclude_container_ids(&mut builder, &excluded);
+    builder
+        .push(" GROUP BY t.id, t.name ORDER BY count DESC, t.name COLLATE NOCASE ASC, t.name ASC");
+    let rows: Vec<(i64, String, i64)> = builder.build_query_as().fetch_all(pool).await?;
 
     let items = rows
         .into_iter()
