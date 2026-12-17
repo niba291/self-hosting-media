@@ -1,3 +1,4 @@
+import type { Href } from "expo-router";
 import { TEXTS } from "@/config/texts";
 import {
   absoluteMediaUrl,
@@ -18,6 +19,30 @@ export function posterUri(item: Pick<MediaSummary, "id" | "posterUrl">): string 
 
 export function bannerUri(item: Pick<MediaSummary, "id" | "backdropUrl">): string {
   return absoluteMediaUrl(item.backdropUrl) ?? mediaBannerUrl(item.id);
+}
+
+export function parseMediaId(raw: string | string[] | undefined): number | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value === undefined || !/^[0-9]+$/.test(value.trim())) {
+    return null;
+  }
+  const parsed = Number(value.trim());
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+}
+
+export function playerHref(id: number): Href {
+  return { pathname: "/player/[id]", params: { id: String(id) } };
+}
+
+export function containerHref(id: number): Href {
+  return { pathname: "/media/[id]", params: { id: String(id) } };
+}
+
+export function mediaHref(item: Pick<MediaSummary, "id" | "isContainer">): Href {
+  return item.isContainer ? containerHref(item.id) : playerHref(item.id);
 }
 
 export function groupEpisodesBySeason(episodes: MediaSummary[]): SeasonSummary[] {

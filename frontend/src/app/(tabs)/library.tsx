@@ -17,7 +17,9 @@ import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
 import { useLibraryList, useMediaList, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
+import type { MediaSummary } from "@/utils/api";
 import { errorMessage } from "@/utils/errors";
+import { mediaHref } from "@/utils/media";
 
 const GRID_GAP = 12;
 const GRID_PADDING = 16;
@@ -70,8 +72,8 @@ export default function LibraryScreen() {
 
   const handleRefresh = () => Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
 
-  const openMedia = (id: number) => {
-    router.push({ pathname: "/media/[id]", params: { id: String(id) } });
+  const openMedia = (item: MediaSummary) => {
+    router.push(mediaHref(item));
   };
 
   const clearFilters = () => {
@@ -154,7 +156,7 @@ export default function LibraryScreen() {
           <SeriesCard
             item={item}
             width={cardWidth}
-            onPress={() => openMedia(item.id)}
+            onPress={() => openMedia(item)}
           />
         )}
         header={header}

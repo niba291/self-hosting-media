@@ -104,7 +104,6 @@ export const TEXTS = {
     episodeLabel: (num: number) => `Episodio ${num}`,
     episodeFallbackLabel: "Episodio",
     episodesCount: (count: number) => `${count} ${count === 1 ? "episodio" : "episodios"}`,
-    resumeAt: (position: string, total: string) => `Vas en ${position} de ${total}`,
     continueWatching: "Continuar viendo",
     watch: "Ver",
     unavailableDescription: "Este contenido ya no está disponible en el servidor.",
@@ -128,9 +127,6 @@ export const TEXTS = {
     seasonLabel: (num: number) => (num === 0 ? "Especiales" : `Temporada ${num}`),
     seasonEpisodeLabel: (season: number, episode: number) =>
       season === 0 ? `Especial ${episode}` : `T${season} · E${episode}`,
-    playFirstEpisode: "Reproducir primer episodio",
-    continueEpisode: (label: string) => `Continuar ${label}`,
-    fullscreen: "Pantalla completa",
   },
   player: {
     loadingVideo: "Cargando video…",
@@ -138,6 +134,10 @@ export const TEXTS = {
     playErrorTitle: "No se pudo reproducir el video",
     coverOf: (title: string) => `Portada de ${title}`,
     cover: "Portada del video",
+    play: "Reproducir",
+    pause: "Pausar",
+    exitFullscreen: "Salir de pantalla completa",
+    showControls: "Mostrar controles",
   },
   api: {
     httpError: (status: number) => `Error ${status} al contactar la API.`,

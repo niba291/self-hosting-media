@@ -1,8 +1,10 @@
 import { useEventListener } from "expo";
 import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
@@ -20,10 +22,12 @@ export interface MediaPlayerProps {
   knownDurationSecs?: number | null;
   title?: string;
   autoPlay?: boolean;
-  fill?: boolean;
   muted?: boolean;
-  nativeControls?: boolean;
+  onClose?: () => void;
+  overlay?: ReactNode;
 }
+
+const CONTROLS_HIDE_DELAY_MS = 3500;
 
 function isPositiveFinite(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
@@ -50,13 +54,13 @@ export function MediaPlayer({
   knownDurationSecs,
   title,
   autoPlay = false,
-  fill = false,
   muted = false,
-  nativeControls = true,
+  onClose,
+  overlay,
 }: MediaPlayerProps) {
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
-  const effectiveMuted = muted || (fill && Platform.OS === "web");
   const putMutation = usePutWatchState(id);
+  const insets = useSafeAreaInsets();
 
   const lastPositionRef = useRef<number>(initialResume);
   const lastDurationRef = useRef<number>(knownDurationSecs ?? watchState.durationSecs ?? 0);
@@ -64,11 +68,11 @@ export function MediaPlayer({
   const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
   const hasPlayedRef = useRef(false);
   const resumeCheckedRef = useRef(false);
-  const videoViewRef = useRef<ComponentRef<typeof VideoView>>(null);
+  const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
     instance.loop = false;
-    instance.muted = effectiveMuted;
+    instance.muted = muted;
     instance.bufferOptions = {
       preferredForwardBufferDuration: 60,
       minBufferForPlayback: 10,
@@ -87,12 +91,65 @@ export function MediaPlayer({
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [firstFrameRendered, setFirstFrameRendered] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(player.playing);
+  const [controlsVisible, setControlsVisible] = useState(true);
 
   useEffect(() => {
     if (autoPlay && playerStatus === "readyToPlay") {
       player.play();
     }
   }, [autoPlay, player, playerStatus]);
+
+  useEffect(() => {
+    hideControlsTimerRef.current = setTimeout(() => {
+      hideControlsTimerRef.current = null;
+      setControlsVisible(false);
+    }, CONTROLS_HIDE_DELAY_MS);
+    return () => {
+      if (hideControlsTimerRef.current !== null) {
+        clearTimeout(hideControlsTimerRef.current);
+        hideControlsTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const clearControlsTimer = () => {
+    if (hideControlsTimerRef.current !== null) {
+      clearTimeout(hideControlsTimerRef.current);
+      hideControlsTimerRef.current = null;
+    }
+  };
+
+  const showControls = () => {
+    setControlsVisible(true);
+    clearControlsTimer();
+    hideControlsTimerRef.current = setTimeout(() => {
+      hideControlsTimerRef.current = null;
+      setControlsVisible(false);
+    }, CONTROLS_HIDE_DELAY_MS);
+  };
+
+  const hideControls = () => {
+    clearControlsTimer();
+    setControlsVisible(false);
+  };
+
+  const toggleControls = () => {
+    if (controlsVisible) {
+      hideControls();
+      return;
+    }
+    showControls();
+  };
+
+  const togglePlayback = () => {
+    if (player.playing) {
+      player.pause();
+    } else {
+      player.play();
+    }
+    showControls();
+  };
 
   const reportPosition = (positionSecs: number, durationSecs: number, force = false) => {
     if (!Number.isFinite(positionSecs) || positionSecs < 0 || !isPositiveFinite(durationSecs)) {
@@ -160,8 +217,9 @@ export function MediaPlayer({
     }
   });
 
-  useEventListener(player, "playingChange", ({ isPlaying }) => {
-    if (isPlaying) {
+  useEventListener(player, "playingChange", ({ isPlaying: playing }) => {
+    setIsPlaying(playing);
+    if (playing) {
       hasPlayedRef.current = true;
       if (Number.isFinite(player.currentTime) && player.currentTime >= 0) {
         lastPositionRef.current = player.currentTime;
@@ -244,63 +302,96 @@ export function MediaPlayer({
   const showPoster = !firstFrameRendered && playerStatus !== "error";
   const showLoading = (playerStatus === "idle" || playerStatus === "loading") && !playerError;
 
-  return (
-    <View className={fill ? "absolute bottom-0 left-0 right-0 top-0" : "w-full gap-2"}>
-      <View
-        className={
-          fill ? "h-full w-full overflow-hidden bg-black" : "aspect-video w-full overflow-hidden rounded-xl bg-black"
-        }
-      >
-        <VideoView
-          ref={videoViewRef}
-          player={player}
-          style={{ width: "100%", height: "100%" }}
-          nativeControls={nativeControls}
-          contentFit={fill ? "cover" : "contain"}
-          surfaceType="surfaceView"
-          playsInline
-          fullscreenOptions={{ enable: true }}
-          onFirstFrameRender={() => setFirstFrameRendered(true)}
-        />
-        {showPoster ? (
-          <View pointerEvents="none" className="absolute bottom-0 left-0 right-0 top-0">
-            <Image
-              source={{ uri: mediaThumbnailUrl(id) }}
-              style={{ width: "100%", height: "100%" }}
-              contentFit="cover"
-              transition={200}
-              accessibilityLabel={title ? TEXTS.player.coverOf(title) : TEXTS.player.cover}
-            />
-            {showLoading ? (
-              <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-2 bg-neutral-950/40">
-                <ActivityIndicator size="large" color="#ffffff" />
-                <Text className="text-sm font-medium text-white">{TEXTS.player.loadingVideo}</Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-        {fill && !playerError ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={TEXTS.detail.fullscreen}
-            onPress={() => void videoViewRef.current?.enterFullscreen().catch(() => undefined)}
-            className="absolute right-4 bottom-4 h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-white/60 backdrop-blur-sm active:opacity-80 dark:border-white/20 dark:bg-neutral-900/60"
-          >
-            <Icon name="fullscreen" size={20} color="#737373" />
-          </Pressable>
-        ) : null}
-        {playerError ? (
-          <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-3 bg-neutral-950/85 p-4">
-            <Text className="text-center text-base font-semibold text-white">{TEXTS.player.playErrorTitle}</Text>
-            <Text numberOfLines={3} className="text-center text-sm text-neutral-200">
-              {playerError}
-            </Text>
-            <Button size="sm" onPress={() => void handleRetry()} loading={isRetrying} disabled={isRetrying}>
-              {TEXTS.common.retry}
-            </Button>
-          </View>
+  const posterOverlay = showPoster ? (
+    <View pointerEvents="none" className="absolute bottom-0 left-0 right-0 top-0">
+      <Image
+        source={{ uri: mediaThumbnailUrl(id) }}
+        style={{ width: "100%", height: "100%" }}
+        contentFit="cover"
+        transition={200}
+        accessibilityLabel={title ? TEXTS.player.coverOf(title) : TEXTS.player.cover}
+      />
+      {showLoading ? (
+        <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-2 bg-neutral-950/40">
+          <ActivityIndicator size="large" color="#ffffff" />
+          <Text className="text-sm font-medium text-white">{TEXTS.player.loadingVideo}</Text>
+        </View>
+      ) : null}
+    </View>
+  ) : null;
+
+  const errorOverlay = playerError ? (
+    <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-3 bg-neutral-950/85 p-4">
+      <Text className="text-center text-base font-semibold text-white">{TEXTS.player.playErrorTitle}</Text>
+      <Text numberOfLines={3} className="text-center text-sm text-neutral-200">
+        {playerError}
+      </Text>
+      <View className="flex-row gap-2">
+        <Button size="sm" onPress={() => void handleRetry()} loading={isRetrying} disabled={isRetrying}>
+          {TEXTS.common.retry}
+        </Button>
+        {onClose ? (
+          <Button size="sm" variant="secondary" onPress={onClose}>
+            {TEXTS.common.back}
+          </Button>
         ) : null}
       </View>
+    </View>
+  ) : null;
+
+  return (
+    <View className="flex-1 bg-black">
+      <StatusBar hidden />
+      <VideoView
+        player={player}
+        style={{ width: "100%", height: "100%" }}
+        nativeControls={false}
+        contentFit="contain"
+        surfaceType="surfaceView"
+        playsInline
+        onFirstFrameRender={() => setFirstFrameRendered(true)}
+      />
+      {posterOverlay}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={TEXTS.player.showControls}
+        onPress={toggleControls}
+        className="absolute bottom-0 left-0 right-0 top-0"
+      />
+      {controlsVisible ? (
+        <View pointerEvents="box-none" className="absolute bottom-0 left-0 right-0 top-0">
+          {onClose ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={TEXTS.player.exitFullscreen}
+              onPress={onClose}
+              className="absolute left-4 h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-neutral-950/60 active:opacity-80"
+              style={{ top: insets.top + 12 }}
+            >
+              <Icon name="x" size={20} color="#ffffff" />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isPlaying ? TEXTS.player.pause : TEXTS.player.play}
+            onPress={togglePlayback}
+            className="absolute right-4 h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-neutral-950/60 active:opacity-80"
+            style={{ top: insets.top + 12 }}
+          >
+            <Icon name={isPlaying ? "pause" : "play"} size={20} color="#ffffff" />
+          </Pressable>
+          {overlay ? (
+            <View
+              onTouchStart={() => showControls()}
+              className="absolute left-4 right-4 rounded-2xl border border-neutral-200 bg-white/95 p-4 dark:border-neutral-800 dark:bg-neutral-900/95"
+              style={{ bottom: insets.bottom + 16 }}
+            >
+              {overlay}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {errorOverlay}
     </View>
   );
 }

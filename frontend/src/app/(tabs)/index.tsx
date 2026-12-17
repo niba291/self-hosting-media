@@ -13,7 +13,9 @@ import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
 import { useContinueWatching, useMediaList } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
+import type { MediaSummary } from "@/utils/api";
 import { errorMessage } from "@/utils/errors";
+import { mediaHref, playerHref } from "@/utils/media";
 
 const GRID_GAP = 0;
 const GRID_PADDING = 0;
@@ -46,8 +48,12 @@ export default function HomeScreen() {
   const tagsQuery = useTags();
   const continueQuery = useContinueWatching();
 
-  const openMedia = (id: number) => {
-    router.push({ pathname: "/media/[id]", params: { id: String(id) } });
+  const openMedia = (item: MediaSummary) => {
+    router.push(mediaHref(item));
+  };
+
+  const openPlayer = (id: number) => {
+    router.push(playerHref(id));
   };
 
   const clearFilters = () => {
@@ -65,7 +71,7 @@ export default function HomeScreen() {
     <View className="gap-3 px-4 pb-1 pt-4">
       <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.home.title}</Text>
       {continueQuery.items.length > 0 ? (
-        <ContinueWatchingRow items={continueQuery.items} onPressItem={openMedia} />
+        <ContinueWatchingRow items={continueQuery.items} onPressItem={openPlayer} />
       ) : null}
       <Input
         placeholder={TEXTS.home.searchPlaceholder}
@@ -124,7 +130,7 @@ export default function HomeScreen() {
         gap={GRID_GAP}
         paddingHorizontal={GRID_PADDING}
         renderItem={(item) => (
-          <PosterCard item={item} width={cardWidth} onPress={() => openMedia(item.id)} />
+          <PosterCard item={item} width={cardWidth} onPress={() => openMedia(item)} />
         )}
         header={header}
         empty={emptyComponent}
