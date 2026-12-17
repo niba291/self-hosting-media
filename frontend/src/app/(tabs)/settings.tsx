@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { useMemo } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
 import { Switch } from "@/components/ui/switch";
@@ -121,6 +122,7 @@ export default function SettingsScreen() {
 
   const { shuffleShorts, setShuffleShorts, excludedContainerIds, setContainerVisible } =
     useAppPreferences();
+  const [containersOpen, setContainersOpen] = useState(false);
   const containersQuery = useLibraryContainers();
   const containerRows = useMemo(
     () => buildContainerRows(containersQuery.data?.items ?? [], excludedContainerIds),
@@ -196,72 +198,85 @@ export default function SettingsScreen() {
       </Card>
 
       <Card className="gap-3">
-        <View className="gap-1">
-          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+        <Pressable
+          className="flex-row items-center justify-between gap-3"
+          onPress={() => setContainersOpen((open) => !open)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: containersOpen }}
+          accessibilityLabel={TEXTS.settings.containersToggleA11y(containersOpen)}
+        >
+          <Text className="flex-1 text-base font-semibold text-neutral-900 dark:text-neutral-100">
             {TEXTS.settings.containersSection}
           </Text>
-          <Text className="text-xs text-neutral-600 dark:text-neutral-400">
-            {TEXTS.settings.containersDescription}
-          </Text>
-        </View>
-        {containersQuery.isPending ? (
-          <Loading message={TEXTS.settings.containersLoading} />
-        ) : containersQuery.isError ? (
+          <View style={{ transform: [{ rotate: containersOpen ? "90deg" : "0deg" }] }}>
+            <Icon name="chevron-right" size={20} color="#a3a3a3" />
+          </View>
+        </Pressable>
+        {containersOpen ? (
           <View className="gap-3">
-            <Text className="text-sm font-medium text-red-600 dark:text-red-400">
-              {TEXTS.settings.containersLoadErrorTitle}
+            <Text className="text-xs text-neutral-600 dark:text-neutral-400">
+              {TEXTS.settings.containersDescription}
             </Text>
-            <Text className="text-sm text-red-600 dark:text-red-400">
-              {errorMessage(containersQuery.error)}
-            </Text>
-            <Button
-              variant="secondary"
-              loading={containersQuery.isFetching}
-              onPress={() => void containersQuery.refetch()}
-            >
-              {TEXTS.common.retry}
-            </Button>
-          </View>
-        ) : containerRows.length === 0 ? (
-          <Text className="text-sm text-neutral-600 dark:text-neutral-400">
-            {TEXTS.settings.containersEmptyDescription}
-          </Text>
-        ) : (
-          <View className="gap-1">
-            {containerRows.map((row) => {
-              const hiddenByAncestor = row.ancestorHidden;
-              const visible = !hiddenByAncestor && !excludedContainerIds.includes(row.id);
-              return (
-                <View
-                  key={row.id}
-                  className="flex-row items-center justify-between gap-3 py-1.5"
-                  style={{ paddingLeft: row.depth * 16 }}
+            {containersQuery.isPending ? (
+              <Loading message={TEXTS.settings.containersLoading} />
+            ) : containersQuery.isError ? (
+              <View className="gap-3">
+                <Text className="text-sm font-medium text-red-600 dark:text-red-400">
+                  {TEXTS.settings.containersLoadErrorTitle}
+                </Text>
+                <Text className="text-sm text-red-600 dark:text-red-400">
+                  {errorMessage(containersQuery.error)}
+                </Text>
+                <Button
+                  variant="secondary"
+                  loading={containersQuery.isFetching}
+                  onPress={() => void containersQuery.refetch()}
                 >
-                  <Text
-                    numberOfLines={1}
-                    className={
-                      hiddenByAncestor
-                        ? "flex-1 text-sm text-neutral-400 dark:text-neutral-600"
-                        : "flex-1 text-sm text-neutral-900 dark:text-neutral-100"
-                    }
-                  >
-                    {row.title}
-                  </Text>
-                  <Switch
-                    checked={visible}
-                    disabled={hiddenByAncestor}
-                    onCheckedChange={(checked) => setContainerVisible(row.id, checked)}
-                    accessibilityLabel={
-                      hiddenByAncestor
-                        ? TEXTS.settings.containerAncestorHiddenA11y(row.title)
-                        : TEXTS.settings.containerVisibleA11y(row.title)
-                    }
-                  />
-                </View>
-              );
-            })}
+                  {TEXTS.common.retry}
+                </Button>
+              </View>
+            ) : containerRows.length === 0 ? (
+              <Text className="text-sm text-neutral-600 dark:text-neutral-400">
+                {TEXTS.settings.containersEmptyDescription}
+              </Text>
+            ) : (
+              <View className="gap-1">
+                {containerRows.map((row) => {
+                  const hiddenByAncestor = row.ancestorHidden;
+                  const visible = !hiddenByAncestor && !excludedContainerIds.includes(row.id);
+                  return (
+                    <View
+                      key={row.id}
+                      className="flex-row items-center justify-between gap-3 py-1.5"
+                      style={{ paddingLeft: row.depth * 16 }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        className={
+                          hiddenByAncestor
+                            ? "flex-1 text-sm text-neutral-400 dark:text-neutral-600"
+                            : "flex-1 text-sm text-neutral-900 dark:text-neutral-100"
+                        }
+                      >
+                        {row.title}
+                      </Text>
+                      <Switch
+                        checked={visible}
+                        disabled={hiddenByAncestor}
+                        onCheckedChange={(checked) => setContainerVisible(row.id, checked)}
+                        accessibilityLabel={
+                          hiddenByAncestor
+                            ? TEXTS.settings.containerAncestorHiddenA11y(row.title)
+                            : TEXTS.settings.containerVisibleA11y(row.title)
+                        }
+                      />
+                    </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
-        )}
+        ) : null}
       </Card>
 
       <Card className="gap-2">
