@@ -31,6 +31,7 @@ pub struct MediaSummary {
     pub tags: Vec<String>,
     pub progress_pct: f64,
     pub watch_status: String,
+    pub favorite: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -155,6 +156,7 @@ impl MediaRow {
             tags,
             progress_pct,
             watch_status,
+            favorite: self.watch_favorite.map(|value| value != 0).unwrap_or(false),
         }
     }
 
