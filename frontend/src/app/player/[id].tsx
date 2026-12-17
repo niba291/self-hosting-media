@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import { useLibraryDetail } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
-import type { WatchStatePatch } from "@/utils/api";
+import type { MediaSummary, WatchStatePatch } from "@/utils/api";
 import { errorMessage } from "@/utils/errors";
 import { formatDuration, formatYear } from "@/utils/format";
 import { containerHref, parseMediaId } from "@/utils/media";
@@ -51,8 +51,12 @@ interface PlayerContentProps {
 }
 
 function PlayerContent({ numericId }: PlayerContentProps) {
-  const detailQuery = useLibraryDetail(numericId);
-  const patchMutation = usePatchWatchState(numericId ?? 0);
+  const [activeId, setActiveId] = useState<number | null>(numericId);
+  const detailQuery = useLibraryDetail(activeId);
+  const detail = detailQuery.data;
+  const parentId = detail?.parentId ?? null;
+  const parentQuery = useLibraryDetail(parentId);
+  const patchMutation = usePatchWatchState(activeId ?? 0);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
 
   const goBack = () => {
@@ -73,11 +77,7 @@ function PlayerContent({ numericId }: PlayerContentProps) {
     );
   }
 
-  if (detailQuery.isPending) {
-    return <PlayerStatusScreen title={TEXTS.player.loadingVideo} loading onClose={goBack} />;
-  }
-
-  if (detailQuery.isError || !detailQuery.data) {
+  if (detailQuery.isError) {
     return (
       <PlayerStatusScreen
         title={TEXTS.detail.loadErrorTitle}
@@ -103,7 +103,9 @@ function PlayerContent({ numericId }: PlayerContentProps) {
     );
   }
 
-  const detail = detailQuery.data;
+  if (!detail) {
+    return <PlayerStatusScreen title={TEXTS.player.loadingVideo} loading onClose={goBack} />;
+  }
 
   if (detail.isContainer) {
     return <Redirect href={containerHref(detail.id)} />;
@@ -118,6 +120,44 @@ function PlayerContent({ numericId }: PlayerContentProps) {
       />
     );
   }
+
+  const parent = parentQuery.data;
+  const sequence: MediaSummary[] =
+    detail.parentId !== null && parent && parent.episodes.length > 0
+      ? parent.episodes
+      : [detail];
+
+  const currentIndex = sequence.findIndex((item) => item.id === detail.id);
+  const goToSequenceIndex = (index: number) => {
+    const target = sequence[index];
+    if (target) {
+      setActiveId(target.id);
+    }
+  };
+  const goToNext = () => {
+    if (sequence.length === 0) {
+      return;
+    }
+    const index = currentIndex < 0 ? 0 : (currentIndex + 1) % sequence.length;
+    goToSequenceIndex(index);
+  };
+  const goToPrev = () => {
+    if (sequence.length === 0) {
+      return;
+    }
+    const index =
+      currentIndex < 0
+        ? sequence.length - 1
+        : (currentIndex - 1 + sequence.length) % sequence.length;
+    goToSequenceIndex(index);
+  };
+  const handleVideoEnded = () => {
+    if (sequence.length === 0 || currentIndex < 0) {
+      return false;
+    }
+    goToSequenceIndex((currentIndex + 1) % sequence.length);
+    return true;
+  };
 
   const status = detail.watchState.status;
   const favorite = detail.watchState.favorite;
@@ -144,6 +184,9 @@ function PlayerContent({ numericId }: PlayerContentProps) {
         title={detail.title}
         autoPlay
         onClose={goBack}
+        onEnded={handleVideoEnded}
+        onSwipeUp={goToNext}
+        onSwipeDown={goToPrev}
         overlay={
           <View className="gap-2">
             {metaParts.length > 0 ? (
@@ -158,15 +201,37 @@ function PlayerContent({ numericId }: PlayerContentProps) {
                 {metaParts.join(" · ")}
               </Text>
             ) : null}
-            <MediaActionButtons
-              status={status}
-              favorite={favorite}
-              pendingAction={pendingAction}
-              disabled={patchMutation.isPending}
-              layout="horizontal"
-              variant="overlay"
-              onPatch={handlePatch}
-            />
+            <View className="flex-row items-center gap-4">
+              <MediaActionButtons
+                status={status}
+                favorite={favorite}
+                pendingAction={pendingAction}
+                disabled={patchMutation.isPending}
+                layout="horizontal"
+                variant="overlay"
+                onPatch={handlePatch}
+              />
+              {sequence.length > 1 ? (
+                <View className="flex-row items-center gap-2">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={TEXTS.player.previousVideo}
+                    onPress={goToPrev}
+                    className="h-10 w-10 items-center justify-center rounded-full"
+                  >
+                    <Icon name="chevron-left" size={22} color="#ffffff" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={TEXTS.player.nextVideo}
+                    onPress={goToNext}
+                    className="h-10 w-10 items-center justify-center rounded-full"
+                  >
+                    <Icon name="chevron-right" size={22} color="#ffffff" />
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
             {patchMutation.isError ? (
               <Text className="text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
             ) : null}

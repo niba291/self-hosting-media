@@ -147,6 +147,8 @@ export const TEXTS = {
     seekBar: "Buscar en el video",
     rotateToLandscape: "Girar a horizontal",
     rotateToPortrait: "Girar a vertical",
+    nextVideo: "Siguiente",
+    previousVideo: "Anterior",
   },
   api: {
     httpError: (status: number) => `Error ${status} al contactar la API.`,
