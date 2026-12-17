@@ -95,6 +95,16 @@ export interface TagList {
   items: Tag[];
 }
 
+export interface LibraryContainer {
+  id: number;
+  title: string;
+  parentId: number | null;
+}
+
+export interface LibraryContainersResponse {
+  items: LibraryContainer[];
+}
+
 export interface WatchStatePatch {
   status?: WatchStatus;
   favorite?: boolean;
@@ -109,6 +119,7 @@ export interface ListMediaParams {
   topLevel?: boolean;
   includeContainers?: boolean;
   onlyContainers?: boolean;
+  excludeContainerIds?: number[];
   sort?: MediaSort;
   order?: SortOrder;
   page?: number;
@@ -119,6 +130,16 @@ export interface ListShortsParams {
   page?: number;
   pageSize?: number;
   seed?: string | number;
+  excludeContainerIds?: number[];
+}
+
+export interface ContinueWatchingParams {
+  limit?: number;
+  excludeContainerIds?: number[];
+}
+
+export interface TagListParams {
+  excludeContainerIds?: number[];
 }
 
 export interface RequestOptions {
@@ -256,6 +277,7 @@ export function listMedia(params: ListMediaParams = {}, options?: RequestOptions
     topLevel: params.topLevel,
     includeContainers: params.includeContainers,
     onlyContainers: params.onlyContainers,
+    excludeContainerIds: params.excludeContainerIds,
     sort: params.sort,
     order: params.order,
     page: params.page,
@@ -277,6 +299,7 @@ export function listLibrary(params: ListLibraryParams = {}, options?: RequestOpt
     q: params.q,
     status: params.status,
     favorite: params.favorite,
+    excludeContainerIds: params.excludeContainerIds,
     sort: params.sort,
     order: params.order,
     page: params.page,
@@ -289,20 +312,28 @@ export function getLibrary(id: number, options?: RequestOptions): Promise<MediaD
   return request<MediaDetail>(`/api/library/${id}`, options);
 }
 
+export function listLibraryContainers(options?: RequestOptions): Promise<LibraryContainersResponse> {
+  return request<LibraryContainersResponse>("/api/library/containers", options);
+}
+
 export function listShorts(params: ListShortsParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({
     page: params.page,
     pageSize: params.pageSize,
     seed: params.seed,
+    excludeContainerIds: params.excludeContainerIds,
   });
   return request<PaginatedMedia>(`/api/shorts${query}`, options);
 }
 
 export function continueWatching(
-  params: { limit?: number } = {},
+  params: ContinueWatchingParams = {},
   options?: RequestOptions,
 ): Promise<ContinueWatchingResponse> {
-  const query = buildQuery({ limit: params.limit });
+  const query = buildQuery({
+    limit: params.limit,
+    excludeContainerIds: params.excludeContainerIds,
+  });
   return request<ContinueWatchingResponse>(`/api/continue-watching${query}`, options);
 }
 
@@ -323,8 +354,9 @@ export function patchWatchState(id: number, body: WatchStatePatch, options?: Req
   return request<WatchState>(`/api/media/${id}/watch-state`, { ...options, method: "PATCH", body });
 }
 
-export function listTags(options?: RequestOptions): Promise<TagList> {
-  return request<TagList>("/api/tags", options);
+export function listTags(params: TagListParams = {}, options?: RequestOptions): Promise<TagList> {
+  const query = buildQuery({ excludeContainerIds: params.excludeContainerIds });
+  return request<TagList>(`/api/tags${query}`, options);
 }
 
 /** Resolve a server-relative media URL (poster/backdrop) to an absolute one. */

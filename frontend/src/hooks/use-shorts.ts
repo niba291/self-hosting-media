@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import { useAppPreferences } from "@/context/app-preferences";
 import { listShorts, putWatchState } from "@/utils/api";
 
 export const SHORTS_PAGE_SIZE = 10;
@@ -16,11 +17,17 @@ export type ReportShortProgress = (
 
 export function useShorts(params: UseShortsParams = {}) {
   const seed = params.seed;
+  const { excludedContainerIds } = useAppPreferences();
 
   const query = useInfiniteQuery({
-    queryKey: ["shorts", seed ?? ""],
+    queryKey: ["shorts", seed ?? "", excludedContainerIds],
     queryFn: ({ pageParam }) =>
-      listShorts({ seed, page: pageParam, pageSize: SHORTS_PAGE_SIZE }),
+      listShorts({
+        seed,
+        excludeContainerIds: excludedContainerIds,
+        page: pageParam,
+        pageSize: SHORTS_PAGE_SIZE,
+      }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
     placeholderData: keepPreviousData,

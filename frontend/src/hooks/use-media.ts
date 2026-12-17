@@ -1,12 +1,14 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { TEXTS } from "@/config/texts";
+import { useAppPreferences } from "@/context/app-preferences";
 import {
   ApiError,
   continueWatching,
   getLibrary,
   getMedia,
   listLibrary,
+  listLibraryContainers,
   listMedia,
   type ContinueWatchingResponse,
 } from "@/utils/api";
@@ -23,9 +25,16 @@ export interface MediaFilters {
 }
 
 export function useMediaList(filters: MediaFilters, enabled = true) {
+  const { excludedContainerIds } = useAppPreferences();
   const query = useInfiniteQuery({
-    queryKey: ["media", filters],
-    queryFn: ({ pageParam }) => listMedia({ ...filters, page: pageParam, pageSize: MEDIA_PAGE_SIZE }),
+    queryKey: ["media", filters, excludedContainerIds],
+    queryFn: ({ pageParam }) =>
+      listMedia({
+        ...filters,
+        excludeContainerIds: excludedContainerIds,
+        page: pageParam,
+        pageSize: MEDIA_PAGE_SIZE,
+      }),
     enabled,
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
@@ -45,9 +54,16 @@ export interface LibraryFilters {
 
 /** Top-level library entities only (posters of movies/series/shorts/videos). */
 export function useLibraryList(filters: LibraryFilters, enabled = true) {
+  const { excludedContainerIds } = useAppPreferences();
   const query = useInfiniteQuery({
-    queryKey: ["library", filters],
-    queryFn: ({ pageParam }) => listLibrary({ ...filters, page: pageParam, pageSize: MEDIA_PAGE_SIZE }),
+    queryKey: ["library", filters, excludedContainerIds],
+    queryFn: ({ pageParam }) =>
+      listLibrary({
+        ...filters,
+        excludeContainerIds: excludedContainerIds,
+        page: pageParam,
+        pageSize: MEDIA_PAGE_SIZE,
+      }),
     enabled,
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
@@ -60,12 +76,23 @@ export function useLibraryList(filters: LibraryFilters, enabled = true) {
   return { ...query, items, total };
 }
 
+export function useLibraryContainers() {
+  return useQuery({
+    queryKey: ["library", "containers"],
+    queryFn: () => listLibraryContainers(),
+  });
+}
+
 export function useContinueWatching() {
+  const { excludedContainerIds } = useAppPreferences();
   const query = useQuery({
-    queryKey: ["continue-watching"],
+    queryKey: ["continue-watching", excludedContainerIds],
     queryFn: async (): Promise<ContinueWatchingResponse> => {
       try {
-        return await continueWatching({ limit: CONTINUE_WATCHING_LIMIT });
+        return await continueWatching({
+          limit: CONTINUE_WATCHING_LIMIT,
+          excludeContainerIds: excludedContainerIds,
+        });
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
           return { items: [] };
