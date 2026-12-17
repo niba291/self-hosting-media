@@ -106,6 +106,8 @@ export function MediaPlayer({
   const pendingTapZoneRef = useRef<TapZone | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const orientationAppliedRef = useRef(false);
+  const progressBarWidthRef = useRef(0);
+  const isScrubbingRef = useRef(false);
 
   const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
     instance.loop = false;
@@ -136,6 +138,7 @@ export function MediaPlayer({
     return isPositiveFinite(duration) ? duration : 0;
   });
   const [seekFeedback, setSeekFeedback] = useState<{ side: SeekSide; key: number } | null>(null);
+  const [isScrubbing, setIsScrubbing] = useState(false);
 
   useEffect(() => {
     if (autoPlay && playerStatus === "readyToPlay") {
@@ -316,6 +319,33 @@ export function MediaPlayer({
     putMutation.mutate({ positionSecs, durationSecs });
   };
 
+  const seekToLocation = (locationX: number) => {
+    const width = progressBarWidthRef.current;
+    const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
+    if (!(width > 0) || !isPositiveFinite(duration)) {
+      return;
+    }
+    const fraction = Math.min(Math.max(locationX / width, 0), 1);
+    const target = fraction * duration;
+    player.currentTime = target;
+    lastPositionRef.current = target;
+    setCurrentTime(target);
+    clearControlsTimer();
+  };
+
+  const handleScrubEnd = () => {
+    if (!isScrubbingRef.current) {
+      return;
+    }
+    isScrubbingRef.current = false;
+    setIsScrubbing(false);
+    const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
+    if (isPositiveFinite(duration)) {
+      reportPosition(lastPositionRef.current, duration, true);
+    }
+    showControls();
+  };
+
   const applyResumeWithDuration = (duration: number) => {
     if (resumeCheckedRef.current) {
       return;
@@ -366,6 +396,9 @@ export function MediaPlayer({
   });
 
   useEventListener(player, "timeUpdate", ({ currentTime: time }) => {
+    if (isScrubbingRef.current) {
+      return;
+    }
     hasPlayedRef.current = true;
     lastPositionRef.current = time;
     setCurrentTime(time);
@@ -620,13 +653,58 @@ export function MediaPlayer({
                 {overlay}
               </View>
             ) : null}
-            <View className="h-[3px] w-full overflow-hidden rounded-full bg-white/30">
+            <View
+              accessibilityRole="adjustable"
+              accessibilityLabel={TEXTS.player.seekBar}
+              accessibilityValue={{
+                min: 0,
+                max: 100,
+                now: Math.round(playedPct),
+                text: `${formatClock(currentTime)} de ${formatClock(durationSecs)}`,
+              }}
+              onAccessibilityAction={(event) => {
+                const action = event.nativeEvent.actionName;
+                if (action === "increment") {
+                  seekBy(SEEK_SECONDS, "right");
+                } else if (action === "decrement") {
+                  seekBy(-SEEK_SECONDS, "left");
+                }
+              }}
+              onLayout={(event) => {
+                progressBarWidthRef.current = event.nativeEvent.layout.width;
+              }}
+              className="h-6 justify-center"
+              onStartShouldSetResponder={() => true}
+              onStartShouldSetResponderCapture={() => true}
+              onMoveShouldSetResponder={() => true}
+              onResponderGrant={(event) => {
+                isScrubbingRef.current = true;
+                setIsScrubbing(true);
+                seekToLocation(event.nativeEvent.locationX);
+              }}
+              onResponderMove={(event) => seekToLocation(event.nativeEvent.locationX)}
+              onResponderRelease={handleScrubEnd}
+              onResponderTerminate={handleScrubEnd}
+              onResponderTerminationRequest={() => false}
+            >
               <View
-                className="h-full rounded-full bg-blue-500"
-                style={{ width: `${playedPct}%`}}
-              />
+                className="w-full overflow-hidden rounded-full bg-white/30"
+                style={{ height: isScrubbing ? 5 : 3 }}
+              >
+                <View
+                  className="h-full rounded-full bg-blue-500"
+                  style={{ width: `${playedPct}%` }}
+                />
+              </View>
+              {isScrubbing ? (
+                <View
+                  pointerEvents="none"
+                  className="absolute h-3.5 w-3.5 rounded-full bg-blue-500"
+                  style={{ left: `${playedPct}%`, marginLeft: -7, top: 5 }}
+                />
+              ) : null}
             </View>
-            <View className="mt-2 flex-row items-center">
+            <View className="mt-0.5 flex-row items-center">
               <Text
                 className="text-xs font-medium text-white"
                 style={{

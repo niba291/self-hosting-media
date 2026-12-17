@@ -138,6 +138,7 @@ export const TEXTS = {
     pause: "Pausar",
     exitFullscreen: "Salir de pantalla completa",
     showControls: "Mostrar controles",
+    seekBar: "Buscar en el video",
   },
   api: {
     httpError: (status: number) => `Error ${status} al contactar la API.`,
