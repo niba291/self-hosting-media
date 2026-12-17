@@ -1,8 +1,16 @@
-import { Redirect, Stack, router, useLocalSearchParams } from "expo-router";
+import { Redirect, Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useState, useRef, useMemo, useEffect, type ReactNode } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Image } from "expo-image";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import { MediaPlayer } from "@/components/player/media-player";
 import { Button } from "@/components/ui/button";
@@ -10,10 +18,11 @@ import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import { useLibraryDetail } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
-import type { MediaSummary, WatchStatePatch } from "@/utils/api";
+import type { MediaSummary, WatchState, WatchStatePatch } from "@/utils/api";
 import { errorMessage } from "@/utils/errors";
 import { formatDuration, formatYear } from "@/utils/format";
 import { containerHref, parseMediaId } from "@/utils/media";
+import { absoluteMediaUrl } from "@/utils/api";
 
 interface PlayerStatusScreenProps {
   title: string;
@@ -46,18 +55,186 @@ function PlayerStatusScreen({ title, description, action, loading = false, onClo
   );
 }
 
+interface PlayerPageProps {
+  item: MediaSummary;
+  index: number;
+  isActive: boolean;
+  isFocused: boolean;
+  isInWindow: boolean;
+  sequenceLength: number;
+  onEnded: () => boolean;
+  onPrev: () => void;
+  onNext: () => void;
+  onClose: () => void;
+  onScrubChange: (scrubbing: boolean) => void;
+}
+
+function PlayerPage({
+  item,
+  isActive,
+  isFocused,
+  isInWindow,
+  sequenceLength,
+  onEnded,
+  onPrev,
+  onNext,
+  onClose,
+  onScrubChange,
+}: PlayerPageProps) {
+  const patchMutation = usePatchWatchState(item.id);
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+
+  const watchState: WatchState = {
+    status: item.watchStatus,
+    positionSecs: item.durationSecs && item.progressPct > 0 ? item.durationSecs * (item.progressPct / 100) : 0,
+    durationSecs: item.durationSecs,
+    favorite: item.favorite,
+    updatedAt: "",
+  };
+
+  const handlePatch = (action: string, body: WatchStatePatch) => {
+    setPendingAction(action);
+    patchMutation.mutate(body, {
+      onSettled: () => setPendingAction(null),
+    });
+  };
+
+  const status = item.watchStatus;
+  const favorite = item.favorite;
+  const metaParts = [
+    item.year !== null ? formatYear(item.year) : null,
+    item.durationSecs !== null ? formatDuration(item.durationSecs) : null,
+    status !== "none" ? TEXTS.watchStatus[status] : null,
+  ].filter((value): value is string => value !== null);
+
+  if (!isInWindow) {
+    const poster = absoluteMediaUrl(item.posterUrl) ?? item.thumbnailUrl;
+    return (
+      <View className="flex-1 bg-black">
+        {poster ? (
+          <Image
+            source={{ uri: poster }}
+            style={{ width: "100%", height: "100%" }}
+            contentFit="cover"
+          />
+        ) : null}
+      </View>
+    );
+  }
+
+  return (
+    <View className="flex-1 bg-black">
+      <MediaPlayer
+        id={item.id}
+        watchState={watchState}
+        knownDurationSecs={item.durationSecs}
+        title={item.title}
+        autoPlay={isActive}
+        onClose={onClose}
+        onEnded={onEnded}
+        onScrubChange={onScrubChange}
+        overlay={
+          <View className="gap-2">
+            {metaParts.length > 0 ? (
+              <Text
+                className="text-xs font-medium text-white/85"
+                style={{
+                  textShadowColor: "rgba(0,0,0,0.6)",
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 4,
+                }}
+              >
+                {metaParts.join(" · ")}
+              </Text>
+            ) : null}
+            <View className="flex-row items-center gap-4">
+              <MediaActionButtons
+                status={status}
+                favorite={favorite}
+                pendingAction={pendingAction}
+                disabled={patchMutation.isPending}
+                layout="horizontal"
+                variant="overlay"
+                onPatch={handlePatch}
+              />
+              {sequenceLength > 1 ? (
+                <View className="flex-row items-center gap-2">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={TEXTS.player.previousVideo}
+                    onPress={onPrev}
+                    className="h-10 w-10 items-center justify-center rounded-full"
+                  >
+                    <Icon name="chevron-left" size={22} color="#ffffff" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={TEXTS.player.nextVideo}
+                    onPress={onNext}
+                    className="h-10 w-10 items-center justify-center rounded-full"
+                  >
+                    <Icon name="chevron-right" size={22} color="#ffffff" />
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+            {patchMutation.isError ? (
+              <Text className="text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
+            ) : null}
+          </View>
+        }
+      />
+    </View>
+  );
+}
+
 interface PlayerContentProps {
   numericId: number | null;
 }
 
 function PlayerContent({ numericId }: PlayerContentProps) {
-  const [activeId, setActiveId] = useState<number | null>(numericId);
-  const detailQuery = useLibraryDetail(activeId);
+  const isFocused = useIsFocused();
+  const { height: windowHeight } = useWindowDimensions();
+  const [pageHeight, setPageHeight] = useState(windowHeight);
+  const pageHeightRef = useRef(windowHeight);
+  const detailQuery = useLibraryDetail(numericId);
   const detail = detailQuery.data;
   const parentId = detail?.parentId ?? null;
   const parentQuery = useLibraryDetail(parentId);
-  const patchMutation = usePatchWatchState(activeId ?? 0);
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  const activeIndexRef = useRef(0);
+  const listRef = useRef<FlatList<MediaSummary>>(null);
+
+  useEffect(() => {
+    pageHeightRef.current = pageHeight;
+  }, [pageHeight]);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+
+  const sequence: MediaSummary[] = useMemo(() => {
+    if (!detail) {
+      return [];
+    }
+    const parent = parentQuery.data;
+    if (detail.parentId !== null && parent && parent.episodes.length > 0) {
+      return parent.episodes;
+    }
+    return [detail];
+  }, [detail, parentQuery.data]);
+
+  const initialIndex = useMemo(() => {
+    if (sequence.length === 0) {
+      return 0;
+    }
+    const idx = sequence.findIndex((item) => item.id === numericId);
+    return idx >= 0 ? idx : 0;
+  }, [sequence, numericId]);
+
+  useEffect(() => {
+    activeIndexRef.current = initialIndex;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setActiveIndex(initialIndex);
+  }, [initialIndex]);
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -103,7 +280,7 @@ function PlayerContent({ numericId }: PlayerContentProps) {
     );
   }
 
-  if (!detail) {
+  if (!detail || sequence.length === 0) {
     return <PlayerStatusScreen title={TEXTS.player.loadingVideo} loading onClose={goBack} />;
   }
 
@@ -121,122 +298,80 @@ function PlayerContent({ numericId }: PlayerContentProps) {
     );
   }
 
-  const parent = parentQuery.data;
-  const sequence: MediaSummary[] =
-    detail.parentId !== null && parent && parent.episodes.length > 0
-      ? parent.episodes
-      : [detail];
+  const goToIndex = (index: number) => {
+    if (sequence.length === 0) {
+      return;
+    }
+    const safe = (index + sequence.length) % sequence.length;
+    listRef.current?.scrollToIndex({ index: safe, animated: true });
+  };
 
-  const currentIndex = sequence.findIndex((item) => item.id === detail.id);
-  const goToSequenceIndex = (index: number) => {
-    const target = sequence[index];
-    if (target) {
-      setActiveId(target.id);
-    }
-  };
-  const goToNext = () => {
-    if (sequence.length === 0) {
-      return;
-    }
-    const index = currentIndex < 0 ? 0 : (currentIndex + 1) % sequence.length;
-    goToSequenceIndex(index);
-  };
-  const goToPrev = () => {
-    if (sequence.length === 0) {
-      return;
-    }
-    const index =
-      currentIndex < 0
-        ? sequence.length - 1
-        : (currentIndex - 1 + sequence.length) % sequence.length;
-    goToSequenceIndex(index);
-  };
-  const handleVideoEnded = () => {
-    if (sequence.length === 0 || currentIndex < 0) {
+  const handleEnded = (index: number) => {
+    if (sequence.length <= 1) {
       return false;
     }
-    goToSequenceIndex((currentIndex + 1) % sequence.length);
+    goToIndex(index + 1);
     return true;
   };
 
-  const status = detail.watchState.status;
-  const favorite = detail.watchState.favorite;
-  const metaParts = [
-    detail.year !== null ? formatYear(detail.year) : null,
-    detail.durationSecs !== null ? formatDuration(detail.durationSecs) : null,
-    status !== "none" ? TEXTS.watchStatus[status] : null,
-  ].filter((value): value is string => value !== null);
+  const onViewableItemsChanged = (info: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
+    const visible = info.viewableItems.find(
+      (token) => token.isViewable && typeof token.index === "number",
+    );
+    const next = visible?.index;
+    if (typeof next === "number" && next !== activeIndexRef.current) {
+      activeIndexRef.current = next;
+      setActiveIndex(next);
+    }
+  };
 
-  const handlePatch = (action: string, body: WatchStatePatch) => {
-    setPendingAction(action);
-    patchMutation.mutate(body, {
-      onSettled: () => setPendingAction(null),
-    });
+  const handleLayout = (event: { nativeEvent: { layout: { height: number } } }) => {
+    const height = event.nativeEvent.layout.height;
+    if (height > 0 && Math.abs(height - pageHeightRef.current) > 1) {
+      pageHeightRef.current = height;
+      setPageHeight(height);
+    }
   };
 
   return (
-    <View className="flex-1 bg-black">
-      <MediaPlayer
-        key={detail.id}
-        id={detail.id}
-        watchState={detail.watchState}
-        knownDurationSecs={detail.durationSecs}
-        title={detail.title}
-        autoPlay
-        onClose={goBack}
-        onEnded={handleVideoEnded}
-        onSwipeUp={goToNext}
-        onSwipeDown={goToPrev}
-        overlay={
-          <View className="gap-2">
-            {metaParts.length > 0 ? (
-              <Text
-                className="text-xs font-medium text-white/85"
-                style={{
-                  textShadowColor: "rgba(0,0,0,0.6)",
-                  textShadowOffset: { width: 0, height: 1 },
-                  textShadowRadius: 4,
-                }}
-              >
-                {metaParts.join(" · ")}
-              </Text>
-            ) : null}
-            <View className="flex-row items-center gap-4">
-              <MediaActionButtons
-                status={status}
-                favorite={favorite}
-                pendingAction={pendingAction}
-                disabled={patchMutation.isPending}
-                layout="horizontal"
-                variant="overlay"
-                onPatch={handlePatch}
-              />
-              {sequence.length > 1 ? (
-                <View className="flex-row items-center gap-2">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={TEXTS.player.previousVideo}
-                    onPress={goToPrev}
-                    className="h-10 w-10 items-center justify-center rounded-full"
-                  >
-                    <Icon name="chevron-left" size={22} color="#ffffff" />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={TEXTS.player.nextVideo}
-                    onPress={goToNext}
-                    className="h-10 w-10 items-center justify-center rounded-full"
-                  >
-                    <Icon name="chevron-right" size={22} color="#ffffff" />
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
-            {patchMutation.isError ? (
-              <Text className="text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
-            ) : null}
+    <View className="flex-1 bg-black" onLayout={handleLayout}>
+      <StatusBar hidden />
+      <FlatList
+        ref={listRef}
+        data={sequence}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={({ item, index }) => (
+          <View style={{ height: pageHeight }}>
+            <PlayerPage
+              item={item}
+              index={index}
+              isActive={index === activeIndex}
+              isFocused={isFocused}
+              isInWindow={Math.abs(index - activeIndex) <= 1}
+              sequenceLength={sequence.length}
+              onEnded={() => handleEnded(index)}
+              onPrev={() => goToIndex(index - 1)}
+              onNext={() => goToIndex(index + 1)}
+              onClose={goBack}
+              onScrubChange={setIsScrubbing}
+            />
           </View>
-        }
+        )}
+        getItemLayout={(_, index) => ({
+          length: pageHeight,
+          offset: pageHeight * index,
+          index,
+        })}
+        style={{ flex: 1 }}
+        pagingEnabled
+        snapToInterval={pageHeight}
+        snapToAlignment="start"
+        scrollEnabled={!isScrubbing}
+        decelerationRate="fast"
+        showsVerticalScrollIndicator={false}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
+        initialScrollIndex={initialIndex}
       />
     </View>
   );

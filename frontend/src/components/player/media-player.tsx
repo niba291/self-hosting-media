@@ -43,8 +43,7 @@ export interface MediaPlayerProps {
   onClose?: () => void;
   overlay?: ReactNode;
   onEnded?: () => boolean;
-  onSwipeUp?: () => void;
-  onSwipeDown?: () => void;
+  onScrubChange?: (scrubbing: boolean) => void;
 }
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
@@ -98,8 +97,7 @@ export function MediaPlayer({
   onClose,
   overlay,
   onEnded,
-  onSwipeUp,
-  onSwipeDown,
+  onScrubChange,
 }: MediaPlayerProps) {
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
   const putMutation = usePutWatchState(id);
@@ -121,13 +119,11 @@ export function MediaPlayer({
   const orientationAppliedRef = useRef(false);
   const isScrubbingRef = useRef(false);
   const onEndedRef = useRef(onEnded);
-  const onSwipeUpRef = useRef(onSwipeUp);
-  const onSwipeDownRef = useRef(onSwipeDown);
+  const onScrubChangeRef = useRef(onScrubChange);
 
   useEffect(() => {
     onEndedRef.current = onEnded;
-    onSwipeUpRef.current = onSwipeUp;
-    onSwipeDownRef.current = onSwipeDown;
+    onScrubChangeRef.current = onScrubChange;
   });
 
   const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
@@ -306,35 +302,6 @@ export function MediaPlayer({
     return "center";
   };
 
-  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
-  const swipeTriggeredRef = useRef(false);
-
-  const handleSurfaceTouchStart = (event: GestureResponderEvent) => {
-    swipeStartRef.current = { x: event.nativeEvent.locationX, y: event.nativeEvent.locationY };
-  };
-
-  const handleSurfaceTouchMove = (event: GestureResponderEvent) => {
-    const start = swipeStartRef.current;
-    if (!start) {
-      return;
-    }
-    const dx = event.nativeEvent.locationX - start.x;
-    const dy = event.nativeEvent.locationY - start.y;
-    if (!swipeTriggeredRef.current && Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) * 1.5) {
-      swipeTriggeredRef.current = true;
-      if (dy < 0) {
-        onSwipeUpRef.current?.();
-      } else {
-        onSwipeDownRef.current?.();
-      }
-    }
-  };
-
-  const handleSurfaceTouchEnd = () => {
-    swipeStartRef.current = null;
-    swipeTriggeredRef.current = false;
-  };
-
   const handleSurfacePress = (event: GestureResponderEvent) => {
     const zone = resolveZone(event.nativeEvent.locationX);
     if (tapTimerRef.current !== null) {
@@ -396,6 +363,7 @@ export function MediaPlayer({
 
   const handleScrubStart = (fraction: number) => {
     isScrubbingRef.current = true;
+    onScrubChangeRef.current?.(true);
     seekToFraction(fraction);
   };
 
@@ -404,6 +372,7 @@ export function MediaPlayer({
       return;
     }
     isScrubbingRef.current = false;
+    onScrubChangeRef.current?.(false);
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
     if (isPositiveFinite(duration)) {
       reportPosition(lastPositionRef.current, duration, true);
@@ -626,9 +595,6 @@ export function MediaPlayer({
         accessibilityRole="button"
         accessibilityLabel={TEXTS.player.showControls}
         onPress={handleSurfacePress}
-        onTouchStart={handleSurfaceTouchStart}
-        onTouchMove={handleSurfaceTouchMove}
-        onTouchEnd={handleSurfaceTouchEnd}
         className="absolute bottom-0 left-0 right-0 top-0"
       />
       {seekFeedback ? <SeekFeedback key={seekFeedback.key} side={seekFeedback.side} /> : null}
