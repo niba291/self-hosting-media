@@ -16,6 +16,7 @@ export interface ShortItemProps {
   isFocused: boolean;
   onReportProgress: ReportShortProgress;
   onEnded?: () => boolean;
+  onScrubChange?: (scrubbing: boolean) => void;
 }
 
 interface ShortPlayerProps {
@@ -24,6 +25,7 @@ interface ShortPlayerProps {
   isFocused: boolean;
   onReportProgress: ReportShortProgress;
   onEnded?: () => boolean;
+  onScrubChange?: (scrubbing: boolean) => void;
 }
 
 function formatClock(seconds: number | null): string {
@@ -62,7 +64,14 @@ function PosterBackground({ item }: { item: MediaSummary }) {
   );
 }
 
-function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: ShortPlayerProps) {
+function ShortPlayer({
+  item,
+  isActive,
+  isFocused,
+  onReportProgress,
+  onEnded,
+  onScrubChange,
+}: ShortPlayerProps) {
   const shouldPlay = isActive && isFocused;
   const [holdPaused, setHoldPaused] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
@@ -79,6 +88,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
   const [seekFlash, setSeekFlash] = useState<{ side: "left" | "right"; text: string; id: number } | null>(null);
   const reportRef = useRef(onReportProgress);
   const onEndedRef = useRef(onEnded);
+  const onScrubChangeRef = useRef(onScrubChange);
 
   const player = useVideoPlayer({ uri: mediaStreamUrl(item.id) }, (instance) => {
     instance.loop = false;
@@ -97,7 +107,12 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
   useEffect(() => {
     reportRef.current = onReportProgress;
     onEndedRef.current = onEnded;
+    onScrubChangeRef.current = onScrubChange;
   });
+
+  const setScrubbing = useCallback((scrubbing: boolean) => {
+    onScrubChangeRef.current?.(scrubbing);
+  }, []);
 
   const reportProgress = useCallback(() => {
     const positionSecs = positionRef.current;
@@ -156,6 +171,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       return;
     }
     player.pause();
+    setScrubbing(false);
     if (Number.isFinite(player.currentTime)) {
       positionRef.current = player.currentTime;
     }
@@ -163,7 +179,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       durationRef.current = player.duration;
     }
     reportProgress();
-  }, [player, reportProgress, shouldPlay, holdPaused]);
+  }, [player, reportProgress, setScrubbing, shouldPlay, holdPaused]);
 
   useEffect(() => {
     return () => {
@@ -265,6 +281,7 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
       if (holdTimerRef.current !== null) {
         clearTimeout(holdTimerRef.current);
       }
+      onScrubChangeRef.current?.(false);
     };
   }, []);
 
@@ -330,8 +347,13 @@ function ShortPlayer({ item, isActive, isFocused, onReportProgress, onEnded }: S
         onStartShouldSetResponder={() => true}
         onStartShouldSetResponderCapture={() => true}
         onMoveShouldSetResponder={() => true}
-        onResponderGrant={handleBarRespond}
+        onResponderGrant={(event) => {
+          setScrubbing(true);
+          handleBarRespond(event);
+        }}
         onResponderMove={handleBarRespond}
+        onResponderRelease={() => setScrubbing(false)}
+        onResponderTerminate={() => setScrubbing(false)}
         onResponderTerminationRequest={() => false}
       >
         <View className="h-1 bg-white/30">
@@ -350,6 +372,7 @@ export function ShortItem({
   isFocused,
   onReportProgress,
   onEnded,
+  onScrubChange,
 }: ShortItemProps) {
   const showPlayer = isInWindow && item.available;
   const badges: string[] = [TEXTS.shorts.title];
@@ -375,6 +398,7 @@ export function ShortItem({
           isFocused={isFocused}
           onReportProgress={onReportProgress}
           onEnded={onEnded}
+          onScrubChange={onScrubChange}
         />
       ) : (
         <PosterBackground item={item} />

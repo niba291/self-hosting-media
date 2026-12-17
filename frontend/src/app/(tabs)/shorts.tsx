@@ -17,6 +17,7 @@ import { Loading } from "@/components/ui/loading";
 import { useReportShortProgress, useShorts } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
+import { useTabSwipe } from "@/context/tab-swipe";
 import { ApiError, type MediaSummary } from "@/utils/api";
 
 interface ViewableToken {
@@ -40,6 +41,8 @@ export default function ShortsScreen() {
 
   const [pageHeight, setPageHeight] = useState(windowHeight);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const { setShortsScrubbing } = useTabSwipe();
   const { shuffleShorts } = useAppPreferences();
   const [shuffleSeed] = useState(() => newShuffleSeed());
   const {
@@ -72,6 +75,21 @@ export default function ShortsScreen() {
       void fetchNextPage();
     }
   }, [currentIndex, items.length, isFocused, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const handleScrubChange = useCallback(
+    (scrubbing: boolean) => {
+      setIsScrubbing(scrubbing);
+      setShortsScrubbing(scrubbing);
+    },
+    [setShortsScrubbing],
+  );
+
+  useEffect(
+    () => () => {
+      setShortsScrubbing(false);
+    },
+    [setShortsScrubbing],
+  );
 
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -142,9 +160,10 @@ export default function ShortsScreen() {
         isFocused={isFocused}
         onReportProgress={reportProgress}
         onEnded={() => handleShortEnded(index)}
+        onScrubChange={handleScrubChange}
       />
     ),
-    [currentIndex, handleShortEnded, isFocused, pageHeight, reportProgress],
+    [currentIndex, handleScrubChange, handleShortEnded, isFocused, pageHeight, reportProgress],
   );
 
   const keyExtractor = useCallback((item: MediaSummary) => String(item.id), []);
@@ -167,6 +186,7 @@ export default function ShortsScreen() {
         getItemLayout={getItemLayout}
         style={{ flex: 1 }}
         pagingEnabled
+        scrollEnabled={!isScrubbing}
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
         onViewableItemsChanged={onViewableItemsChanged}

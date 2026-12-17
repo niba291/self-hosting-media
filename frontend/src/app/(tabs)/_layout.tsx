@@ -1,10 +1,11 @@
 import { TopTabs, type MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { BlurTargetView, BlurView } from "expo-blur";
-import { useEffect, useRef, useState, type ComponentRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { Appearance, Keyboard, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { TEXTS } from "@/config/texts";
+import { TabSwipeContext } from "@/context/tab-swipe";
 import { Icon, type IconName } from "@/components/ui/icon";
 
 interface TabIconProps {
@@ -130,17 +131,21 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTarget
 export default function TabsLayout() {
   const isDark = useSystemDark();
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
+  const [shortsScrubbing, setShortsScrubbing] = useState(false);
+  const tabSwipeValue = useMemo(() => ({ setShortsScrubbing }), []);
 
   return (
     <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
+    <TabSwipeContext.Provider value={tabSwipeValue}>
     <TopTabs
       tabBarPosition="bottom"
       tabBar={(props) => <FloatingTabBar {...props} blurTargetRef={blurTargetRef} />}
-      screenOptions={{
+      screenOptions={({ route }) => ({
+        swipeEnabled: !(route.name === "shorts" && shortsScrubbing),
         sceneStyle: {
           backgroundColor: isDark ? "#0a0a0a" : "#fafafa",
         },
-      }}
+      })}
     >
       <TopTabs.Screen
         name="index"
@@ -179,6 +184,7 @@ export default function TabsLayout() {
         }}
       />
     </TopTabs>
+    </TabSwipeContext.Provider>
     </BlurTargetView>
   );
 }
