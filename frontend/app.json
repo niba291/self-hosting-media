@@ -3,7 +3,7 @@
     "name": "self-hosting-media",
     "slug": "self-hosting-media",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "selfhostingmedia",
     "userInterfaceStyle": "automatic",
@@ -26,6 +26,12 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT"
+        }
+      ],
       [
         "expo-splash-screen",
         {

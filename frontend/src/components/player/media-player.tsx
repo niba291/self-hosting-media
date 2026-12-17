@@ -1,9 +1,18 @@
 import { useEventListener } from "expo";
 import { Image } from "expo-image";
+import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+  type GestureResponderEvent,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FadeGradient } from "@/components/media/artwork";
 import { Button } from "@/components/ui/button";
@@ -29,6 +38,12 @@ export interface MediaPlayerProps {
 }
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
+const DOUBLE_TAP_DELAY_MS = 280;
+const SEEK_SECONDS = 10;
+const SIDE_ZONE_RATIO = 0.35;
+
+type TapZone = "left" | "center" | "right";
+type SeekSide = "left" | "right";
 
 function formatClock(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) {
@@ -77,7 +92,7 @@ export function MediaPlayer({
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
   const putMutation = usePutWatchState(id);
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const bottomScrimHeight = Math.min(420, Math.max(220, windowHeight * 0.5));
 
   const lastPositionRef = useRef<number>(initialResume);
@@ -87,6 +102,10 @@ export function MediaPlayer({
   const hasPlayedRef = useRef(false);
   const resumeCheckedRef = useRef(false);
   const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingTapZoneRef = useRef<TapZone | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const orientationAppliedRef = useRef(false);
 
   const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
     instance.loop = false;
@@ -116,6 +135,7 @@ export function MediaPlayer({
     const duration = knownDurationSecs ?? watchState.durationSecs;
     return isPositiveFinite(duration) ? duration : 0;
   });
+  const [seekFeedback, setSeekFeedback] = useState<{ side: SeekSide; key: number } | null>(null);
 
   useEffect(() => {
     if (autoPlay && playerStatus === "readyToPlay") {
@@ -124,6 +144,9 @@ export function MediaPlayer({
   }, [autoPlay, player, playerStatus]);
 
   useEffect(() => {
+    if (!autoPlay) {
+      return;
+    }
     hideControlsTimerRef.current = setTimeout(() => {
       hideControlsTimerRef.current = null;
       setControlsVisible(false);
@@ -132,6 +155,24 @@ export function MediaPlayer({
       if (hideControlsTimerRef.current !== null) {
         clearTimeout(hideControlsTimerRef.current);
         hideControlsTimerRef.current = null;
+      }
+    };
+  }, [autoPlay]);
+
+  useEffect(() => {
+    return () => {
+      if (tapTimerRef.current !== null) {
+        clearTimeout(tapTimerRef.current);
+        tapTimerRef.current = null;
+      }
+      if (feedbackTimerRef.current !== null) {
+        clearTimeout(feedbackTimerRef.current);
+        feedbackTimerRef.current = null;
+      }
+      if (Platform.OS !== "web") {
+        void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
+          () => undefined,
+        );
       }
     };
   }, []);
@@ -143,13 +184,20 @@ export function MediaPlayer({
     }
   };
 
-  const showControls = () => {
-    setControlsVisible(true);
+  const scheduleHideControls = () => {
     clearControlsTimer();
     hideControlsTimerRef.current = setTimeout(() => {
       hideControlsTimerRef.current = null;
       setControlsVisible(false);
     }, CONTROLS_HIDE_DELAY_MS);
+  };
+
+  const showControls = () => {
+    setControlsVisible(true);
+    clearControlsTimer();
+    if (player.playing) {
+      scheduleHideControls();
+    }
   };
 
   const hideControls = () => {
@@ -172,6 +220,79 @@ export function MediaPlayer({
       player.play();
     }
     showControls();
+  };
+
+  const applyTrackOrientation = (size: { width: number; height: number } | null | undefined) => {
+    if (orientationAppliedRef.current || Platform.OS === "web") {
+      return;
+    }
+    if (!size || !isPositiveFinite(size.width) || !isPositiveFinite(size.height)) {
+      return;
+    }
+    orientationAppliedRef.current = true;
+    const lock =
+      size.width > size.height
+        ? ScreenOrientation.OrientationLock.LANDSCAPE
+        : ScreenOrientation.OrientationLock.PORTRAIT_UP;
+    void ScreenOrientation.lockAsync(lock).catch(() => undefined);
+  };
+
+  const seekBy = (seconds: number, side: SeekSide) => {
+    const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
+    const max = isPositiveFinite(duration) ? duration : Number.POSITIVE_INFINITY;
+    const current = Number.isFinite(player.currentTime)
+      ? player.currentTime
+      : lastPositionRef.current;
+    const target = Math.min(Math.max(0, current + seconds), max);
+    player.currentTime = target;
+    lastPositionRef.current = target;
+    setCurrentTime(target);
+    setSeekFeedback({ side, key: Date.now() });
+    if (feedbackTimerRef.current !== null) {
+      clearTimeout(feedbackTimerRef.current);
+    }
+    feedbackTimerRef.current = setTimeout(() => {
+      feedbackTimerRef.current = null;
+      setSeekFeedback(null);
+    }, 700);
+    showControls();
+  };
+
+  const resolveZone = (locationX: number): TapZone => {
+    const ratio = windowWidth > 0 ? locationX / windowWidth : 0.5;
+    if (ratio < SIDE_ZONE_RATIO) {
+      return "left";
+    }
+    if (ratio > 1 - SIDE_ZONE_RATIO) {
+      return "right";
+    }
+    return "center";
+  };
+
+  const handleSurfacePress = (event: GestureResponderEvent) => {
+    const zone = resolveZone(event.nativeEvent.locationX);
+    if (tapTimerRef.current !== null) {
+      clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
+      const pendingZone = pendingTapZoneRef.current;
+      pendingTapZoneRef.current = null;
+      if (zone !== "center" && zone === pendingZone) {
+        seekBy(zone === "left" ? -SEEK_SECONDS : SEEK_SECONDS, zone);
+        return;
+      }
+      if (zone === "center" && pendingZone === "center") {
+        togglePlayback();
+        return;
+      }
+      toggleControls();
+      return;
+    }
+    pendingTapZoneRef.current = zone;
+    tapTimerRef.current = setTimeout(() => {
+      tapTimerRef.current = null;
+      pendingTapZoneRef.current = null;
+      toggleControls();
+    }, DOUBLE_TAP_DELAY_MS);
   };
 
   const reportPosition = (positionSecs: number, durationSecs: number, force = false) => {
@@ -211,12 +332,20 @@ export function MediaPlayer({
     setCurrentTime(target);
   };
 
-  useEventListener(player, "sourceLoad", ({ duration }) => {
+  useEventListener(player, "sourceLoad", ({ duration, availableVideoTracks }) => {
     if (isPositiveFinite(duration)) {
       lastDurationRef.current = duration;
       setDurationSecs(duration);
     }
     applyResumeWithDuration(duration);
+    const track = availableVideoTracks.find(
+      (item) => isPositiveFinite(item.size.width) && isPositiveFinite(item.size.height),
+    );
+    applyTrackOrientation(player.videoTrack?.size ?? track?.size ?? null);
+  });
+
+  useEventListener(player, "videoTrackChange", ({ videoTrack }) => {
+    applyTrackOrientation(videoTrack?.size ?? null);
   });
 
   useEventListener(player, "statusChange", ({ status, error }) => {
@@ -230,6 +359,9 @@ export function MediaPlayer({
     }
     if (status === "readyToPlay" || status === "loading") {
       applyResumeWithDuration(player.duration);
+    }
+    if (status === "readyToPlay") {
+      applyTrackOrientation(player.videoTrack?.size ?? null);
     }
   });
 
@@ -256,11 +388,15 @@ export function MediaPlayer({
         lastDurationRef.current = player.duration;
         setDurationSecs(player.duration);
       }
+      setControlsVisible(true);
+      scheduleHideControls();
       return;
     }
     if (!hasPlayedRef.current) {
       return;
     }
+    clearControlsTimer();
+    setControlsVisible(true);
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
     const position = player.currentTime;
     lastPositionRef.current = position;
@@ -387,9 +523,28 @@ export function MediaPlayer({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={TEXTS.player.showControls}
-        onPress={toggleControls}
+        onPress={handleSurfacePress}
         className="absolute bottom-0 left-0 right-0 top-0"
       />
+      {seekFeedback ? (
+        <View
+          key={seekFeedback.key}
+          pointerEvents="none"
+          className={`absolute top-1/2 items-center gap-1 ${
+            seekFeedback.side === "left" ? "left-10" : "right-10"
+          }`}
+          style={{ marginTop: -32 }}
+        >
+          <View className="h-14 w-14 items-center justify-center rounded-full bg-black/50">
+            <Icon
+              name={seekFeedback.side === "left" ? "rotate-ccw" : "rotate-cw"}
+              size={30}
+              color="#ffffff"
+            />
+          </View>
+          <Text className="text-xs font-semibold text-white">{SEEK_SECONDS} s</Text>
+        </View>
+      ) : null}
       {controlsVisible ? (
         <View pointerEvents="box-none" className="absolute bottom-0 left-0 right-0 top-0">
           <View
@@ -401,7 +556,7 @@ export function MediaPlayer({
           </View>
           <View
             className="absolute left-0 right-0 top-0 flex-row items-center gap-1 pr-4"
-            style={{ paddingTop: insets.top + 4 }}
+            style={{ paddingTop: insets.top + 4, paddingLeft: insets.left }}
           >
             {onClose ? (
               <Pressable
@@ -430,6 +585,21 @@ export function MediaPlayer({
             )}
           </View>
           <View
+            pointerEvents="box-none"
+            className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center"
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isPlaying ? TEXTS.player.pause : TEXTS.player.play}
+              onPress={togglePlayback}
+              className="h-20 w-20 items-center justify-center rounded-full bg-black/45 active:bg-black/65"
+            >
+              <View style={isPlaying ? undefined : { marginLeft: 3 }}>
+                <Icon name={isPlaying ? "pause" : "play"} size={42} color="#ffffff" />
+              </View>
+            </Pressable>
+          </View>
+          <View
             pointerEvents="none"
             className="absolute bottom-0 left-0 right-0"
             style={{ height: bottomScrimHeight }}
@@ -438,8 +608,12 @@ export function MediaPlayer({
           </View>
           <View
             onTouchStart={() => showControls()}
-            className="absolute bottom-0 left-0 right-0 px-4"
-            style={{ paddingBottom: insets.bottom + 10 }}
+            className="absolute bottom-0 left-0 right-0"
+            style={{
+              paddingBottom: insets.bottom + 10,
+              paddingLeft: Math.max(16, insets.left),
+              paddingRight: Math.max(16, insets.right),
+            }}
           >
             {overlay ? (
               <View onTouchStart={() => showControls()} className="mb-4">
@@ -452,15 +626,7 @@ export function MediaPlayer({
                 style={{ width: `${playedPct}%`}}
               />
             </View>
-            <View className="mt-2 flex-row items-center gap-2">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={isPlaying ? TEXTS.player.pause : TEXTS.player.play}
-                onPress={togglePlayback}
-                className="h-11 w-11 items-center justify-center rounded-full active:bg-white/15"
-              >
-                <Icon name={isPlaying ? "pause" : "play"} size={28} color="#ffffff" />
-              </Pressable>
+            <View className="mt-2 flex-row items-center">
               <Text
                 className="text-xs font-medium text-white"
                 style={{

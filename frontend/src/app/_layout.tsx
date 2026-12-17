@@ -2,6 +2,7 @@ import "@/global.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 
 import { AppPreferencesProvider } from "@/context/app-preferences";
@@ -16,6 +17,15 @@ function ImportEventsWatcher() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      return;
+    }
+    void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
+      () => undefined,
+    );
+  }, []);
+
   useEffect(() => {
     if (Platform.OS !== "web") {
       return;
