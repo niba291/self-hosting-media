@@ -158,8 +158,14 @@ export function MediaPlayer({
   const [isLandscape, setIsLandscape] = useState(false);
 
   useEffect(() => {
-    if (autoPlay && playerStatus === "readyToPlay") {
-      player.play();
+    if (autoPlay) {
+      if (playerStatus === "readyToPlay") {
+        player.play();
+      }
+      return;
+    }
+    if (player.playing) {
+      player.pause();
     }
   }, [autoPlay, player, playerStatus]);
 
@@ -181,6 +187,10 @@ export function MediaPlayer({
 
   useEffect(() => {
     return () => {
+      if (isScrubbingRef.current) {
+        isScrubbingRef.current = false;
+        onScrubChangeRef.current?.(false);
+      }
       if (tapTimerRef.current !== null) {
         clearTimeout(tapTimerRef.current);
         tapTimerRef.current = null;

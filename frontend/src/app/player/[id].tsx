@@ -57,7 +57,6 @@ function PlayerStatusScreen({ title, description, action, loading = false, onClo
 
 interface PlayerPageProps {
   item: MediaSummary;
-  index: number;
   isActive: boolean;
   isFocused: boolean;
   isInWindow: boolean;
@@ -108,7 +107,7 @@ function PlayerPage({
   ].filter((value): value is string => value !== null);
 
   if (!isInWindow) {
-    const poster = absoluteMediaUrl(item.posterUrl) ?? item.thumbnailUrl;
+    const poster = absoluteMediaUrl(item.posterUrl) ?? absoluteMediaUrl(item.thumbnailUrl);
     return (
       <View className="flex-1 bg-black">
         {poster ? (
@@ -122,6 +121,16 @@ function PlayerPage({
     );
   }
 
+  if (!item.available) {
+    return (
+      <PlayerStatusScreen
+        title={TEXTS.common.unavailable}
+        description={`${item.title}. ${TEXTS.detail.unavailableDescription}`}
+        onClose={onClose}
+      />
+    );
+  }
+
   return (
     <View className="flex-1 bg-black">
       <MediaPlayer
@@ -129,7 +138,7 @@ function PlayerPage({
         watchState={watchState}
         knownDurationSecs={item.durationSecs}
         title={item.title}
-        autoPlay={isActive}
+        autoPlay={isActive && isFocused}
         onClose={onClose}
         onEnded={onEnded}
         onScrubChange={onScrubChange}
@@ -202,8 +211,7 @@ function PlayerContent({ numericId }: PlayerContentProps) {
   const parentId = detail?.parentId ?? null;
   const parentQuery = useLibraryDetail(parentId);
 
-  const [activeIndex, setActiveIndex] = useState(0);
-  const activeIndexRef = useRef(0);
+  const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
   const listRef = useRef<FlatList<MediaSummary>>(null);
 
   useEffect(() => {
@@ -230,11 +238,7 @@ function PlayerContent({ numericId }: PlayerContentProps) {
     return idx >= 0 ? idx : 0;
   }, [sequence, numericId]);
 
-  useEffect(() => {
-    activeIndexRef.current = initialIndex;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setActiveIndex(initialIndex);
-  }, [initialIndex]);
+  const activeIndex = scrolledIndex ?? initialIndex;
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -303,7 +307,9 @@ function PlayerContent({ numericId }: PlayerContentProps) {
       return;
     }
     const safe = (index + sequence.length) % sequence.length;
-    listRef.current?.scrollToIndex({ index: safe, animated: true });
+    const distance = Math.abs(safe - activeIndex);
+    setScrolledIndex(safe);
+    listRef.current?.scrollToIndex({ index: safe, animated: distance <= 1 });
   };
 
   const handleEnded = (index: number) => {
@@ -319,9 +325,8 @@ function PlayerContent({ numericId }: PlayerContentProps) {
       (token) => token.isViewable && typeof token.index === "number",
     );
     const next = visible?.index;
-    if (typeof next === "number" && next !== activeIndexRef.current) {
-      activeIndexRef.current = next;
-      setActiveIndex(next);
+    if (typeof next === "number" && next !== activeIndex) {
+      setScrolledIndex(next);
     }
   };
 
@@ -344,10 +349,9 @@ function PlayerContent({ numericId }: PlayerContentProps) {
           <View style={{ height: pageHeight }}>
             <PlayerPage
               item={item}
-              index={index}
               isActive={index === activeIndex}
               isFocused={isFocused}
-              isInWindow={Math.abs(index - activeIndex) <= 1}
+              isInWindow={index === activeIndex}
               sequenceLength={sequence.length}
               onEnded={() => handleEnded(index)}
               onPrev={() => goToIndex(index - 1)}
