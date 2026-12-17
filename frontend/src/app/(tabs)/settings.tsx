@@ -27,7 +27,14 @@ function Row({ label, value }: { label: string; value: string }) {
 export default function SettingsScreen() {
   const version = Constants.expoConfig?.version ?? "—";
 
-  const { serverUrl, updateServerUrl, shuffleShorts, setShuffleShorts } = useAppPreferences();
+  const {
+    serverUrl,
+    updateServerUrl,
+    shuffleShorts,
+    setShuffleShorts,
+    autoRotateByAspectRatio,
+    setAutoRotateByAspectRatio,
+  } = useAppPreferences();
   const [serverInput, setServerInput] = useState(serverUrl);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -149,6 +156,27 @@ export default function SettingsScreen() {
             checked={shuffleShorts}
             onCheckedChange={setShuffleShorts}
             accessibilityLabel={TEXTS.settings.shuffleA11y}
+          />
+        </View>
+      </Card>
+
+      <Card className="gap-3">
+        <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+          {TEXTS.settings.playbackSection}
+        </Text>
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-1 gap-1">
+            <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
+              {TEXTS.settings.autoRotateLabel}
+            </Text>
+            <Text className="text-xs text-neutral-600 dark:text-neutral-400">
+              {TEXTS.settings.autoRotateDescription}
+            </Text>
+          </View>
+          <Switch
+            checked={autoRotateByAspectRatio}
+            onCheckedChange={setAutoRotateByAspectRatio}
+            accessibilityLabel={TEXTS.settings.autoRotateA11y}
           />
         </View>
       </Card>

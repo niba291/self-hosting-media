@@ -18,6 +18,7 @@ import { FadeGradient } from "@/components/media/artwork";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
+import { useAppPreferences } from "@/context/app-preferences";
 import { usePutWatchState } from "@/hooks/use-watch-state";
 import {
   mediaStreamUrl,
@@ -91,6 +92,7 @@ export function MediaPlayer({
 }: MediaPlayerProps) {
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
   const putMutation = usePutWatchState(id);
+  const { autoRotateByAspectRatio } = useAppPreferences();
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const bottomScrimHeight = Math.min(420, Math.max(220, windowHeight * 0.5));
@@ -139,6 +141,7 @@ export function MediaPlayer({
   });
   const [seekFeedback, setSeekFeedback] = useState<{ side: SeekSide; key: number } | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
 
   useEffect(() => {
     if (autoPlay && playerStatus === "readyToPlay") {
@@ -225,19 +228,32 @@ export function MediaPlayer({
     showControls();
   };
 
+  const lockScreen = (landscape: boolean) => {
+    if (Platform.OS === "web") {
+      return;
+    }
+    setIsLandscape(landscape);
+    void ScreenOrientation.lockAsync(
+      landscape
+        ? ScreenOrientation.OrientationLock.LANDSCAPE
+        : ScreenOrientation.OrientationLock.PORTRAIT_UP,
+    ).catch(() => undefined);
+  };
+
   const applyTrackOrientation = (size: { width: number; height: number } | null | undefined) => {
-    if (orientationAppliedRef.current || Platform.OS === "web") {
+    if (orientationAppliedRef.current || !autoRotateByAspectRatio || Platform.OS === "web") {
       return;
     }
     if (!size || !isPositiveFinite(size.width) || !isPositiveFinite(size.height)) {
       return;
     }
     orientationAppliedRef.current = true;
-    const lock =
-      size.width > size.height
-        ? ScreenOrientation.OrientationLock.LANDSCAPE
-        : ScreenOrientation.OrientationLock.PORTRAIT_UP;
-    void ScreenOrientation.lockAsync(lock).catch(() => undefined);
+    lockScreen(size.width > size.height);
+  };
+
+  const handleRotate = () => {
+    lockScreen(!isLandscape);
+    showControls();
   };
 
   const seekBy = (seconds: number, side: SeekSide) => {
@@ -588,8 +604,12 @@ export function MediaPlayer({
             <FadeGradient id={`player-top-${id}`} direction="up" start="0" opacity={0.6} />
           </View>
           <View
-            className="absolute left-0 right-0 top-0 flex-row items-center gap-1 pr-4"
-            style={{ paddingTop: insets.top + 4, paddingLeft: insets.left }}
+            className="absolute left-0 right-0 top-0 flex-row items-center gap-1"
+            style={{
+              paddingTop: insets.top + 4,
+              paddingLeft: Math.max(4, insets.left),
+              paddingRight: Math.max(16, insets.right),
+            }}
           >
             {onClose ? (
               <Pressable
@@ -616,6 +636,16 @@ export function MediaPlayer({
             ) : (
               <View className="flex-1" />
             )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                isLandscape ? TEXTS.player.rotateToPortrait : TEXTS.player.rotateToLandscape
+              }
+              onPress={handleRotate}
+              className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
+            >
+              <Icon name="screen-rotation" size={26} color="#ffffff" />
+            </Pressable>
           </View>
           <View
             pointerEvents="box-none"

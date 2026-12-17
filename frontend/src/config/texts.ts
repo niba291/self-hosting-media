@@ -83,6 +83,11 @@ export const TEXTS = {
     shuffleLabel: "Orden aleatorio",
     shuffleDescription: "Al scrollear o al terminar un video, salta a cualquier short.",
     shuffleA11y: "Orden aleatorio en Shorts",
+    playbackSection: "Reproductor",
+    autoRotateLabel: "Girar según el video",
+    autoRotateDescription:
+      "Rota la pantalla a horizontal o vertical automáticamente según la proporción del video.",
+    autoRotateA11y: "Girar la pantalla según la proporción del video",
     containersSection: "Contenedores",
     containersToggleA11y: (expanded: boolean) =>
       expanded ? "Ocultar contenedores" : "Mostrar contenedores",
@@ -139,6 +144,8 @@ export const TEXTS = {
     exitFullscreen: "Salir de pantalla completa",
     showControls: "Mostrar controles",
     seekBar: "Buscar en el video",
+    rotateToLandscape: "Girar a horizontal",
+    rotateToPortrait: "Girar a vertical",
   },
   api: {
     httpError: (status: number) => `Error ${status} al contactar la API.`,
