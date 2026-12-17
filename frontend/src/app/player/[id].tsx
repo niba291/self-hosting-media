@@ -164,7 +164,6 @@ function PlayerContent({ numericId }: PlayerContentProps) {
               pendingAction={pendingAction}
               disabled={patchMutation.isPending}
               layout="horizontal"
-              showLabels
               variant="overlay"
               onPatch={handlePatch}
             />
