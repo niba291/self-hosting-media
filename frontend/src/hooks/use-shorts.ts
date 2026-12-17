@@ -1,6 +1,6 @@
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import { useAppPreferences } from "@/context/app-preferences";
+import { usePaginatedMediaQuery } from "@/hooks/use-paginated-media";
 import { listShorts, putWatchState } from "@/utils/api";
 
 export const SHORTS_PAGE_SIZE = 10;
@@ -19,24 +19,16 @@ export function useShorts(params: UseShortsParams = {}) {
   const seed = params.seed;
   const { excludedContainerIds, serverUrl } = useAppPreferences();
 
-  const query = useInfiniteQuery({
+  return usePaginatedMediaQuery({
     queryKey: ["shorts", serverUrl, seed ?? "", excludedContainerIds],
-    queryFn: ({ pageParam }) =>
+    fetchPage: (page) =>
       listShorts({
         seed,
         excludeContainerIds: excludedContainerIds,
-        page: pageParam,
+        page,
         pageSize: SHORTS_PAGE_SIZE,
       }),
-    initialPageParam: 1,
-    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
-    placeholderData: keepPreviousData,
   });
-
-  const items = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
-  const total = query.data?.pages[0]?.total ?? 0;
-
-  return { ...query, items, total };
 }
 
 export function useReportShortProgress(): ReportShortProgress {

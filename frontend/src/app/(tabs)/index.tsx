@@ -18,7 +18,7 @@ import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { TEXTS } from "@/config/texts";
 import { useContinueWatching, useMediaList } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
-import { ApiError } from "@/utils/api";
+import { errorMessage } from "@/utils/errors";
 
 const GRID_GAP = 0;
 const GRID_PADDING = 0;
@@ -51,8 +51,7 @@ export default function HomeScreen() {
     }
   };
 
-  const errorMessage =
-    mediaQuery.error instanceof ApiError ? mediaQuery.error.message : TEXTS.common.backendUnavailable;
+  const loadErrorMessage = errorMessage(mediaQuery.error, TEXTS.common.backendUnavailable);
 
   const header = (
     <View className="gap-3 px-4 pb-1 pt-4">
@@ -72,7 +71,7 @@ export default function HomeScreen() {
   ) : mediaQuery.isError ? (
     <EmptyState
       title={TEXTS.library.loadErrorTitle}
-      description={errorMessage}
+      description={loadErrorMessage}
       action={
         <Button
           onPress={() => {

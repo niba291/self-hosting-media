@@ -1,7 +1,8 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
+import { usePaginatedMediaQuery } from "@/hooks/use-paginated-media";
 import {
   ApiError,
   continueWatching,
@@ -26,25 +27,17 @@ export interface MediaFilters {
 
 export function useMediaList(filters: MediaFilters, enabled = true) {
   const { excludedContainerIds, serverUrl } = useAppPreferences();
-  const query = useInfiniteQuery({
+  return usePaginatedMediaQuery({
     queryKey: ["media", serverUrl, filters, excludedContainerIds],
-    queryFn: ({ pageParam }) =>
+    fetchPage: (page) =>
       listMedia({
         ...filters,
         excludeContainerIds: excludedContainerIds,
-        page: pageParam,
+        page,
         pageSize: MEDIA_PAGE_SIZE,
       }),
     enabled,
-    initialPageParam: 1,
-    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
-    placeholderData: keepPreviousData,
   });
-
-  const items = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
-  const total = query.data?.pages[0]?.total ?? 0;
-
-  return { ...query, items, total };
 }
 
 export interface LibraryFilters {
@@ -55,25 +48,17 @@ export interface LibraryFilters {
 /** Top-level library entities only (posters of movies/series/shorts/videos). */
 export function useLibraryList(filters: LibraryFilters, enabled = true) {
   const { excludedContainerIds, serverUrl } = useAppPreferences();
-  const query = useInfiniteQuery({
+  return usePaginatedMediaQuery({
     queryKey: ["library", serverUrl, filters, excludedContainerIds],
-    queryFn: ({ pageParam }) =>
+    fetchPage: (page) =>
       listLibrary({
         ...filters,
         excludeContainerIds: excludedContainerIds,
-        page: pageParam,
+        page,
         pageSize: MEDIA_PAGE_SIZE,
       }),
     enabled,
-    initialPageParam: 1,
-    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
-    placeholderData: keepPreviousData,
   });
-
-  const items = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
-  const total = query.data?.pages[0]?.total ?? 0;
-
-  return { ...query, items, total };
 }
 
 export function useLibraryContainers() {
@@ -137,4 +122,3 @@ export function useLibraryDetail(id: number | null) {
     enabled: id !== null,
   });
 }
-

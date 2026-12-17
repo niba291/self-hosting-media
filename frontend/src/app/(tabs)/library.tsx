@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
 import { useLibraryList, useMediaList, type LibraryFilters } from "@/hooks/use-media";
 import { useTags } from "@/hooks/use-tags";
-import { ApiError } from "@/utils/api";
+import { errorMessage } from "@/utils/errors";
 
 const GRID_GAP = 12;
 const GRID_PADDING = 16;
@@ -68,10 +68,7 @@ export default function LibraryScreen() {
     tag !== undefined ||
     debouncedQuery.length > 0;
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
-  const errorMessage =
-    mediaQuery.error instanceof ApiError
-      ? mediaQuery.error.message
-      : TEXTS.common.backendUnavailable;
+  const loadErrorMessage = errorMessage(mediaQuery.error, TEXTS.common.backendUnavailable);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -132,7 +129,7 @@ export default function LibraryScreen() {
   ) : mediaQuery.isError ? (
     <EmptyState
       title={TEXTS.library.loadErrorTitle}
-      description={errorMessage}
+      description={loadErrorMessage}
       action={
         <Button
           onPress={() => {
