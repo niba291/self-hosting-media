@@ -39,6 +39,7 @@ export const TEXTS = {
   home: {
     title: "Inicio",
     latestTitle: "Últimos agregados",
+    searchPlaceholder: "Buscar videos...",
   },
   continueWatching: {
     title: "Continuar viendo",

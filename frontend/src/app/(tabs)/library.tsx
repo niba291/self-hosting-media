@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
-  RefreshControl,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { MediaGrid } from "@/components/media/media-grid";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { SeriesCard } from "@/components/media/series-card";
 import { TagChips } from "@/components/media/tag-chips";
@@ -32,7 +31,6 @@ export default function LibraryScreen() {
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [tag, setTag] = useState<string | undefined>(undefined);
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -70,20 +68,7 @@ export default function LibraryScreen() {
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
   const loadErrorMessage = errorMessage(mediaQuery.error, TEXTS.common.backendUnavailable);
 
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    try {
-      await Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
-    } finally {
-      setIsRefreshing(false);
-    }
-  };
-
-  const handleEndReached = () => {
-    if (mediaQuery.hasNextPage && !mediaQuery.isFetchingNextPage) {
-      void mediaQuery.fetchNextPage();
-    }
-  };
+  const handleRefresh = () => Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
 
   const openMedia = (id: number) => {
     router.push({ pathname: "/media/[id]", params: { id: String(id) } });
@@ -157,46 +142,28 @@ export default function LibraryScreen() {
     />
   );
 
-  const footerComponent = mediaQuery.isFetchingNextPage ? (
-    <View className="items-center py-4">
-      <ActivityIndicator color="#3b82f6" />
-    </View>
-  ) : undefined;
-
   return (
     <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
-    <FlatList
-      key={`grid-${columns}`}
-      data={mediaQuery.items}
-      keyExtractor={(item) => String(item.id)}
-      numColumns={columns}
-      renderItem={({ item }) => (
-        <SeriesCard
-          item={item}
-          width={cardWidth}
-          onPress={() => openMedia(item.id)}
-        />
-      )}
-      columnWrapperStyle={{ gap: GRID_GAP }}
-      contentContainerStyle={{ paddingHorizontal: GRID_PADDING, paddingBottom: 120, gap: GRID_GAP }}
-      ListHeaderComponent={header}
-      ListEmptyComponent={emptyComponent}
-      ListFooterComponent={footerComponent}
-      onEndReached={handleEndReached}
-      onEndReachedThreshold={0.6}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={() => {
-            void handleRefresh();
-          }}
-          tintColor="#3b82f6"
-          colors={["#3b82f6"]}
-        />
-      }
-    />
+      <MediaGrid
+        items={mediaQuery.items}
+        columns={columns}
+        cardWidth={cardWidth}
+        gap={GRID_GAP}
+        paddingHorizontal={GRID_PADDING}
+        renderItem={(item) => (
+          <SeriesCard
+            item={item}
+            width={cardWidth}
+            onPress={() => openMedia(item.id)}
+          />
+        )}
+        header={header}
+        empty={emptyComponent}
+        hasNextPage={mediaQuery.hasNextPage}
+        isFetchingNextPage={mediaQuery.isFetchingNextPage}
+        fetchNextPage={mediaQuery.fetchNextPage}
+        onRefresh={handleRefresh}
+      />
     </SafeAreaView>
   );
 }
