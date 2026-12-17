@@ -45,7 +45,6 @@ export interface LibraryFilters {
   q?: string;
 }
 
-/** Top-level library entities only (posters of movies/series/shorts/videos). */
 export function useLibraryList(filters: LibraryFilters, enabled = true) {
   const { excludedContainerIds, serverUrl } = useAppPreferences();
   return usePaginatedMediaQuery({
@@ -108,7 +107,6 @@ export function useMediaDetail(id: number | null) {
   });
 }
 
-/** Entity detail with seasons grouped (series) — same payload as media detail. */
 export function useLibraryDetail(id: number | null) {
   const { serverUrl } = useAppPreferences();
   return useQuery({

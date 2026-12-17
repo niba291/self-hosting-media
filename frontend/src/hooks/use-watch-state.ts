@@ -29,6 +29,7 @@ export function usePatchWatchState(id: number) {
         queryClient.invalidateQueries({ queryKey: ["media"] }),
         queryClient.invalidateQueries({ queryKey: ["library"] }),
         queryClient.invalidateQueries({ queryKey: ["continue-watching"] }),
+        queryClient.invalidateQueries({ queryKey: ["shorts"] }),
       ]);
     },
   });

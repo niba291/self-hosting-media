@@ -32,17 +32,14 @@ export interface MediaSummary {
   durationSecs: number | null;
   description: string | null;
   thumbnailUrl: string | null;
-  /** Poster endpoint (relative to API_URL); same target as thumbnailUrl. */
   posterUrl: string | null;
-  /** Backdrop endpoint (relative to API_URL) for detail headers. */
   backdropUrl: string | null;
-  /** Series containers only: total episodes across seasons. */
   episodeCount: number | null;
-  /** Series containers only: seasons that have episodes. */
   seasonCount: number | null;
   tags: string[];
   progressPct: number;
   watchStatus: WatchStatus;
+  favorite: boolean;
 }
 
 export interface SeasonSummary {
@@ -292,7 +289,6 @@ export function getMedia(id: number, options?: RequestOptions): Promise<MediaDet
 
 export type ListLibraryParams = Omit<ListMediaParams, "topLevel" | "parentId" | "includeContainers">;
 
-/** Library of top-level entities (movies, series, shorts, videos) — never episodes. */
 export function listLibrary(params: ListLibraryParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({
     tag: params.tag,
@@ -359,7 +355,6 @@ export function listTags(params: TagListParams = {}, options?: RequestOptions): 
   return request<TagList>(`/api/tags${query}`, options);
 }
 
-/** Resolve a server-relative media URL (poster/backdrop) to an absolute one. */
 export function absoluteMediaUrl(url: string | null | undefined): string | null {
   if (!url) {
     return null;

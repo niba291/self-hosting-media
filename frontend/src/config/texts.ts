@@ -58,8 +58,9 @@ export const TEXTS = {
     playError: "No se pudo reproducir este short",
     holdToPauseA11y: "Mantener presionado para pausar. Doble toque a los lados para adelantar o retroceder",
     seekBarA11y: "Buscar en el video",
-    seekBackLabel: "−10s",
-    seekForwardLabel: "+10s",
+    showControls: "Mostrar controles",
+    play: "Reproducir",
+    pause: "Pausar",
   },
   settings: {
     title: "Ajustes",

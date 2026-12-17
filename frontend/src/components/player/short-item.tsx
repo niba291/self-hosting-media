@@ -2,11 +2,33 @@ import { useEvent, useEventListener } from "expo";
 import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Dimensions, Pressable, Text, View, type GestureResponderEvent } from "react-native";
-import type { ReportShortProgress } from "@/hooks/use-shorts";
-import { TEXTS } from "@/config/texts";
+import {
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+  type GestureResponderEvent,
+} from "react-native";
+import { FadeGradient } from "@/components/media/artwork";
+import { MediaActionButtons } from "@/components/media/media-action-buttons";
+import {
+  MediaProgressBar,
+  PlayerCenterButton,
+  SeekFeedback,
+  SEEK_SECONDS,
+} from "@/components/player/player-controls";
 import { Icon } from "@/components/ui/icon";
-import { absoluteMediaUrl, mediaStreamUrl, mediaThumbnailUrl, type MediaSummary } from "@/utils/api";
+import { TEXTS } from "@/config/texts";
+import type { ReportShortProgress } from "@/hooks/use-shorts";
+import { usePatchWatchState } from "@/hooks/use-watch-state";
+import {
+  absoluteMediaUrl,
+  mediaStreamUrl,
+  mediaThumbnailUrl,
+  type MediaSummary,
+  type WatchStatePatch,
+  type WatchStatus,
+} from "@/utils/api";
 
 export interface ShortItemProps {
   item: MediaSummary;
@@ -28,6 +50,12 @@ interface ShortPlayerProps {
   onScrubChange?: (scrubbing: boolean) => void;
 }
 
+const CONTROLS_HIDE_DELAY_MS = 3500;
+const DOUBLE_TAP_DELAY_MS = 280;
+const SIDE_ZONE_RATIO = 0.35;
+
+type TapZone = "left" | "center" | "right";
+
 function formatClock(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds) || seconds < 0) {
     return "—";
@@ -37,6 +65,26 @@ function formatClock(seconds: number | null): string {
   const secs = total % 60;
   return `${minutes}:${String(secs).padStart(2, "0")}`;
 }
+
+function buildBadges(item: MediaSummary, status: WatchStatus): string[] {
+  const badges: string[] = [TEXTS.shorts.title];
+  if (status !== "none") {
+    badges.push(TEXTS.watchStatus[status]);
+  }
+  if (item.progressPct > 0) {
+    badges.push(TEXTS.common.percentSeen(item.progressPct));
+  }
+  for (const tag of item.tags.slice(0, 2)) {
+    badges.push(tag);
+  }
+  return badges;
+}
+
+const TEXT_SHADOW = {
+  textShadowColor: "rgba(0, 0, 0, 0.65)",
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 4,
+};
 
 function PosterBackground({ item }: { item: MediaSummary }) {
   const [failedId, setFailedId] = useState<number | null>(null);
@@ -73,22 +121,52 @@ function ShortPlayer({
   onScrubChange,
 }: ShortPlayerProps) {
   const shouldPlay = isActive && isFocused;
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const bottomScrimHeight = Math.min(420, Math.max(220, windowHeight * 0.5));
   const [holdPaused, setHoldPaused] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
   const [positionSecs, setPositionSecs] = useState(0);
   const [durationSecs, setDurationSecs] = useState(item.durationSecs ?? 0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [seekFeedback, setSeekFeedback] = useState<{ side: "left" | "right"; key: number } | null>(
+    null,
+  );
+  const [statusOverride, setStatusOverride] = useState<{
+    watchStatus: WatchStatus;
+    value: WatchStatus;
+  } | null>(null);
+  const [favoriteOverride, setFavoriteOverride] = useState<{
+    favorite: boolean;
+    value: boolean;
+  } | null>(null);
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const status =
+    statusOverride && statusOverride.watchStatus === item.watchStatus
+      ? statusOverride.value
+      : item.watchStatus;
+  const baseFavorite = Boolean(item.favorite);
+  const favorite =
+    favoriteOverride && favoriteOverride.favorite === baseFavorite
+      ? favoriteOverride.value
+      : baseFavorite;
   const positionRef = useRef(0);
   const durationRef = useRef(item.durationSecs ?? 0);
   const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
   const endedRef = useRef(false);
-  const barWidthRef = useRef(0);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(null);
-  const [seekFlash, setSeekFlash] = useState<{ side: "left" | "right"; text: string; id: number } | null>(null);
+  const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingTapZoneRef = useRef<TapZone | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isScrubbingRef = useRef(false);
+  const manuallyPausedRef = useRef(false);
+  const holdTriggeredRef = useRef(false);
   const reportRef = useRef(onReportProgress);
   const onEndedRef = useRef(onEnded);
   const onScrubChangeRef = useRef(onScrubChange);
+  const patchMutation = usePatchWatchState(item.id);
 
   const player = useVideoPlayer({ uri: mediaStreamUrl(item.id) }, (instance) => {
     instance.loop = false;
@@ -102,7 +180,7 @@ function ShortPlayer({
     instance.currentTime = 0;
   });
 
-  const { status } = useEvent(player, "statusChange", { status: player.status });
+  const { status: playerStatus } = useEvent(player, "statusChange", { status: player.status });
 
   useEffect(() => {
     reportRef.current = onReportProgress;
@@ -110,29 +188,93 @@ function ShortPlayer({
     onScrubChangeRef.current = onScrubChange;
   });
 
+  const setStatus = useCallback(
+    (value: WatchStatus) => {
+      setStatusOverride({ watchStatus: item.watchStatus, value });
+    },
+    [item.watchStatus],
+  );
+
+  const setFavorite = useCallback(
+    (value: boolean) => {
+      setFavoriteOverride({ favorite: Boolean(item.favorite), value });
+    },
+    [item.favorite],
+  );
+
   const setScrubbing = useCallback((scrubbing: boolean) => {
     onScrubChangeRef.current?.(scrubbing);
   }, []);
 
+  const clearControlsTimer = useCallback(() => {
+    if (hideControlsTimerRef.current !== null) {
+      clearTimeout(hideControlsTimerRef.current);
+      hideControlsTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleHideControls = useCallback(() => {
+    clearControlsTimer();
+    hideControlsTimerRef.current = setTimeout(() => {
+      hideControlsTimerRef.current = null;
+      setControlsVisible(false);
+    }, CONTROLS_HIDE_DELAY_MS);
+  }, [clearControlsTimer]);
+
+  const showControls = useCallback(() => {
+    setControlsVisible(true);
+    clearControlsTimer();
+    if (player.playing) {
+      scheduleHideControls();
+    }
+  }, [clearControlsTimer, scheduleHideControls, player]);
+
+  const hideControls = useCallback(() => {
+    clearControlsTimer();
+    setControlsVisible(false);
+  }, [clearControlsTimer]);
+
+  const toggleControls = useCallback(() => {
+    if (controlsVisible) {
+      hideControls();
+      return;
+    }
+    showControls();
+  }, [controlsVisible, hideControls, showControls]);
+
   const reportProgress = useCallback(() => {
-    const positionSecs = positionRef.current;
-    const durationSecs = durationRef.current;
-    if (!(positionSecs > 0) || !(durationSecs > 0)) {
+    const reportedPosition = positionRef.current;
+    const reportedDuration = durationRef.current;
+    if (!(reportedPosition > 0) || !(reportedDuration > 0)) {
       return;
     }
     const last = lastReportedRef.current;
     if (
       last !== null &&
-      Math.abs(last.positionSecs - positionSecs) < 0.05 &&
-      Math.abs(last.durationSecs - durationSecs) < 0.05
+      Math.abs(last.positionSecs - reportedPosition) < 0.05 &&
+      Math.abs(last.durationSecs - reportedDuration) < 0.05
     ) {
       return;
     }
-    lastReportedRef.current = { positionSecs, durationSecs };
-    reportRef.current(item.id, positionSecs, durationSecs);
+    lastReportedRef.current = { positionSecs: reportedPosition, durationSecs: reportedDuration };
+    reportRef.current(item.id, reportedPosition, reportedDuration);
   }, [item.id]);
 
+  useEventListener(player, "playingChange", ({ isPlaying: playing }) => {
+    setIsPlaying(playing);
+    if (playing) {
+      setControlsVisible(true);
+      scheduleHideControls();
+      return;
+    }
+    clearControlsTimer();
+    setControlsVisible(true);
+  });
+
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
+    if (isScrubbingRef.current) {
+      return;
+    }
     positionRef.current = currentTime;
     const duration = player.duration > 0 ? player.duration : durationRef.current;
     if (duration > 0) {
@@ -159,7 +301,10 @@ function ShortPlayer({
   });
 
   useEffect(() => {
-    if (shouldPlay && !holdPaused) {
+    if (!shouldPlay) {
+      manuallyPausedRef.current = false;
+    }
+    if (shouldPlay && !holdPaused && !manuallyPausedRef.current) {
       if (endedRef.current) {
         endedRef.current = false;
         player.currentTime = 0;
@@ -171,6 +316,7 @@ function ShortPlayer({
       return;
     }
     player.pause();
+    isScrubbingRef.current = false;
     setScrubbing(false);
     if (Number.isFinite(player.currentTime)) {
       positionRef.current = player.currentTime;
@@ -186,6 +332,24 @@ function ShortPlayer({
       reportProgress();
     };
   }, [reportProgress]);
+
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current !== null) {
+        clearTimeout(holdTimerRef.current);
+      }
+      if (hideControlsTimerRef.current !== null) {
+        clearTimeout(hideControlsTimerRef.current);
+      }
+      if (tapTimerRef.current !== null) {
+        clearTimeout(tapTimerRef.current);
+      }
+      if (feedbackTimerRef.current !== null) {
+        clearTimeout(feedbackTimerRef.current);
+      }
+      onScrubChangeRef.current?.(false);
+    };
+  }, []);
 
   const handleSeekBy = useCallback(
     (deltaSecs: number) => {
@@ -203,59 +367,142 @@ function ShortPlayer({
     [player],
   );
 
-  const seekFromLocationX = useCallback(
-    (locationX: number) => {
-      const width = barWidthRef.current;
+  const seekToFraction = useCallback(
+    (fraction: number) => {
       const duration = player.duration > 0 ? player.duration : durationRef.current;
-      if (!(width > 0) || !(duration > 0)) {
+      if (!(duration > 0)) {
         return;
       }
-      const fraction = Math.min(Math.max(locationX / width, 0), 1);
-      const next = fraction * duration;
+      const next = Math.min(Math.max(fraction, 0), 1) * duration;
       player.currentTime = next;
       endedRef.current = false;
       positionRef.current = next;
       setPositionSecs(next);
-      setProgressPct(fraction * 100);
+      setProgressPct((next / duration) * 100);
+      clearControlsTimer();
     },
-    [player],
+    [player, clearControlsTimer],
   );
 
-  const handleBarRespond = useCallback(
-    (event: GestureResponderEvent) => seekFromLocationX(event.nativeEvent.locationX),
-    [seekFromLocationX],
+  const handleScrubStart = useCallback(
+    (fraction: number) => {
+      isScrubbingRef.current = true;
+      setScrubbing(true);
+      seekToFraction(fraction);
+    },
+    [seekToFraction, setScrubbing],
   );
 
-  const handlePress = useCallback(
+  const handleScrubMove = useCallback(
+    (fraction: number) => {
+      seekToFraction(fraction);
+    },
+    [seekToFraction],
+  );
+
+  const handleScrubEnd = useCallback(() => {
+    if (!isScrubbingRef.current) {
+      return;
+    }
+    isScrubbingRef.current = false;
+    setScrubbing(false);
+    showControls();
+  }, [setScrubbing, showControls]);
+
+  const flashSeek = useCallback((side: "left" | "right") => {
+    setSeekFeedback({ side, key: Date.now() });
+    if (feedbackTimerRef.current !== null) {
+      clearTimeout(feedbackTimerRef.current);
+    }
+    feedbackTimerRef.current = setTimeout(() => {
+      feedbackTimerRef.current = null;
+      setSeekFeedback(null);
+    }, 700);
+  }, []);
+
+  const togglePlayback = useCallback(() => {
+    if (!shouldPlay) {
+      return;
+    }
+    if (isPlaying) {
+      manuallyPausedRef.current = true;
+      player.pause();
+    } else {
+      manuallyPausedRef.current = false;
+      endedRef.current = false;
+      player.play();
+    }
+    showControls();
+  }, [shouldPlay, isPlaying, player, showControls]);
+
+  const resolveZone = useCallback(
+    (locationX: number): TapZone => {
+      const ratio = windowWidth > 0 ? locationX / windowWidth : 0.5;
+      if (ratio < SIDE_ZONE_RATIO) {
+        return "left";
+      }
+      if (ratio > 1 - SIDE_ZONE_RATIO) {
+        return "right";
+      }
+      return "center";
+    },
+    [windowWidth],
+  );
+
+  const handleSurfacePress = useCallback(
     (event: GestureResponderEvent) => {
       if (!shouldPlay) {
         return;
       }
-      const width = Dimensions.get("window").width;
-      const side: "left" | "right" = event.nativeEvent.locationX < width / 2 ? "left" : "right";
-      const now = Date.now();
-      const last = lastTapRef.current;
-      if (last !== null && now - last.time < 300 && last.side === side) {
-        lastTapRef.current = null;
-        handleSeekBy(side === "left" ? -10 : 10);
-        setSeekFlash({
-          side,
-          text: side === "left" ? TEXTS.shorts.seekBackLabel : TEXTS.shorts.seekForwardLabel,
-          id: now,
-        });
+      if (holdTriggeredRef.current) {
+        holdTriggeredRef.current = false;
         return;
       }
-      lastTapRef.current = { time: now, side };
+      const zone = resolveZone(event.nativeEvent.locationX);
+      if (tapTimerRef.current !== null) {
+        clearTimeout(tapTimerRef.current);
+        tapTimerRef.current = null;
+        const pendingZone = pendingTapZoneRef.current;
+        pendingTapZoneRef.current = null;
+        if (zone !== "center" && zone === pendingZone) {
+          handleSeekBy(zone === "left" ? -SEEK_SECONDS : SEEK_SECONDS);
+          flashSeek(zone);
+          showControls();
+          return;
+        }
+        if (zone === "center" && pendingZone === "center") {
+          togglePlayback();
+          return;
+        }
+        toggleControls();
+        return;
+      }
+      pendingTapZoneRef.current = zone;
+      tapTimerRef.current = setTimeout(() => {
+        tapTimerRef.current = null;
+        pendingTapZoneRef.current = null;
+        toggleControls();
+      }, DOUBLE_TAP_DELAY_MS);
     },
-    [shouldPlay, handleSeekBy],
+    [
+      shouldPlay,
+      resolveZone,
+      handleSeekBy,
+      flashSeek,
+      showControls,
+      togglePlayback,
+      toggleControls,
+    ],
   );
 
   const handlePressIn = useCallback(() => {
+    holdTriggeredRef.current = false;
     if (holdTimerRef.current !== null) {
       clearTimeout(holdTimerRef.current);
     }
     holdTimerRef.current = setTimeout(() => {
       holdTimerRef.current = null;
+      holdTriggeredRef.current = true;
       setHoldPaused(true);
     }, 220);
   }, []);
@@ -268,26 +515,28 @@ function ShortPlayer({
     setHoldPaused(false);
   }, []);
 
-  useEffect(() => {
-    if (!seekFlash) {
-      return;
+  const handlePatch = (action: string, body: WatchStatePatch) => {
+    setPendingAction(action);
+    if (body.status !== undefined) {
+      setStatus(body.status);
     }
-    const timer = setTimeout(() => setSeekFlash(null), 600);
-    return () => clearTimeout(timer);
-  }, [seekFlash]);
-
-  useEffect(() => {
-    return () => {
-      if (holdTimerRef.current !== null) {
-        clearTimeout(holdTimerRef.current);
-      }
-      onScrubChangeRef.current?.(false);
-    };
-  }, []);
+    if (body.favorite !== undefined) {
+      setFavorite(body.favorite);
+    }
+    patchMutation.mutate(body, {
+      onError: () => {
+        setStatus(item.watchStatus);
+        setFavorite(Boolean(item.favorite));
+      },
+      onSettled: () => setPendingAction(null),
+    });
+  };
 
   const handleFirstFrame = useCallback(() => {
     setHasFirstFrame(true);
   }, []);
+
+  const badges = buildBadges(item, status);
 
   return (
     <View className="absolute bottom-0 left-0 right-0 top-0 bg-black">
@@ -301,8 +550,11 @@ function ShortPlayer({
         onFirstFrameRender={handleFirstFrame}
       />
       {!hasFirstFrame ? <PosterBackground item={item} /> : null}
-      {status === "error" ? (
-        <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center px-8" pointerEvents="none">
+      {playerStatus === "error" ? (
+        <View
+          className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center px-8"
+          pointerEvents="none"
+        >
           <Text className="text-center text-sm font-semibold text-white">{TEXTS.shorts.playError}</Text>
         </View>
       ) : null}
@@ -310,56 +562,75 @@ function ShortPlayer({
         accessibilityRole="button"
         accessibilityLabel={TEXTS.shorts.holdToPauseA11y}
         accessibilityState={{ disabled: !shouldPlay }}
-        onPress={handlePress}
+        onPress={handleSurfacePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         className="absolute bottom-0 left-0 right-0 top-0"
       />
-      {seekFlash ? (
-        <View
-          key={seekFlash.id}
-          pointerEvents="none"
-          className={`absolute top-1/2 h-16 w-16 items-center justify-center rounded-full bg-neutral-950/60 ${seekFlash.side === "left" ? "left-8" : "right-8"}`}
-        >
-          <Text className="text-sm font-bold text-white">{seekFlash.text}</Text>
+      {seekFeedback ? <SeekFeedback key={seekFeedback.key} side={seekFeedback.side} /> : null}
+      {controlsVisible ? (
+        <View pointerEvents="box-none" className="absolute bottom-0 left-0 right-0 top-0">
+          <PlayerCenterButton
+            isPlaying={isPlaying}
+            accessibilityLabel={isPlaying ? TEXTS.shorts.pause : TEXTS.shorts.play}
+            onPress={togglePlayback}
+          />
+          <View
+            pointerEvents="none"
+            className="absolute bottom-0 left-0 right-0"
+            style={{ height: bottomScrimHeight }}
+          >
+            <FadeGradient id={`short-bottom-${item.id}`} start="0" opacity={0.92} />
+          </View>
+          <View
+            onTouchStart={() => showControls()}
+            className="absolute bottom-0 left-0 right-0 px-4"
+            style={{ paddingBottom: 6 }}
+          >
+            <Text numberOfLines={2} className="text-base font-bold text-white" style={TEXT_SHADOW}>
+              {item.title}
+            </Text>
+            <View className="mt-1.5 flex-row flex-wrap gap-1.5">
+              {badges.map((badge) => (
+                <View key={badge} className="rounded-full bg-black/50 px-2 py-0.5">
+                  <Text className="text-[11px] font-semibold text-white">{badge}</Text>
+                </View>
+              ))}
+            </View>
+            <View className="mt-3">
+              <MediaActionButtons
+                status={status}
+                favorite={favorite}
+                pendingAction={pendingAction}
+                disabled={patchMutation.isPending}
+                layout="horizontal"
+                variant="overlay"
+                onPatch={handlePatch}
+              />
+            </View>
+            {patchMutation.isError ? (
+              <Text className="mt-1 text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
+            ) : null}
+            <View className="mt-1">
+              <MediaProgressBar
+                progressPct={progressPct}
+                color="#3b82f6"
+                accessibilityLabel={TEXTS.shorts.seekBarA11y}
+                accessibilityText={`${formatClock(positionSecs)} de ${formatClock(durationSecs)}`}
+                onScrubStart={handleScrubStart}
+                onScrubMove={handleScrubMove}
+                onScrubEnd={handleScrubEnd}
+                onSeekBy={handleSeekBy}
+              />
+            </View>
+            <View className="flex-row items-center">
+              <Text className="text-xs font-medium text-white" style={TEXT_SHADOW}>
+                {formatClock(positionSecs)} / {formatClock(durationSecs)}
+              </Text>
+            </View>
+          </View>
         </View>
       ) : null}
-      <View
-        accessibilityRole="adjustable"
-        accessibilityLabel={TEXTS.shorts.seekBarA11y}
-        accessibilityValue={{
-          min: 0,
-          max: 100,
-          now: Math.round(progressPct),
-          text: `${formatClock(positionSecs)} de ${formatClock(durationSecs)}`,
-        }}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === "increment") {
-            handleSeekBy(10);
-          } else if (event.nativeEvent.actionName === "decrement") {
-            handleSeekBy(-10);
-          }
-        }}
-        onLayout={(event) => {
-          barWidthRef.current = event.nativeEvent.layout.width;
-        }}
-        className="absolute bottom-0 left-0 right-0 h-6 justify-end"
-        onStartShouldSetResponder={() => true}
-        onStartShouldSetResponderCapture={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderGrant={(event) => {
-          setScrubbing(true);
-          handleBarRespond(event);
-        }}
-        onResponderMove={handleBarRespond}
-        onResponderRelease={() => setScrubbing(false)}
-        onResponderTerminate={() => setScrubbing(false)}
-        onResponderTerminationRequest={() => false}
-      >
-        <View className="h-1 bg-white/30">
-          <View className="h-1 bg-blue-500" style={{ width: `${progressPct}%` }} />
-        </View>
-      </View>
     </View>
   );
 }
@@ -375,19 +646,7 @@ export function ShortItem({
   onScrubChange,
 }: ShortItemProps) {
   const showPlayer = isInWindow && item.available;
-  const badges: string[] = [TEXTS.shorts.title];
-  if (item.durationSecs !== null) {
-    badges.push(formatClock(item.durationSecs));
-  }
-  if (item.watchStatus !== "none") {
-    badges.push(TEXTS.watchStatus[item.watchStatus]);
-  }
-  if (item.progressPct > 0) {
-    badges.push(TEXTS.common.percentSeen(item.progressPct));
-  }
-  for (const tag of item.tags.slice(0, 2)) {
-    badges.push(tag);
-  }
+  const badges = buildBadges(item, item.watchStatus);
 
   return (
     <View style={{ height }} className="relative overflow-hidden bg-black">
@@ -401,35 +660,32 @@ export function ShortItem({
           onScrubChange={onScrubChange}
         />
       ) : (
-        <PosterBackground item={item} />
+        <>
+          <PosterBackground item={item} />
+          <View pointerEvents="none" className="absolute bottom-0 left-0 right-0 px-4 pb-7">
+            <Text numberOfLines={2} className="text-lg font-bold text-white" style={TEXT_SHADOW}>
+              {item.title}
+            </Text>
+            <View className="mt-2 flex-row flex-wrap gap-1.5">
+              {badges.map((badge) => (
+                <View key={badge} className="rounded-full bg-neutral-950/70 px-2 py-0.5">
+                  <Text className="text-[11px] font-semibold text-white">{badge}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </>
       )}
       {!item.available ? (
-        <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center" pointerEvents="none">
+        <View
+          className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center"
+          pointerEvents="none"
+        >
           <Text className="rounded-md bg-neutral-950/80 px-3 py-1.5 text-sm font-semibold text-white">
             {TEXTS.common.unavailable}
           </Text>
         </View>
       ) : null}
-      <View pointerEvents="none" className="absolute bottom-0 left-0 right-0 px-4 pb-7">
-        <Text
-          numberOfLines={2}
-          className="text-lg font-bold text-white"
-          style={{
-            textShadowColor: "rgba(0, 0, 0, 0.65)",
-            textShadowOffset: { width: 0, height: 1 },
-            textShadowRadius: 3,
-          }}
-        >
-          {item.title}
-        </Text>
-        <View className="mt-2 flex-row flex-wrap gap-1.5">
-          {badges.map((badge) => (
-            <View key={badge} className="rounded-full bg-neutral-950/70 px-2 py-0.5">
-              <Text className="text-[11px] font-semibold text-white">{badge}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
     </View>
   );
 }

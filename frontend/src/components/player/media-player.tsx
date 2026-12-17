@@ -15,6 +15,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FadeGradient } from "@/components/media/artwork";
+import {
+  MediaProgressBar,
+  PlayerCenterButton,
+  SeekFeedback,
+  SEEK_SECONDS,
+} from "@/components/player/player-controls";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
@@ -40,7 +46,6 @@ export interface MediaPlayerProps {
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
 const DOUBLE_TAP_DELAY_MS = 280;
-const SEEK_SECONDS = 10;
 const SIDE_ZONE_RATIO = 0.35;
 
 type TapZone = "left" | "center" | "right";
@@ -108,7 +113,6 @@ export function MediaPlayer({
   const pendingTapZoneRef = useRef<TapZone | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const orientationAppliedRef = useRef(false);
-  const progressBarWidthRef = useRef(0);
   const isScrubbingRef = useRef(false);
 
   const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
@@ -140,7 +144,6 @@ export function MediaPlayer({
     return isPositiveFinite(duration) ? duration : 0;
   });
   const [seekFeedback, setSeekFeedback] = useState<{ side: SeekSide; key: number } | null>(null);
-  const [isScrubbing, setIsScrubbing] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
 
   useEffect(() => {
@@ -335,18 +338,21 @@ export function MediaPlayer({
     putMutation.mutate({ positionSecs, durationSecs });
   };
 
-  const seekToLocation = (locationX: number) => {
-    const width = progressBarWidthRef.current;
+  const seekToFraction = (fraction: number) => {
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
-    if (!(width > 0) || !isPositiveFinite(duration)) {
+    if (!isPositiveFinite(duration)) {
       return;
     }
-    const fraction = Math.min(Math.max(locationX / width, 0), 1);
-    const target = fraction * duration;
+    const target = Math.min(Math.max(fraction, 0), 1) * duration;
     player.currentTime = target;
     lastPositionRef.current = target;
     setCurrentTime(target);
     clearControlsTimer();
+  };
+
+  const handleScrubStart = (fraction: number) => {
+    isScrubbingRef.current = true;
+    seekToFraction(fraction);
   };
 
   const handleScrubEnd = () => {
@@ -354,7 +360,6 @@ export function MediaPlayer({
       return;
     }
     isScrubbingRef.current = false;
-    setIsScrubbing(false);
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
     if (isPositiveFinite(duration)) {
       reportPosition(lastPositionRef.current, duration, true);
@@ -575,25 +580,7 @@ export function MediaPlayer({
         onPress={handleSurfacePress}
         className="absolute bottom-0 left-0 right-0 top-0"
       />
-      {seekFeedback ? (
-        <View
-          key={seekFeedback.key}
-          pointerEvents="none"
-          className={`absolute top-1/2 items-center gap-1 ${
-            seekFeedback.side === "left" ? "left-10" : "right-10"
-          }`}
-          style={{ marginTop: -32 }}
-        >
-          <View className="h-14 w-14 items-center justify-center rounded-full bg-black/50">
-            <Icon
-              name={seekFeedback.side === "left" ? "rotate-ccw" : "rotate-cw"}
-              size={30}
-              color="#ffffff"
-            />
-          </View>
-          <Text className="text-xs font-semibold text-white">{SEEK_SECONDS} s</Text>
-        </View>
-      ) : null}
+      {seekFeedback ? <SeekFeedback key={seekFeedback.key} side={seekFeedback.side} /> : null}
       {controlsVisible ? (
         <View pointerEvents="box-none" className="absolute bottom-0 left-0 right-0 top-0">
           <View
@@ -647,21 +634,11 @@ export function MediaPlayer({
               <Icon name="screen-rotation" size={26} color="#ffffff" />
             </Pressable>
           </View>
-          <View
-            pointerEvents="box-none"
-            className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center"
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={isPlaying ? TEXTS.player.pause : TEXTS.player.play}
-              onPress={togglePlayback}
-              className="h-20 w-20 items-center justify-center rounded-full bg-black/45 active:bg-black/65"
-            >
-              <View style={isPlaying ? undefined : { marginLeft: 3 }}>
-                <Icon name={isPlaying ? "pause" : "play"} size={42} color="#ffffff" />
-              </View>
-            </Pressable>
-          </View>
+          <PlayerCenterButton
+            isPlaying={isPlaying}
+            accessibilityLabel={isPlaying ? TEXTS.player.pause : TEXTS.player.play}
+            onPress={togglePlayback}
+          />
           <View
             pointerEvents="none"
             className="absolute bottom-0 left-0 right-0"
@@ -683,57 +660,16 @@ export function MediaPlayer({
                 {overlay}
               </View>
             ) : null}
-            <View
-              accessibilityRole="adjustable"
+            <MediaProgressBar
+              progressPct={playedPct}
+              color="#3b82f6"
               accessibilityLabel={TEXTS.player.seekBar}
-              accessibilityValue={{
-                min: 0,
-                max: 100,
-                now: Math.round(playedPct),
-                text: `${formatClock(currentTime)} de ${formatClock(durationSecs)}`,
-              }}
-              onAccessibilityAction={(event) => {
-                const action = event.nativeEvent.actionName;
-                if (action === "increment") {
-                  seekBy(SEEK_SECONDS, "right");
-                } else if (action === "decrement") {
-                  seekBy(-SEEK_SECONDS, "left");
-                }
-              }}
-              onLayout={(event) => {
-                progressBarWidthRef.current = event.nativeEvent.layout.width;
-              }}
-              className="h-6 justify-center"
-              onStartShouldSetResponder={() => true}
-              onStartShouldSetResponderCapture={() => true}
-              onMoveShouldSetResponder={() => true}
-              onResponderGrant={(event) => {
-                isScrubbingRef.current = true;
-                setIsScrubbing(true);
-                seekToLocation(event.nativeEvent.locationX);
-              }}
-              onResponderMove={(event) => seekToLocation(event.nativeEvent.locationX)}
-              onResponderRelease={handleScrubEnd}
-              onResponderTerminate={handleScrubEnd}
-              onResponderTerminationRequest={() => false}
-            >
-              <View
-                className="w-full overflow-hidden rounded-full bg-white/30"
-                style={{ height: isScrubbing ? 5 : 3 }}
-              >
-                <View
-                  className="h-full rounded-full bg-blue-500"
-                  style={{ width: `${playedPct}%` }}
-                />
-              </View>
-              {isScrubbing ? (
-                <View
-                  pointerEvents="none"
-                  className="absolute h-3.5 w-3.5 rounded-full bg-blue-500"
-                  style={{ left: `${playedPct}%`, marginLeft: -7, top: 5 }}
-                />
-              ) : null}
-            </View>
+              accessibilityText={`${formatClock(currentTime)} de ${formatClock(durationSecs)}`}
+              onScrubStart={handleScrubStart}
+              onScrubMove={seekToFraction}
+              onScrubEnd={handleScrubEnd}
+              onSeekBy={(delta) => seekBy(delta, delta < 0 ? "left" : "right")}
+            />
             <View className="mt-0.5 flex-row items-center">
               <Text
                 className="text-xs font-medium text-white"
