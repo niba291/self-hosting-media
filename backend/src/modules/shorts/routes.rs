@@ -8,8 +8,7 @@ use crate::state::AppState;
 use super::models::ShortsResponse;
 use crate::modules::media::shared::{
     MEDIA_COLUMNS, MEDIA_FROM, MediaRow, apply_exclude_container_ids, bad_request,
-    expand_excluded_container_ids, load_tags_for, parse_excluded_container_id,
-    push_excluded_container_id,
+    expand_excluded_container_ids, load_tags_for, parse_excluded_container_ids,
 };
 
 const DEFAULT_PAGE: i64 = 1;
@@ -99,7 +98,7 @@ fn parse_query(params: &[(String, String)]) -> Result<ShortsQuery, AppError> {
         page: DEFAULT_PAGE,
         page_size: DEFAULT_PAGE_SIZE,
         seed: None,
-        exclude_container_ids: Vec::new(),
+        exclude_container_ids: parse_excluded_container_ids(params)?,
     };
 
     for (key, value) in params {
@@ -127,10 +126,6 @@ fn parse_query(params: &[(String, String)]) -> Result<ShortsQuery, AppError> {
                 } else {
                     Some(trimmed.to_string())
                 };
-            }
-            "excludeContainerIds" => {
-                let id = parse_excluded_container_id(value)?;
-                push_excluded_container_id(&mut query.exclude_container_ids, id);
             }
             _ => {}
         }

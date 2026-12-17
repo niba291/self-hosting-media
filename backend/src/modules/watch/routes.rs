@@ -11,7 +11,7 @@ use super::models::{ContinueItem, ContinueResponse, WatchStateBody};
 use super::store::{self, WatchRow};
 use crate::modules::media::shared::{
     MediaRow, bad_request, expand_excluded_container_ids, iso8601_utc, load_tags_for, not_found,
-    parse_excluded_container_id, parse_id, push_excluded_container_id,
+    parse_excluded_container_ids, parse_id,
 };
 
 const DEFAULT_LIMIT: i64 = 20;
@@ -203,31 +203,23 @@ fn derive_put_status(
 
 fn parse_continue_query(params: &[(String, String)]) -> Result<(i64, Vec<i64>), AppError> {
     let mut limit = DEFAULT_LIMIT;
-    let mut exclude_container_ids = Vec::new();
 
     for (key, value) in params {
-        match key.as_str() {
-            "limit" => {
-                let parsed = value
-                    .trim()
-                    .parse::<i64>()
-                    .map_err(|_| bad_request(format!("invalid number for limit: {value:?}")))?;
-                if !(1..=MAX_LIMIT).contains(&parsed) {
-                    return Err(bad_request(format!(
-                        "limit must be between 1 and {MAX_LIMIT}"
-                    )));
-                }
-                limit = parsed;
+        if key == "limit" {
+            let parsed = value
+                .trim()
+                .parse::<i64>()
+                .map_err(|_| bad_request(format!("invalid number for limit: {value:?}")))?;
+            if !(1..=MAX_LIMIT).contains(&parsed) {
+                return Err(bad_request(format!(
+                    "limit must be between 1 and {MAX_LIMIT}"
+                )));
             }
-            "excludeContainerIds" => {
-                let id = parse_excluded_container_id(value)?;
-                push_excluded_container_id(&mut exclude_container_ids, id);
-            }
-            _ => {}
+            limit = parsed;
         }
     }
 
-    Ok((limit, exclude_container_ids))
+    Ok((limit, parse_excluded_container_ids(params)?))
 }
 
 fn required_number(object: &serde_json::Map<String, Value>, name: &str) -> Result<f64, AppError> {
