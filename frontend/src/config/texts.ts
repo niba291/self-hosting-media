@@ -65,7 +65,11 @@ export const TEXTS = {
     subtitle: "Revisá la conexión con el servidor y dispará escaneos de la biblioteca.",
     serverSection: "Servidor",
     backendUrlLabel: "URL del backend",
-    backendUrlHint: "Se cambia definiendo EXPO_PUBLIC_API_URL antes de compilar o iniciar la app.",
+    backendUrlHint:
+      "Se guarda en este dispositivo y se aplica a todas las consultas. Si no la cambiás, usa EXPO_PUBLIC_API_URL.",
+    backendUrlSave: "Guardar",
+    backendUrlReset: "Restaurar predeterminada",
+    backendUrlInvalid: "Ingresá una URL válida, por ejemplo http://192.168.1.71:8081.",
     serverStatusSection: "Estado del servidor",
     checkingServer: "Consultando el servidor…",
     serverUnreachable: (url: string, detail: string) =>

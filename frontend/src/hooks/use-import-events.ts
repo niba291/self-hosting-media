@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { API_URL } from "@/config/env";
+import { useAppPreferences } from "@/context/app-preferences";
 
 const RECONNECT_DELAY_MS = 3000;
 
 export function useImportEvents() {
   const queryClient = useQueryClient();
+  const { serverUrl } = useAppPreferences();
 
   useEffect(() => {
     let mounted = true;
@@ -63,7 +64,7 @@ export function useImportEvents() {
       request = xhr;
       processedLength = 0;
       pending = "";
-      xhr.open("GET", `${API_URL}/api/events`, true);
+      xhr.open("GET", `${serverUrl}/api/events`, true);
       xhr.setRequestHeader("Accept", "text/event-stream");
       xhr.onprogress = handleProgress;
       xhr.onerror = scheduleReconnect;
@@ -85,5 +86,5 @@ export function useImportEvents() {
       request?.abort();
       request = null;
     };
-  }, [queryClient]);
+  }, [queryClient, serverUrl]);
 }

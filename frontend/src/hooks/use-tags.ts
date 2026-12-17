@@ -4,9 +4,9 @@ import { useAppPreferences } from "@/context/app-preferences";
 import { listTags } from "@/utils/api";
 
 export function useTags() {
-  const { excludedContainerIds } = useAppPreferences();
+  const { excludedContainerIds, serverUrl } = useAppPreferences();
   const query = useQuery({
-    queryKey: ["tags", excludedContainerIds],
+    queryKey: ["tags", serverUrl, excludedContainerIds],
     queryFn: () => listTags({ excludeContainerIds: excludedContainerIds }),
   });
 

@@ -1,4 +1,4 @@
-import { API_URL } from "@/config/env";
+import { getApiUrl } from "@/config/env";
 import { TEXTS } from "@/config/texts";
 
 export type WatchStatus = "none" | "watching" | "watched" | "dropped";
@@ -238,7 +238,7 @@ async function request<T>(path: string, config: RequestConfig = {}): Promise<T> 
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(config.body);
     }
-    const response = await fetch(`${API_URL}${path}`, init);
+    const response = await fetch(`${getApiUrl()}${path}`, init);
     if (!response.ok) {
       throw await toApiError(response);
     }
@@ -367,17 +367,18 @@ export function absoluteMediaUrl(url: string | null | undefined): string | null 
   if (url.startsWith("http://") || url.startsWith("https://")) {
     return url;
   }
-  return url.startsWith("/") ? `${API_URL}${url}` : `${API_URL}/${url}`;
+  const base = getApiUrl();
+  return url.startsWith("/") ? `${base}${url}` : `${base}/${url}`;
 }
 
 export function mediaThumbnailUrl(id: number): string {
-  return `${API_URL}/api/media/${id}/thumbnail`;
+  return `${getApiUrl()}/api/media/${id}/thumbnail`;
 }
 
 export function mediaBannerUrl(id: number): string {
-  return `${API_URL}/api/media/${id}/banner`;
+  return `${getApiUrl()}/api/media/${id}/banner`;
 }
 
 export function mediaStreamUrl(id: number): string {
-  return `${API_URL}/api/media/${id}/stream`;
+  return `${getApiUrl()}/api/media/${id}/stream`;
 }

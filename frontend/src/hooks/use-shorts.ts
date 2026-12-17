@@ -17,10 +17,10 @@ export type ReportShortProgress = (
 
 export function useShorts(params: UseShortsParams = {}) {
   const seed = params.seed;
-  const { excludedContainerIds } = useAppPreferences();
+  const { excludedContainerIds, serverUrl } = useAppPreferences();
 
   const query = useInfiniteQuery({
-    queryKey: ["shorts", seed ?? "", excludedContainerIds],
+    queryKey: ["shorts", serverUrl, seed ?? "", excludedContainerIds],
     queryFn: ({ pageParam }) =>
       listShorts({
         seed,

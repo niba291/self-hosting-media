@@ -25,9 +25,9 @@ export interface MediaFilters {
 }
 
 export function useMediaList(filters: MediaFilters, enabled = true) {
-  const { excludedContainerIds } = useAppPreferences();
+  const { excludedContainerIds, serverUrl } = useAppPreferences();
   const query = useInfiniteQuery({
-    queryKey: ["media", filters, excludedContainerIds],
+    queryKey: ["media", serverUrl, filters, excludedContainerIds],
     queryFn: ({ pageParam }) =>
       listMedia({
         ...filters,
@@ -54,9 +54,9 @@ export interface LibraryFilters {
 
 /** Top-level library entities only (posters of movies/series/shorts/videos). */
 export function useLibraryList(filters: LibraryFilters, enabled = true) {
-  const { excludedContainerIds } = useAppPreferences();
+  const { excludedContainerIds, serverUrl } = useAppPreferences();
   const query = useInfiniteQuery({
-    queryKey: ["library", filters, excludedContainerIds],
+    queryKey: ["library", serverUrl, filters, excludedContainerIds],
     queryFn: ({ pageParam }) =>
       listLibrary({
         ...filters,
@@ -77,16 +77,17 @@ export function useLibraryList(filters: LibraryFilters, enabled = true) {
 }
 
 export function useLibraryContainers() {
+  const { serverUrl } = useAppPreferences();
   return useQuery({
-    queryKey: ["library", "containers"],
+    queryKey: ["library", "containers", serverUrl],
     queryFn: () => listLibraryContainers(),
   });
 }
 
 export function useContinueWatching() {
-  const { excludedContainerIds } = useAppPreferences();
+  const { excludedContainerIds, serverUrl } = useAppPreferences();
   const query = useQuery({
-    queryKey: ["continue-watching", excludedContainerIds],
+    queryKey: ["continue-watching", serverUrl, excludedContainerIds],
     queryFn: async (): Promise<ContinueWatchingResponse> => {
       try {
         return await continueWatching({
@@ -109,8 +110,9 @@ export function useContinueWatching() {
 }
 
 export function useMediaDetail(id: number | null) {
+  const { serverUrl } = useAppPreferences();
   return useQuery({
-    queryKey: ["media", "detail", id],
+    queryKey: ["media", "detail", serverUrl, id],
     queryFn: () => {
       if (id === null) {
         throw new ApiError(TEXTS.api.invalidMediaId, "invalid_id", 0);
@@ -123,8 +125,9 @@ export function useMediaDetail(id: number | null) {
 
 /** Entity detail with seasons grouped (series) — same payload as media detail. */
 export function useLibraryDetail(id: number | null) {
+  const { serverUrl } = useAppPreferences();
   return useQuery({
-    queryKey: ["library", "detail", id],
+    queryKey: ["library", "detail", serverUrl, id],
     queryFn: () => {
       if (id === null) {
         throw new ApiError(TEXTS.api.invalidMediaId, "invalid_id", 0);
