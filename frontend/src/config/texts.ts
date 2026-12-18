@@ -44,10 +44,15 @@ export const TEXTS = {
   },
   favorites: {
     title: "Favoritos",
+    tabVideos: "Videos",
+    tabCollections: "Colecciones",
     listTitle: "Tus favoritos",
+    collectionsListTitle: "Tus colecciones",
     searchPlaceholder: "Buscar favoritos...",
     emptyTitle: "Todavía no tenés favoritos",
-    emptyDescription: "Marcá videos o series con el corazón para verlos acá.",
+    emptyDescription: "Marcá videos con el corazón para verlos acá.",
+    emptyCollectionsTitle: "Todavía no tenés colecciones favoritas",
+    emptyCollectionsDescription: "Marcá series o colecciones con el corazón para verlas acá.",
   },
   continueWatching: {
     title: "Continuar viendo",
