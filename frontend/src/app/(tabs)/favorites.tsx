@@ -121,7 +121,7 @@ export default function FavoritesScreen() {
         gap={GRID_GAP}
         paddingHorizontal={GRID_PADDING}
         renderItem={(item) => (
-          <PosterCard item={item} width={cardWidth} onPress={() => openMedia(item)} />
+          <PosterCard item={item} width={cardWidth} favorite onPress={() => openMedia(item)} />
         )}
         header={header}
         empty={emptyComponent}

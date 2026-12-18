@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
+import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import type { MediaSummary } from "@/utils/api";
 import { formatDuration } from "@/utils/format";
@@ -10,6 +11,7 @@ export interface PosterCardProps {
   width: number;
   onPress?: () => void;
   showEpisodeCount?: boolean;
+  favorite?: boolean;
 }
 
 export function PosterCard({
@@ -17,6 +19,7 @@ export function PosterCard({
   width,
   onPress,
   showEpisodeCount = false,
+  favorite = item.favorite,
 }: PosterCardProps) {
   const progress = Math.min(100, Math.max(0, item.progressPct));
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
@@ -48,9 +51,21 @@ export function PosterCard({
           {item.title}
         </Text>
 
-        {watchLabel ? (
-          <View className="absolute right-4 top-4 rounded-md bg-blue-600/90 px-1.5 py-0.5">
-            <Text className="text-[10px] font-semibold text-white">{watchLabel}</Text>
+        {watchLabel || favorite ? (
+          <View className="absolute right-4 top-4 items-end gap-1">
+            {favorite ? (
+              <View
+                accessibilityLabel={TEXTS.detail.favoriteAdd}
+                className="h-6 w-6 items-center justify-center rounded-full bg-neutral-950/70"
+              >
+                <Icon name="heart" size={14} color="#f87171" />
+              </View>
+            ) : null}
+            {watchLabel ? (
+              <View className="rounded-md bg-blue-600/90 px-1.5 py-0.5">
+                <Text className="text-[10px] font-semibold text-white">{watchLabel}</Text>
+              </View>
+            ) : null}
           </View>
         ) : null}
 

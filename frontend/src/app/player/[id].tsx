@@ -20,7 +20,7 @@ import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import { useLibraryDetail } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
-import type { MediaSummary, WatchState, WatchStatePatch } from "@/utils/api";
+import type { MediaSummary, WatchState, WatchStatePatch, WatchStatus } from "@/utils/api";
 import { errorMessage } from "@/utils/errors";
 import { formatDuration, formatYear } from "@/utils/format";
 import { containerHref, parseMediaId } from "@/utils/media";
@@ -84,24 +84,41 @@ function PlayerPage({
 }: PlayerPageProps) {
   const patchMutation = usePatchWatchState(item.id);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [statusOverride, setStatusOverride] = useState<{ watchStatus: WatchStatus; value: WatchStatus } | null>(
+    null,
+  );
+  const [favoriteOverride, setFavoriteOverride] = useState<{ favorite: boolean; value: boolean } | null>(null);
+  const status =
+    statusOverride && statusOverride.watchStatus === item.watchStatus
+      ? statusOverride.value
+      : item.watchStatus;
+  const baseFavorite = Boolean(item.favorite);
+  const favorite = favoriteOverride && favoriteOverride.favorite === baseFavorite ? favoriteOverride.value : baseFavorite;
 
   const watchState: WatchState = {
-    status: item.watchStatus,
+    status,
     positionSecs: item.durationSecs && item.progressPct > 0 ? item.durationSecs * (item.progressPct / 100) : 0,
     durationSecs: item.durationSecs,
-    favorite: item.favorite,
+    favorite,
     updatedAt: "",
   };
 
   const handlePatch = (action: string, body: WatchStatePatch) => {
     setPendingAction(action);
+    if (body.status !== undefined) {
+      setStatusOverride({ watchStatus: item.watchStatus, value: body.status });
+    }
+    if (body.favorite !== undefined) {
+      setFavoriteOverride({ favorite: baseFavorite, value: body.favorite });
+    }
     patchMutation.mutate(body, {
+      onError: () => {
+        setStatusOverride(null);
+        setFavoriteOverride(null);
+      },
       onSettled: () => setPendingAction(null),
     });
   };
-
-  const status = item.watchStatus;
-  const favorite = item.favorite;
   const metaParts = [
     item.year !== null ? formatYear(item.year) : null,
     item.durationSecs !== null ? formatDuration(item.durationSecs) : null,
@@ -224,10 +241,15 @@ function PlayerContent({ numericId }: PlayerContentProps) {
       return [];
     }
     const parent = parentQuery.data;
-    if (detail.parentId !== null && parent && parent.episodes.length > 0) {
-      return parent.episodes;
-    }
-    return [detail];
+    const base =
+      detail.parentId !== null && parent && parent.episodes.length > 0 ? parent.episodes : [detail];
+    const favorite = detail.watchState?.favorite ?? detail.favorite;
+    const status = detail.watchState?.status ?? detail.watchStatus;
+    return base.map((item) =>
+      item.id === detail.id
+        ? { ...item, favorite: Boolean(favorite), watchStatus: status }
+        : item,
+    );
   }, [detail, parentQuery.data]);
 
   const initialIndex = useMemo(() => {
