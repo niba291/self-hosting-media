@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -68,15 +68,31 @@ export default function FavoritesScreen() {
       : { favorite: true, includeContainers: false },
   );
 
-  const openMedia = (item: MediaSummary) => {
-    router.push(
-      mediaHref(item, {
-        source: "favorites",
-        tag,
-        q: hasQuery ? debouncedQuery : undefined,
-      }),
-    );
-  };
+  const openMedia = useCallback(
+    (item: MediaSummary) => {
+      router.push(
+        mediaHref(item, {
+          source: "favorites",
+          tag,
+          q: hasQuery ? debouncedQuery : undefined,
+        }),
+      );
+    },
+    [router, tag, hasQuery, debouncedQuery],
+  );
+
+  const renderItem = useCallback(
+    (item: MediaSummary) => (
+      <PosterCard
+        item={item}
+        width={cardWidth}
+        favorite
+        showEpisodeCount={isCollectionsTab}
+        onPress={openMedia}
+      />
+    ),
+    [cardWidth, isCollectionsTab, openMedia],
+  );
 
   const clearFilters = () => {
     setTag(undefined);
@@ -169,16 +185,7 @@ export default function FavoritesScreen() {
         cardWidth={cardWidth}
         gap={GRID_GAP}
         paddingHorizontal={GRID_PADDING}
-        renderItem={(item) => (
-          <PosterCard
-            key={item.id}
-            item={item}
-            width={cardWidth}
-            favorite
-            showEpisodeCount={isCollectionsTab}
-            onPress={() => openMedia(item)}
-          />
-        )}
+        renderItem={renderItem}
         header={header}
         empty={emptyComponent}
         hasNextPage={mediaQuery.hasNextPage}

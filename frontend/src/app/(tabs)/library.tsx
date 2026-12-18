@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Text,
@@ -72,9 +72,19 @@ export default function LibraryScreen() {
 
   const handleRefresh = () => Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
 
-  const openMedia = (item: MediaSummary) => {
-    router.push(mediaHref(item));
-  };
+  const openMedia = useCallback(
+    (item: MediaSummary) => {
+      router.push(mediaHref(item));
+    },
+    [router],
+  );
+
+  const renderItem = useCallback(
+    (item: MediaSummary) => (
+      <SeriesCard item={item} width={cardWidth} onPress={openMedia} />
+    ),
+    [cardWidth, openMedia],
+  );
 
   const clearFilters = () => {
     setTag(undefined);
@@ -152,13 +162,7 @@ export default function LibraryScreen() {
         cardWidth={cardWidth}
         gap={GRID_GAP}
         paddingHorizontal={GRID_PADDING}
-        renderItem={(item) => (
-          <SeriesCard
-            item={item}
-            width={cardWidth}
-            onPress={() => openMedia(item)}
-          />
-        )}
+        renderItem={renderItem}
         header={header}
         empty={emptyComponent}
         hasNextPage={mediaQuery.hasNextPage}

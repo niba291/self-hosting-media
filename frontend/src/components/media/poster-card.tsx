@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { TEXTS } from "@/config/texts";
@@ -8,12 +9,12 @@ import { posterUri } from "@/utils/media";
 export interface PosterCardProps {
   item: MediaSummary;
   width: number;
-  onPress?: () => void;
+  onPress?: (item: MediaSummary) => void;
   showEpisodeCount?: boolean;
   favorite?: boolean;
 }
 
-export function PosterCard({
+export const PosterCard = memo(function PosterCard({
   item,
   width,
   onPress,
@@ -33,7 +34,7 @@ export function PosterCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={item.title}
-      onPress={onPress}
+      onPress={onPress ? () => onPress(item) : undefined}
       className="active:opacity-80"
       style={{ width }}
     >
@@ -82,4 +83,4 @@ export function PosterCard({
       </View>
     </Pressable>
   );
-}
+});

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { TEXTS } from "@/config/texts";
@@ -11,7 +12,10 @@ export interface ContinueWatchingRowProps {
   onPressItem?: (mediaId: number) => void;
 }
 
-export function ContinueWatchingRow({ items, onPressItem }: ContinueWatchingRowProps) {
+export const ContinueWatchingRow = memo(function ContinueWatchingRow({
+  items,
+  onPressItem,
+}: ContinueWatchingRowProps) {
   return (
     <View className="gap-2">
       <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
@@ -27,14 +31,17 @@ export function ContinueWatchingRow({ items, onPressItem }: ContinueWatchingRowP
       />
     </View>
   );
-}
+});
 
 interface ContinueWatchingCardProps {
   item: ContinueWatchingItem;
   onPress?: (mediaId: number) => void;
 }
 
-function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
+const ContinueWatchingCard = memo(function ContinueWatchingCard({
+  item,
+  onPress,
+}: ContinueWatchingCardProps) {
   const progress = Math.min(100, Math.max(0, item.progressPct));
 
   return (
@@ -66,4 +73,4 @@ function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
       </View>
     </Pressable>
   );
-}
+});

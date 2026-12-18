@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { TEXTS } from "@/config/texts";
@@ -8,10 +9,10 @@ import { bannerUri, posterUri } from "@/utils/media";
 export interface SeriesCardProps {
   item: MediaSummary;
   width: number;
-  onPress?: () => void;
+  onPress?: (item: MediaSummary) => void;
 }
 
-export function SeriesCard({ item, width, onPress }: SeriesCardProps) {
+export const SeriesCard = memo(function SeriesCard({ item, width, onPress }: SeriesCardProps) {
   const progress = Math.min(100, Math.max(0, item.progressPct));
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
 
@@ -19,7 +20,7 @@ export function SeriesCard({ item, width, onPress }: SeriesCardProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={item.title}
-      onPress={onPress}
+      onPress={onPress ? () => onPress(item) : undefined}
       className="overflow-hidden rounded-2xl border border-neutral-200 bg-white active:opacity-90 dark:border-neutral-800 dark:bg-neutral-900"
       style={{ width }}
     >
@@ -95,4 +96,4 @@ export function SeriesCard({ item, width, onPress }: SeriesCardProps) {
       </View>
     </Pressable>
   );
-}
+});

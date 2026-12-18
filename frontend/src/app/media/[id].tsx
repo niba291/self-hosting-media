@@ -1,7 +1,7 @@
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { useColorScheme } from "nativewind";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { DetailBanner } from "@/components/media/detail-banner";
@@ -57,9 +57,12 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
     router.replace("/");
   };
 
-  const openItem = (item: MediaSummary) => {
-    router.push(mediaHref(item));
-  };
+  const openItem = useCallback(
+    (item: MediaSummary) => {
+      router.push(mediaHref(item));
+    },
+    [router],
+  );
 
   const header = (
     <Pressable
@@ -364,7 +367,7 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
                             key={item.id}
                             item={item}
                             width={containerCardWidth}
-                            onPress={() => openItem(item)}
+                            onPress={openItem}
                           />
                         ))}
                       </View>
@@ -373,7 +376,7 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
                 ) : (
                   <View className="gap-3">
                     {childVideos.map((episode) => (
-                      <EpisodeRow key={episode.id} episode={episode} onPress={() => openItem(episode)} />
+                      <EpisodeRow key={episode.id} episode={episode} onPress={openItem} />
                     ))}
                   </View>
                 )}

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage } from "@/components/media/artwork";
 import { Icon } from "@/components/ui/icon";
@@ -8,10 +9,10 @@ import { episodeLabel, posterUri } from "@/utils/media";
 
 export interface EpisodeRowProps {
   episode: MediaSummary;
-  onPress: () => void;
+  onPress?: (episode: MediaSummary) => void;
 }
 
-export function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
+export const EpisodeRow = memo(function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
   const progress = Math.min(100, Math.max(0, episode.progressPct));
   const numberLabel = episodeLabel(episode);
 
@@ -19,7 +20,7 @@ export function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${numberLabel}: ${episode.title}`}
-      onPress={onPress}
+      onPress={onPress ? () => onPress(episode) : undefined}
       className="flex-row items-center gap-3 rounded-xl border border-neutral-200 bg-white p-2 active:opacity-80 dark:border-neutral-800 dark:bg-neutral-900"
     >
       <ArtworkImage
@@ -65,4 +66,4 @@ export function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
       <Icon name="chevron-right" size={20} color="#a3a3a3" />
     </Pressable>
   );
-}
+});

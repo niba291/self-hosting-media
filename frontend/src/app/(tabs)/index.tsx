@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -48,19 +48,32 @@ export default function HomeScreen() {
   const tagsQuery = useTags();
   const continueQuery = useContinueWatching();
 
-  const openMedia = (item: MediaSummary) => {
-    router.push(
-      mediaHref(item, {
-        source: "home",
-        tag,
-        q: hasQuery ? debouncedQuery : undefined,
-      }),
-    );
-  };
+  const openMedia = useCallback(
+    (item: MediaSummary) => {
+      router.push(
+        mediaHref(item, {
+          source: "home",
+          tag,
+          q: hasQuery ? debouncedQuery : undefined,
+        }),
+      );
+    },
+    [router, tag, hasQuery, debouncedQuery],
+  );
 
-  const openPlayer = (id: number) => {
-    router.push(playerHref(id, { source: "continue" }));
-  };
+  const openPlayer = useCallback(
+    (id: number) => {
+      router.push(playerHref(id, { source: "continue" }));
+    },
+    [router],
+  );
+
+  const renderItem = useCallback(
+    (item: MediaSummary) => (
+      <PosterCard item={item} width={cardWidth} onPress={openMedia} />
+    ),
+    [cardWidth, openMedia],
+  );
 
   const clearFilters = () => {
     setTag(undefined);
@@ -138,9 +151,7 @@ export default function HomeScreen() {
         cardWidth={cardWidth}
         gap={GRID_GAP}
         paddingHorizontal={GRID_PADDING}
-        renderItem={(item) => (
-          <PosterCard item={item} width={cardWidth} onPress={() => openMedia(item)} />
-        )}
+        renderItem={renderItem}
         header={header}
         empty={emptyComponent}
         hasNextPage={mediaQuery.hasNextPage}
