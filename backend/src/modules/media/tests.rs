@@ -668,6 +668,7 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert_eq!(body["tags"], json!(["drama", "fantasy"]));
     assert_eq!(body["progressPct"], 25.0);
     assert_eq!(body["watchStatus"], "watching");
+    assert_eq!(body["favorite"], true);
     assert_eq!(body["watchState"]["positionSecs"], 50.0);
     assert_eq!(body["watchState"]["durationSecs"], 200.0);
     assert_eq!(body["watchState"]["status"], "watching");

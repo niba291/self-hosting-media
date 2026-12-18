@@ -53,14 +53,6 @@ export function PosterCard({
 
         {watchLabel || favorite ? (
           <View className="absolute right-4 top-4 items-end gap-1">
-            {favorite ? (
-              <View
-                accessibilityLabel={TEXTS.detail.favoriteAdd}
-                className="h-6 w-6 items-center justify-center rounded-full bg-neutral-950/70"
-              >
-                <Icon name="heart" size={14} color="#f87171" />
-              </View>
-            ) : null}
             {watchLabel ? (
               <View className="rounded-md bg-blue-600/90 px-1.5 py-0.5">
                 <Text className="text-[10px] font-semibold text-white">{watchLabel}</Text>
