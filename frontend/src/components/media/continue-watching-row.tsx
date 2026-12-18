@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useCallback } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { TEXTS } from "@/config/texts";
@@ -6,6 +6,8 @@ import type { ContinueWatchingItem } from "@/utils/api";
 import { posterUri } from "@/utils/media";
 
 const CARD_WIDTH = 168;
+
+const keyExtractor = (item: ContinueWatchingItem) => String(item.media.id);
 
 export interface ContinueWatchingRowProps {
   items: ContinueWatchingItem[];
@@ -16,6 +18,13 @@ export const ContinueWatchingRow = memo(function ContinueWatchingRow({
   items,
   onPressItem,
 }: ContinueWatchingRowProps) {
+  const renderItem = useCallback(
+    ({ item }: { item: ContinueWatchingItem }) => (
+      <ContinueWatchingCard item={item} onPress={onPressItem} />
+    ),
+    [onPressItem],
+  );
+
   return (
     <View className="gap-2">
       <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
@@ -24,10 +33,13 @@ export const ContinueWatchingRow = memo(function ContinueWatchingRow({
       <FlatList
         horizontal
         data={items}
-        keyExtractor={(item) => String(item.media.id)}
+        keyExtractor={keyExtractor}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 12 }}
-        renderItem={({ item }) => <ContinueWatchingCard item={item} onPress={onPressItem} />}
+        renderItem={renderItem}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={5}
       />
     </View>
   );

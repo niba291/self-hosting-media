@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useCallback, useState, type ReactElement } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, View } from "react-native";
 import type { MediaSummary } from "@/utils/api";
 
@@ -16,6 +16,8 @@ interface MediaGridProps {
   fetchNextPage: () => unknown;
   onRefresh: () => Promise<unknown>;
 }
+
+const keyExtractor = (item: MediaSummary) => String(item.id);
 
 export function MediaGrid({
   items,
@@ -42,11 +44,16 @@ export function MediaGrid({
     }
   };
 
-  const handleEndReached = () => {
+  const handleEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
       void fetchNextPage();
     }
-  };
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const renderFlatItem = useCallback(
+    ({ item }: { item: MediaSummary }) => renderItem(item),
+    [renderItem],
+  );
 
   const footerComponent = isFetchingNextPage ? (
     <View className="items-center py-4">
@@ -58,9 +65,12 @@ export function MediaGrid({
     <FlatList
       key={`grid-${columns}`}
       data={items}
-      keyExtractor={(item) => String(item.id)}
+      keyExtractor={keyExtractor}
       numColumns={columns}
-      renderItem={({ item }) => renderItem(item)}
+      renderItem={renderFlatItem}
+      initialNumToRender={columns * 3}
+      maxToRenderPerBatch={columns * 2}
+      windowSize={5}
       columnWrapperStyle={{ gap }}
       contentContainerStyle={{ paddingHorizontal, paddingBottom: 120, gap }}
       ListHeaderComponent={header ?? undefined}
