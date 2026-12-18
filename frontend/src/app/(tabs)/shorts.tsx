@@ -125,6 +125,16 @@ export default function ShortsScreen() {
     [items.length],
   );
 
+  const goToIndex = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= items.length) {
+        return;
+      }
+      listRef.current?.scrollToIndex({ index, animated: true });
+    },
+    [items.length],
+  );
+
   const onViewableItemsChanged = useCallback(
     (info: { viewableItems: ViewableToken[]; changed: ViewableToken[] }) => {
       const visible = info.viewableItems.find(
@@ -161,9 +171,14 @@ export default function ShortsScreen() {
         onReportProgress={reportProgress}
         onEnded={handleShortEnded}
         onScrubChange={handleScrubChange}
+        onPrev={currentIndex > 0 ? () => goToIndex(currentIndex - 1) : undefined}
+        onNext={currentIndex < items.length - 1 ? () => goToIndex(currentIndex + 1) : undefined}
+        canGoPrev={currentIndex > 0}
+        canGoNext={currentIndex < items.length - 1}
+        sequenceLength={items.length}
       />
     ),
-    [currentIndex, handleScrubChange, handleShortEnded, isFocused, pageHeight, reportProgress],
+    [currentIndex, goToIndex, handleScrubChange, handleShortEnded, isFocused, items.length, pageHeight, reportProgress],
   );
 
   const keyExtractor = useCallback((item: MediaSummary) => String(item.id), []);

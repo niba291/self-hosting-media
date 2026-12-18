@@ -39,6 +39,11 @@ export interface ShortItemProps {
   onReportProgress: ReportShortProgress;
   onEnded?: (index: number) => boolean;
   onScrubChange?: (scrubbing: boolean) => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  canGoPrev?: boolean;
+  canGoNext?: boolean;
+  sequenceLength?: number;
 }
 
 interface ShortPlayerProps {
@@ -48,6 +53,11 @@ interface ShortPlayerProps {
   onReportProgress: ReportShortProgress;
   onEnded?: () => boolean;
   onScrubChange?: (scrubbing: boolean) => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  canGoPrev?: boolean;
+  canGoNext?: boolean;
+  sequenceLength?: number;
 }
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
@@ -118,6 +128,11 @@ function ShortPlayer({
   onReportProgress,
   onEnded,
   onScrubChange,
+  onPrev,
+  onNext,
+  canGoPrev,
+  canGoNext,
+  sequenceLength,
 }: ShortPlayerProps) {
   const shouldPlay = isActive && isFocused;
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
@@ -604,7 +619,7 @@ function ShortPlayer({
                 </View>
               ))}
             </View>
-            <View className="mt-3">
+            <View className="mt-3 flex-row items-center gap-2">
               <MediaActionButtons
                 status={status}
                 favorite={favorite}
@@ -614,6 +629,28 @@ function ShortPlayer({
                 variant="overlay"
                 onPatch={handlePatch}
               />
+              {(sequenceLength ?? 1) > 1 ? (
+              <View className="flex-row items-center gap-2">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={TEXTS.player.previousVideo}
+                  disabled={!canGoPrev}
+                  onPress={onPrev}
+                  className="h-10 w-10 items-center justify-center rounded-full"
+                >
+                  <Icon name="chevron-left" size={22} color={canGoPrev ? "#ffffff" : "rgba(255,255,255,0.35)"} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={TEXTS.player.nextVideo}
+                  disabled={!canGoNext}
+                  onPress={onNext}
+                  className="h-10 w-10 items-center justify-center rounded-full"
+                >
+                  <Icon name="chevron-right" size={22} color={canGoNext ? "#ffffff" : "rgba(255,255,255,0.35)"} />
+                </Pressable>
+              </View>
+            ) : null}
             </View>
             {patchMutation.isError ? (
               <Text className="mt-1 text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
@@ -651,6 +688,11 @@ export const ShortItem = memo(function ShortItem({
   onReportProgress,
   onEnded,
   onScrubChange,
+  onPrev,
+  onNext,
+  canGoPrev,
+  canGoNext,
+  sequenceLength,
 }: ShortItemProps) {
   const showPlayer = isActive && item.available;
   const badges = buildBadges(item, item.watchStatus);
@@ -669,6 +711,11 @@ export const ShortItem = memo(function ShortItem({
           onReportProgress={onReportProgress}
           onEnded={onEnded ? handleEnded : undefined}
           onScrubChange={onScrubChange}
+          onPrev={onPrev}
+          onNext={onNext}
+          canGoPrev={canGoPrev}
+          canGoNext={canGoNext}
+          sequenceLength={sequenceLength}
         />
       ) : (
         <>
