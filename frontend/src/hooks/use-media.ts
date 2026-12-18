@@ -69,7 +69,7 @@ export function useLibraryContainers() {
   });
 }
 
-export function useContinueWatching() {
+export function useContinueWatching(enabled = true) {
   const { excludedContainerIds, serverUrl } = useAppPreferences();
   const query = useQuery({
     queryKey: ["continue-watching", serverUrl, excludedContainerIds],
@@ -86,6 +86,7 @@ export function useContinueWatching() {
         throw error;
       }
     },
+    enabled,
     retry: false,
   });
 

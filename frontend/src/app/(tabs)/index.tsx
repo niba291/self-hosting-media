@@ -49,11 +49,17 @@ export default function HomeScreen() {
   const continueQuery = useContinueWatching();
 
   const openMedia = (item: MediaSummary) => {
-    router.push(mediaHref(item));
+    router.push(
+      mediaHref(item, {
+        source: "home",
+        tag,
+        q: hasQuery ? debouncedQuery : undefined,
+      }),
+    );
   };
 
   const openPlayer = (id: number) => {
-    router.push(playerHref(id));
+    router.push(playerHref(id, { source: "continue" }));
   };
 
   const clearFilters = () => {

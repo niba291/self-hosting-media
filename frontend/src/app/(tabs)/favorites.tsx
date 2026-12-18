@@ -65,7 +65,13 @@ export default function FavoritesScreen() {
   const tagsQuery = useTags();
 
   const openMedia = (item: MediaSummary) => {
-    router.push(mediaHref(item));
+    router.push(
+      mediaHref(item, {
+        source: "favorites",
+        tag,
+        q: hasQuery ? debouncedQuery : undefined,
+      }),
+    );
   };
 
   const clearFilters = () => {

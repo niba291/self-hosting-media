@@ -18,7 +18,7 @@ import { MediaPlayer } from "@/components/player/media-player";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-import { useLibraryDetail } from "@/hooks/use-media";
+import { useContinueWatching, useLibraryDetail, useMediaList } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
 import type { MediaSummary, WatchState, WatchStatePatch, WatchStatus } from "@/utils/api";
 import { errorMessage } from "@/utils/errors";
@@ -218,9 +218,12 @@ function PlayerPage({
 
 interface PlayerContentProps {
   numericId: number | null;
+  source?: string;
+  tag?: string;
+  q?: string;
 }
 
-function PlayerContent({ numericId }: PlayerContentProps) {
+function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const isFocused = useIsFocused();
   const { height: windowHeight } = useWindowDimensions();
   const [pageHeight, setPageHeight] = useState(windowHeight);
@@ -229,6 +232,33 @@ function PlayerContent({ numericId }: PlayerContentProps) {
   const detail = detailQuery.data;
   const parentId = detail?.parentId ?? null;
   const parentQuery = useLibraryDetail(parentId);
+  const isFavoritesSource = source === "favorites";
+  const isHomeSource = source === "home";
+  const isContinueSource = source === "continue";
+  const favoritesQuery = useMediaList(
+    { tag, q, favorite: true, includeContainers: false },
+    isFavoritesSource,
+  );
+  const homeQuery = useMediaList({ tag, q, includeContainers: false }, isHomeSource);
+  const continueQuery = useContinueWatching(isContinueSource);
+
+  const sourceItems = useMemo<MediaSummary[]>(() => {
+    const items = isFavoritesSource
+      ? favoritesQuery.items
+      : isHomeSource
+        ? homeQuery.items
+        : isContinueSource
+          ? continueQuery.items.map((entry) => entry.media)
+          : [];
+    return items.filter((item) => !item.isContainer);
+  }, [
+    isFavoritesSource,
+    isHomeSource,
+    isContinueSource,
+    favoritesQuery.items,
+    homeQuery.items,
+    continueQuery.items,
+  ]);
 
   const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
   const listRef = useRef<FlatList<MediaSummary>>(null);
@@ -240,17 +270,32 @@ function PlayerContent({ numericId }: PlayerContentProps) {
     if (!detail) {
       return [];
     }
+    const favorite = detail.watchState?.favorite ?? detail.favorite;
+    const status = detail.watchState?.status ?? detail.watchStatus;
+    const applyDetail = (items: MediaSummary[]) =>
+      items.map((item) =>
+        item.id === detail.id
+          ? { ...item, favorite: Boolean(favorite), watchStatus: status }
+          : item,
+      );
+    if (
+      (isFavoritesSource || isHomeSource || isContinueSource) &&
+      sourceItems.some((item) => item.id === detail.id)
+    ) {
+      return applyDetail(sourceItems);
+    }
     const parent = parentQuery.data;
     const base =
       detail.parentId !== null && parent && parent.episodes.length > 0 ? parent.episodes : [detail];
-    const favorite = detail.watchState?.favorite ?? detail.favorite;
-    const status = detail.watchState?.status ?? detail.watchStatus;
-    return base.map((item) =>
-      item.id === detail.id
-        ? { ...item, favorite: Boolean(favorite), watchStatus: status }
-        : item,
-    );
-  }, [detail, parentQuery.data]);
+    return applyDetail(base);
+  }, [
+    detail,
+    parentQuery.data,
+    sourceItems,
+    isFavoritesSource,
+    isHomeSource,
+    isContinueSource,
+  ]);
 
   const initialIndex = useMemo(() => {
     if (sequence.length === 0) {
@@ -437,8 +482,16 @@ function PlayerContent({ numericId }: PlayerContentProps) {
 }
 
 export default function PlayerScreen() {
-  const params = useLocalSearchParams<{ id: string | string[] }>();
+  const params = useLocalSearchParams<{
+    id: string | string[];
+    source?: string | string[];
+    tag?: string | string[];
+    q?: string | string[];
+  }>();
   const numericId = parseMediaId(params.id);
+  const source = Array.isArray(params.source) ? params.source[0] : params.source;
+  const tag = Array.isArray(params.tag) ? params.tag[0] : params.tag;
+  const q = Array.isArray(params.q) ? params.q[0] : params.q;
 
   useEffect(() => {
     return () => {
@@ -454,7 +507,13 @@ export default function PlayerScreen() {
   return (
     <>
       <Stack.Screen options={{ animation: "fade" }} />
-      <PlayerContent key={numericId ?? "invalid"} numericId={numericId} />
+      <PlayerContent
+        key={numericId ?? "invalid"}
+        numericId={numericId}
+        source={source}
+        tag={tag}
+        q={q}
+      />
     </>
   );
 }

@@ -33,16 +33,37 @@ export function parseMediaId(raw: string | string[] | undefined): number | null 
   return parsed;
 }
 
-export function playerHref(id: number): Href {
-  return { pathname: "/player/[id]", params: { id: String(id) } };
+export type PlayerSource = "home" | "favorites" | "continue";
+
+export interface PlayerContext {
+  source?: PlayerSource;
+  tag?: string;
+  q?: string;
+}
+
+export function playerHref(id: number, context?: PlayerContext): Href {
+  const params: { id: string; source?: string; tag?: string; q?: string } = { id: String(id) };
+  if (context?.source) {
+    params.source = context.source;
+  }
+  if (context?.tag) {
+    params.tag = context.tag;
+  }
+  if (context?.q) {
+    params.q = context.q;
+  }
+  return { pathname: "/player/[id]", params };
 }
 
 export function containerHref(id: number): Href {
   return { pathname: "/media/[id]", params: { id: String(id) } };
 }
 
-export function mediaHref(item: Pick<MediaSummary, "id" | "isContainer">): Href {
-  return item.isContainer ? containerHref(item.id) : playerHref(item.id);
+export function mediaHref(
+  item: Pick<MediaSummary, "id" | "isContainer">,
+  context?: PlayerContext,
+): Href {
+  return item.isContainer ? containerHref(item.id) : playerHref(item.id, context);
 }
 
 export function groupEpisodesBySeason(episodes: MediaSummary[]): SeasonSummary[] {
