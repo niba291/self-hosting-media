@@ -144,9 +144,35 @@ pub async fn list_tags(
     let pool = state.pool();
     let excluded = expand_excluded_container_ids(pool, &requested).await?;
 
+    let mut favorite: Option<bool> = None;
+    let mut include_containers = true;
+    let mut only_containers = false;
+    for (key, value) in &params {
+        match key.as_str() {
+            "favorite" => favorite = Some(query::parse_bool("favorite", value)?),
+            "includeContainers" => {
+                include_containers = query::parse_bool("includeContainers", value)?;
+            }
+            "onlyContainers" => {
+                only_containers = query::parse_bool("onlyContainers", value)?;
+            }
+            _ => {}
+        }
+    }
+
     let mut builder = QueryBuilder::new(
-        "SELECT t.id, t.name, COUNT(DISTINCT mt.media_id) AS count FROM tags t JOIN media_tags mt ON mt.tag_id = t.id JOIN media media ON media.id = mt.media_id WHERE 1 = 1",
+        "SELECT t.id, t.name, COUNT(DISTINCT mt.media_id) AS count FROM tags t JOIN media_tags mt ON mt.tag_id = t.id JOIN media media ON media.id = mt.media_id LEFT JOIN watch_state ws ON ws.media_id = media.id WHERE 1 = 1",
     );
+    if let Some(favorite) = favorite {
+        builder.push(" AND COALESCE(ws.favorite, 0) = ");
+        builder.push_bind(if favorite { 1 } else { 0 });
+    }
+    if !include_containers {
+        builder.push(" AND media.is_container = 0");
+    }
+    if only_containers {
+        builder.push(" AND media.is_container = 1");
+    }
     apply_exclude_container_ids(&mut builder, &excluded);
     builder
         .push(" GROUP BY t.id, t.name ORDER BY count DESC, t.name COLLATE NOCASE ASC, t.name ASC");

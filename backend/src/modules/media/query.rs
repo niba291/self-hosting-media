@@ -266,7 +266,7 @@ fn parse_order(value: &str) -> Result<SortOrder, AppError> {
     }
 }
 
-fn parse_bool(name: &str, value: &str) -> Result<bool, AppError> {
+pub fn parse_bool(name: &str, value: &str) -> Result<bool, AppError> {
     match value.trim() {
         "true" | "1" => Ok(true),
         "false" | "0" => Ok(false),
