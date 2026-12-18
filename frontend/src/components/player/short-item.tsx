@@ -1,7 +1,7 @@
 import { useEvent, useEventListener } from "expo";
 import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   Text,
@@ -32,11 +32,12 @@ import {
 
 export interface ShortItemProps {
   item: MediaSummary;
+  index: number;
   height: number;
   isActive: boolean;
   isFocused: boolean;
   onReportProgress: ReportShortProgress;
-  onEnded?: () => boolean;
+  onEnded?: (index: number) => boolean;
   onScrubChange?: (scrubbing: boolean) => void;
 }
 
@@ -102,7 +103,6 @@ function PosterBackground({ item }: { item: MediaSummary }) {
         source={{ uri: absoluteMediaUrl(item.posterUrl) ?? mediaThumbnailUrl(item.id) }}
         style={{ width: "100%", height: "100%" }}
         contentFit="contain"
-        transition={200}
         recyclingKey={String(item.id)}
         onError={() => setFailedId(item.id)}
         accessibilityLabel={item.title}
@@ -172,7 +172,7 @@ function ShortPlayer({
     instance.loop = false;
     instance.muted = false;
     instance.bufferOptions = {
-      preferredForwardBufferDuration: 15,
+      preferredForwardBufferDuration: 6,
       minBufferForPlayback: 2,
       waitsToMinimizeStalling: true,
     };
@@ -547,7 +547,7 @@ function ShortPlayer({
         style={{ width: "100%", height: "100%" }}
         nativeControls={false}
         contentFit="contain"
-        surfaceType="surfaceView"
+        surfaceType="textureView"
         playsInline
         onFirstFrameRender={handleFirstFrame}
       />
@@ -643,8 +643,9 @@ function ShortPlayer({
   );
 }
 
-export function ShortItem({
+export const ShortItem = memo(function ShortItem({
   item,
+  index,
   height,
   isActive,
   isFocused,
@@ -654,6 +655,10 @@ export function ShortItem({
 }: ShortItemProps) {
   const showPlayer = isActive && item.available;
   const badges = buildBadges(item, item.watchStatus);
+  const handleEnded = useCallback(
+    () => onEnded?.(index) ?? false,
+    [onEnded, index],
+  );
 
   return (
     <View style={{ height }} className="relative overflow-hidden bg-black">
@@ -663,7 +668,7 @@ export function ShortItem({
           isActive={isActive}
           isFocused={isFocused}
           onReportProgress={onReportProgress}
-          onEnded={onEnded}
+          onEnded={onEnded ? handleEnded : undefined}
           onScrubChange={onScrubChange}
         />
       ) : (
@@ -695,4 +700,4 @@ export function ShortItem({
       ) : null}
     </View>
   );
-}
+});

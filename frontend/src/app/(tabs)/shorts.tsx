@@ -154,11 +154,12 @@ export default function ShortsScreen() {
     ({ item, index }: { item: MediaSummary; index: number }) => (
       <ShortItem
         item={item}
+        index={index}
         height={pageHeight}
         isActive={index === currentIndex}
         isFocused={isFocused}
         onReportProgress={reportProgress}
-        onEnded={() => handleShortEnded(index)}
+        onEnded={handleShortEnded}
         onScrubChange={handleScrubChange}
       />
     ),
@@ -192,11 +193,10 @@ export default function ShortsScreen() {
         viewabilityConfig={viewabilityConfig}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
-        windowSize={5}
+        windowSize={3}
         initialNumToRender={3}
         maxToRenderPerBatch={3}
         removeClippedSubviews={false}
-        extraData={currentIndex}
       />
     );
   } else if (isLoading) {

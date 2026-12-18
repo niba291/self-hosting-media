@@ -139,7 +139,7 @@ export function MediaPlayer({
     instance.loop = false;
     instance.muted = muted;
     instance.bufferOptions = {
-      preferredForwardBufferDuration: 15,
+      preferredForwardBufferDuration: 6,
       minBufferForPlayback: 2,
       waitsToMinimizeStalling: true,
     };
@@ -577,7 +577,7 @@ export function MediaPlayer({
         style={{ width: "100%", height: "100%" }}
         nativeControls={false}
         contentFit="contain"
-        surfaceType="surfaceView"
+        surfaceType="textureView"
         playsInline
         onFirstFrameRender={() => setFirstFrameRendered(true)}
       />
