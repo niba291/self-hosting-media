@@ -3,13 +3,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { DEFAULT_API_URL, normalizeApiUrl, setApiUrl } from "@/config/env";
 
 const SERVER_URL_STORAGE_KEY = "self-hosting-media.serverUrl";
-const AUTO_ROTATE_STORAGE_KEY = "self-hosting-media.autoRotateByAspectRatio";
 
 interface AppPreferencesValue {
   shuffleShorts: boolean;
   setShuffleShorts: (value: boolean) => void;
-  autoRotateByAspectRatio: boolean;
-  setAutoRotateByAspectRatio: (value: boolean) => void;
   excludedContainerIds: number[];
   setContainerVisible: (id: number, visible: boolean) => void;
   serverUrl: string;
@@ -20,7 +17,6 @@ const AppPreferencesContext = createContext<AppPreferencesValue | null>(null);
 
 export function AppPreferencesProvider({ children }: { children: ReactNode }) {
   const [shuffleShorts, setShuffleShorts] = useState(true);
-  const [autoRotateByAspectRatio, setAutoRotateByAspectRatioState] = useState(true);
   const [excludedContainerIds, setExcludedContainerIds] = useState<number[]>([]);
   const [serverUrl, setServerUrl] = useState(DEFAULT_API_URL);
   const [hydrated, setHydrated] = useState(false);
@@ -46,18 +42,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const hydrateAutoRotate = async () => {
-      try {
-        const stored = await AsyncStorage.getItem(AUTO_ROTATE_STORAGE_KEY);
-        if (!cancelled && stored !== null) {
-          setAutoRotateByAspectRatioState(stored !== "false");
-        }
-      } catch {
-        return;
-      }
-    };
-
-    void Promise.allSettled([hydrate(), hydrateAutoRotate()]).finally(() => {
+    void hydrate().finally(() => {
       if (!cancelled) {
         setHydrated(true);
       }
@@ -78,13 +63,6 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const setAutoRotateByAspectRatio = useCallback((value: boolean) => {
-    setAutoRotateByAspectRatioState(value);
-    void AsyncStorage.setItem(AUTO_ROTATE_STORAGE_KEY, value ? "true" : "false").catch(
-      () => undefined,
-    );
-  }, []);
-
   const updateServerUrl = useCallback((rawUrl: string) => {
     const normalized = setApiUrl(rawUrl);
     if (normalized === null) {
@@ -99,8 +77,6 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     () => ({
       shuffleShorts,
       setShuffleShorts,
-      autoRotateByAspectRatio,
-      setAutoRotateByAspectRatio,
       excludedContainerIds,
       setContainerVisible,
       serverUrl,
@@ -108,8 +84,6 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     }),
     [
       shuffleShorts,
-      autoRotateByAspectRatio,
-      setAutoRotateByAspectRatio,
       excludedContainerIds,
       setContainerVisible,
       serverUrl,

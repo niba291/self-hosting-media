@@ -1,6 +1,6 @@
 import { Redirect, Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState, useRef, useMemo, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback, type ReactNode } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {
   ActivityIndicator,
@@ -62,12 +62,14 @@ interface PlayerPageProps {
   isActive: boolean;
   isFocused: boolean;
   isInWindow: boolean;
+  isLandscape: boolean;
   sequenceLength: number;
   onEnded: () => boolean;
   onPrev: () => void;
   onNext: () => void;
   onClose: () => void;
   onScrubChange: (scrubbing: boolean) => void;
+  onRotate: () => void;
 }
 
 function PlayerPage({
@@ -75,12 +77,14 @@ function PlayerPage({
   isActive,
   isFocused,
   isInWindow,
+  isLandscape,
   sequenceLength,
   onEnded,
   onPrev,
   onNext,
   onClose,
   onScrubChange,
+  onRotate,
 }: PlayerPageProps) {
   const patchMutation = usePatchWatchState(item.id);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -158,6 +162,8 @@ function PlayerPage({
         knownDurationSecs={item.durationSecs}
         title={item.title}
         autoPlay={isActive && isFocused}
+        isLandscape={isLandscape}
+        onRotate={onRotate}
         onClose={onClose}
         onEnded={onEnded}
         onScrubChange={onScrubChange}
@@ -276,6 +282,51 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const scrollTargetRef = useRef<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
+  const lastOrientationRef = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      return undefined;
+    }
+    const update = (orientation: ScreenOrientation.Orientation) => {
+      const landscape =
+        orientation === ScreenOrientation.Orientation.LANDSCAPE_LEFT ||
+        orientation === ScreenOrientation.Orientation.LANDSCAPE_RIGHT;
+      lastOrientationRef.current = landscape;
+      setIsLandscape(landscape);
+    };
+    void ScreenOrientation.getOrientationAsync()
+      .then(update)
+      .catch(() => undefined);
+    const subscription = ScreenOrientation.addOrientationChangeListener((event) => {
+      update(event.orientationInfo.orientation);
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  const lockScreen = useCallback((landscape: boolean) => {
+    if (Platform.OS === "web") {
+      return;
+    }
+    lastOrientationRef.current = landscape;
+    setIsLandscape(landscape);
+    void ScreenOrientation.lockAsync(
+      landscape
+        ? ScreenOrientation.OrientationLock.LANDSCAPE
+        : ScreenOrientation.OrientationLock.PORTRAIT_UP,
+    ).catch(() => undefined);
+  }, []);
+
+  const handleManualRotate = useCallback(() => {
+    if (Platform.OS === "web") {
+      return;
+    }
+    const next = !(lastOrientationRef.current ?? isLandscape);
+    lockScreen(next);
+  }, [isLandscape, lockScreen]);
 
   const sequence: MediaSummary[] = useMemo(() => {
     if (!detail) {
@@ -486,12 +537,14 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
               isActive={index === activeIndex}
               isFocused={isFocused}
               isInWindow={isWithinPlayerWindow(index, activeIndex, sequence.length)}
+              isLandscape={isLandscape}
               sequenceLength={sequence.length}
               onEnded={() => handleEnded(index)}
               onPrev={() => goToIndex(index - 1)}
               onNext={() => goToIndex(index + 1)}
               onClose={goBack}
               onScrubChange={setIsScrubbing}
+              onRotate={handleManualRotate}
             />
           </View>
         )}

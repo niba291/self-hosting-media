@@ -1,12 +1,10 @@
 import { useEventListener } from "expo";
 import { Image } from "expo-image";
-import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   Text,
   useWindowDimensions,
@@ -24,7 +22,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-import { useAppPreferences } from "@/context/app-preferences";
 import { usePutWatchState } from "@/hooks/use-watch-state";
 import {
   mediaStreamUrl,
@@ -40,6 +37,8 @@ export interface MediaPlayerProps {
   title?: string;
   autoPlay?: boolean;
   muted?: boolean;
+  isLandscape?: boolean;
+  onRotate?: () => void;
   onClose?: () => void;
   overlay?: ReactNode;
   onEnded?: () => boolean;
@@ -94,6 +93,8 @@ export function MediaPlayer({
   title,
   autoPlay = false,
   muted = false,
+  isLandscape = false,
+  onRotate,
   onClose,
   overlay,
   onEnded,
@@ -101,7 +102,6 @@ export function MediaPlayer({
 }: MediaPlayerProps) {
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
   const putMutation = usePutWatchState(id);
-  const { autoRotateByAspectRatio } = useAppPreferences();
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const bottomScrimHeight = Math.min(420, Math.max(220, windowHeight * 0.5));
@@ -117,7 +117,6 @@ export function MediaPlayer({
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingTapZoneRef = useRef<TapZone | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const orientationAppliedRef = useRef(false);
   const isScrubbingRef = useRef(false);
   const onEndedRef = useRef(onEnded);
   const onScrubChangeRef = useRef(onScrubChange);
@@ -158,28 +157,6 @@ export function MediaPlayer({
     return isPositiveFinite(duration) ? duration : 0;
   });
   const [seekFeedback, setSeekFeedback] = useState<{ side: SeekSide; key: number } | null>(null);
-  const [isLandscape, setIsLandscape] = useState(false);
-
-  useEffect(() => {
-    if (Platform.OS === "web") {
-      return;
-    }
-    const update = (orientation: ScreenOrientation.Orientation) => {
-      setIsLandscape(
-        orientation === ScreenOrientation.Orientation.LANDSCAPE_LEFT ||
-          orientation === ScreenOrientation.Orientation.LANDSCAPE_RIGHT,
-      );
-    };
-    void ScreenOrientation.getOrientationAsync()
-      .then(update)
-      .catch(() => undefined);
-    const subscription = ScreenOrientation.addOrientationChangeListener((event) => {
-      update(event.orientationInfo.orientation);
-    });
-    return () => {
-      subscription.remove();
-    };
-  }, []);
 
   useEffect(() => {
     if (autoPlay) {
@@ -275,31 +252,8 @@ export function MediaPlayer({
     showControls();
   };
 
-  const lockScreen = (landscape: boolean) => {
-    if (Platform.OS === "web") {
-      return;
-    }
-    setIsLandscape(landscape);
-    void ScreenOrientation.lockAsync(
-      landscape
-        ? ScreenOrientation.OrientationLock.LANDSCAPE
-        : ScreenOrientation.OrientationLock.PORTRAIT_UP,
-    ).catch(() => undefined);
-  };
-
-  const applyTrackOrientation = (size: { width: number; height: number } | null | undefined) => {
-    if (orientationAppliedRef.current || !autoRotateByAspectRatio || Platform.OS === "web") {
-      return;
-    }
-    if (!size || !isPositiveFinite(size.width) || !isPositiveFinite(size.height)) {
-      return;
-    }
-    orientationAppliedRef.current = true;
-    lockScreen(size.width > size.height);
-  };
-
-  const handleRotate = () => {
-    lockScreen(!isLandscape);
+  const handleRotatePress = () => {
+    onRotate?.();
     showControls();
   };
 
@@ -431,20 +385,12 @@ export function MediaPlayer({
     setCurrentTime(target);
   };
 
-  useEventListener(player, "sourceLoad", ({ duration, availableVideoTracks }) => {
+  useEventListener(player, "sourceLoad", ({ duration }) => {
     if (isPositiveFinite(duration)) {
       lastDurationRef.current = duration;
       setDurationSecs(duration);
     }
     applyResumeWithDuration(duration);
-    const track = availableVideoTracks.find(
-      (item) => isPositiveFinite(item.size.width) && isPositiveFinite(item.size.height),
-    );
-    applyTrackOrientation(player.videoTrack?.size ?? track?.size ?? null);
-  });
-
-  useEventListener(player, "videoTrackChange", ({ videoTrack }) => {
-    applyTrackOrientation(videoTrack?.size ?? null);
   });
 
   useEventListener(player, "statusChange", ({ status, error }) => {
@@ -458,9 +404,6 @@ export function MediaPlayer({
     }
     if (status === "readyToPlay" || status === "loading") {
       applyResumeWithDuration(player.duration);
-    }
-    if (status === "readyToPlay") {
-      applyTrackOrientation(player.videoTrack?.size ?? null);
     }
   });
 
@@ -688,7 +631,7 @@ export function MediaPlayer({
               accessibilityLabel={
                 isLandscape ? TEXTS.player.rotateToPortrait : TEXTS.player.rotateToLandscape
               }
-              onPress={handleRotate}
+              onPress={handleRotatePress}
               className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
             >
               <Icon name="screen-rotation" size={26} color="#ffffff" />
