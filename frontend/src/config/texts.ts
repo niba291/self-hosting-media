@@ -3,6 +3,7 @@ import type { WatchStatus } from "@/utils/api";
 export const TEXTS = {
   tabs: {
     home: "Inicio",
+    favorites: "Favoritos",
     library: "Biblioteca",
     shorts: "Shorts",
     settings: "Ajustes",
@@ -40,6 +41,13 @@ export const TEXTS = {
     title: "Inicio",
     latestTitle: "Últimos agregados",
     searchPlaceholder: "Buscar videos...",
+  },
+  favorites: {
+    title: "Favoritos",
+    listTitle: "Tus favoritos",
+    searchPlaceholder: "Buscar favoritos...",
+    emptyTitle: "Todavía no tenés favoritos",
+    emptyDescription: "Marcá videos o series con el corazón para verlos acá.",
   },
   continueWatching: {
     title: "Continuar viendo",

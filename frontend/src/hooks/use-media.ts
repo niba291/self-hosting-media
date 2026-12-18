@@ -22,6 +22,7 @@ export interface MediaFilters {
   onlyContainers?: boolean;
   includeContainers?: boolean;
   q?: string;
+  favorite?: boolean;
   topLevel?: boolean;
 }
 

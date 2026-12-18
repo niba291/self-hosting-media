@@ -157,6 +157,15 @@ export default function TabsLayout() {
         }}
       />
       <TopTabs.Screen
+        name="favorites"
+        options={{
+          title: TEXTS.tabs.favorites,
+          tabBarIcon: ({ color }) => (
+            <TabIcon name="heart" color={typeof color === "string" ? color : "#737373"} />
+          ),
+        }}
+      />
+      <TopTabs.Screen
         name="library"
         options={{
           title: TEXTS.tabs.library,
