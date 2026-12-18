@@ -3,6 +3,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAppPreferences } from "@/context/app-preferences";
 
 const RECONNECT_DELAY_MS = 3000;
+const INVALIDATION_DEBOUNCE_MS = 400;
+const INVALIDATED_QUERY_KEYS = [
+  ["media"],
+  ["library"],
+  ["continue-watching"],
+  ["shorts"],
+  ["tags"],
+] as const;
 
 export function useImportEvents() {
   const queryClient = useQueryClient();
@@ -14,6 +22,22 @@ export function useImportEvents() {
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let processedLength = 0;
     let pending = "";
+    let invalidationTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleInvalidation = () => {
+      if (invalidationTimer !== null) {
+        clearTimeout(invalidationTimer);
+      }
+      invalidationTimer = setTimeout(() => {
+        invalidationTimer = null;
+        if (!mounted) {
+          return;
+        }
+        for (const queryKey of INVALIDATED_QUERY_KEYS) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      }, INVALIDATION_DEBOUNCE_MS);
+    };
 
     const handleEvent = (rawEvent: string) => {
       for (const line of rawEvent.split("\n")) {
@@ -23,7 +47,7 @@ export function useImportEvents() {
         try {
           const parsed = JSON.parse(line.slice("data:".length).trim()) as { runId?: unknown };
           if (typeof parsed.runId === "number") {
-            void queryClient.invalidateQueries();
+            scheduleInvalidation();
           }
         } catch {
           continue;
@@ -82,6 +106,9 @@ export function useImportEvents() {
       mounted = false;
       if (reconnectTimer !== null) {
         clearTimeout(reconnectTimer);
+      }
+      if (invalidationTimer !== null) {
+        clearTimeout(invalidationTimer);
       }
       request?.abort();
       request = null;
