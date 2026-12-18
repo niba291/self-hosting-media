@@ -31,7 +31,7 @@ export function SeriesCard({ item, width, onPress }: SeriesCardProps) {
           recyclingKey={`banner-${item.id}`}
           showFallback={false}
         />
-        <FadeGradient id={`cardfade-${item.id}`} preset="banner" />
+        <FadeGradient preset="banner" />
         {watchLabel ? (
           <View className="absolute right-3 top-3 rounded-md bg-blue-600/90 px-1.5 py-0.5">
             <Text className="text-[10px] font-semibold text-white">{watchLabel}</Text>

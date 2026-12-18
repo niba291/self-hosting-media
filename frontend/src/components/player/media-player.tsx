@@ -597,7 +597,6 @@ export function MediaPlayer({
             style={{ height: topScrimHeight }}
           >
             <FadeGradient
-              id={`player-top-${id}`}
               direction="up"
               start="0"
               opacity={0.6}
@@ -660,7 +659,6 @@ export function MediaPlayer({
             style={{ height: bottomScrimHeight }}
           >
             <FadeGradient
-              id={`player-bottom-${id}`}
               start="0"
               opacity={0.92}
               width={playerWidth}

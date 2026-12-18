@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { Platform, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { initialOf } from "@/utils/media";
 
 export interface ArtworkImageProps {
@@ -85,7 +85,6 @@ const PRESETS: Record<FadePreset, { start: string; opacity: number }> = {
 };
 
 export interface FadeGradientProps {
-  id: string;
   preset?: FadePreset;
   start?: string;
   opacity?: number;
@@ -95,8 +94,32 @@ export interface FadeGradientProps {
   height?: number;
 }
 
+function withAlpha(color: string, alpha: number): string {
+  const hex = color.trim();
+  if (hex.startsWith("#")) {
+    let r: number;
+    let g: number;
+    let b: number;
+    if (hex.length === 4) {
+      r = parseInt(hex[1] + hex[1], 16);
+      g = parseInt(hex[2] + hex[2], 16);
+      b = parseInt(hex[3] + hex[3], 16);
+    } else if (hex.length === 7) {
+      r = parseInt(hex.slice(1, 3), 16);
+      g = parseInt(hex.slice(3, 5), 16);
+      b = parseInt(hex.slice(5, 7), 16);
+    } else {
+      return `rgba(0, 0, 0, ${alpha})`;
+    }
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+      return `rgba(0, 0, 0, ${alpha})`;
+    }
+    return `rgba(${r}, ${g}, ${b}, ${Math.min(1, Math.max(0, alpha))})`;
+  }
+  return `rgba(0, 0, 0, ${alpha})`;
+}
+
 export function FadeGradient({
-  id,
   preset = "poster",
   start,
   opacity,
@@ -106,26 +129,26 @@ export function FadeGradient({
   height,
 }: FadeGradientProps) {
   const presetValues = PRESETS[preset];
-  const y1 = direction === "up" ? "1" : "0";
-  const y2 = direction === "up" ? "0" : "1";
-  const gradientWidth = width ?? "100%";
-  const gradientHeight = height ?? "100%";
+  const startOffset = Math.min(0.999, Math.max(0, Number(start ?? presetValues.start) || 0));
+  const endOpacity = opacity ?? presetValues.opacity;
+  const colors = [withAlpha(color, 0), withAlpha(color, endOpacity)] as const;
+  const locations = [startOffset, 1] as const;
+  const startPoint = direction === "up" ? { x: 0.5, y: 1 } : { x: 0.5, y: 0 };
+  const endPoint = direction === "up" ? { x: 0.5, y: 0 } : { x: 0.5, y: 1 };
+  const sizeStyle =
+    width !== undefined && height !== undefined
+      ? { width, height }
+      : { left: 0, right: 0, top: 0, bottom: 0 };
 
   return (
-    <Svg
-      key={`${String(gradientWidth)}x${String(gradientHeight)}`}
-      width={gradientWidth}
-      height={gradientHeight}
-      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+    <LinearGradient
+      colors={colors}
+      locations={locations}
+      start={startPoint}
+      end={endPoint}
+      dither={false}
+      style={[{ position: "absolute", top: 0, left: 0 }, sizeStyle]}
       pointerEvents="none"
-    >
-      <Defs>
-        <LinearGradient id={id} x1="0" y1={y1} x2="0" y2={y2}>
-          <Stop offset={start ?? presetValues.start} stopColor={color} stopOpacity="0" />
-          <Stop offset="1" stopColor={color} stopOpacity={opacity ?? presetValues.opacity} />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width={gradientWidth} height={gradientHeight} fill={`url(#${id})`} />
-    </Svg>
+    />
   );
 }

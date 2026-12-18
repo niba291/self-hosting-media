@@ -583,7 +583,6 @@ function ShortPlayer({
             style={{ height: bottomScrimHeight }}
           >
             <FadeGradient
-              id={`short-bottom-${item.id}`}
               start="0"
               opacity={0.92}
               width={windowWidth}

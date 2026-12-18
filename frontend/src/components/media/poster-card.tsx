@@ -44,7 +44,7 @@ export function PosterCard({
           available={item.available}
           recyclingKey={String(item.id)}
         />
-        <FadeGradient id={`posterfade-${item.id}`} preset="poster" />
+        <FadeGradient preset="poster" />
 
         <Text numberOfLines={2} className="absolute bottom-4 left-4 right-4 text-sm font-semibold text-white">
           {item.title}

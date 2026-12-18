@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 
@@ -11,7 +10,6 @@ export interface DetailBannerProps {
 
 export function DetailBanner({ bannerUri, fallbackUri, title, fadeColor }: DetailBannerProps) {
   const { height } = useWindowDimensions();
-  const gradientId = `detailfade-${useId().replace(/:/g, "")}`;
   const heroHeight = Math.round(height * 0.42);
 
   return (
@@ -22,7 +20,7 @@ export function DetailBanner({ bannerUri, fallbackUri, title, fadeColor }: Detai
         title={title}
         fallbackClassName="text-4xl font-bold text-neutral-500 dark:text-neutral-400"
       />
-      <FadeGradient id={gradientId} preset="banner" start="0.45" opacity={1} color={fadeColor} />
+      <FadeGradient preset="banner" start="0.45" opacity={1} color={fadeColor} />
     </View>
   );
 }

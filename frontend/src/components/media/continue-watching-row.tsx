@@ -56,7 +56,7 @@ function ContinueWatchingCard({ item, onPress }: ContinueWatchingCardProps) {
           recyclingKey={String(item.media.id)}
           fallbackClassName="text-2xl font-bold text-neutral-500 dark:text-neutral-400"
         />
-        <FadeGradient id={`continuefade-${item.media.id}`} preset="row" />
+        <FadeGradient preset="row" />
         <Text numberOfLines={2} className="absolute bottom-4 left-4 right-4 text-xs font-semibold text-white">
           {item.media.title}
         </Text>
