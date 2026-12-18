@@ -433,6 +433,20 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
     }
   };
 
+  const resolveIndexFromOffset = (offsetY: number) =>
+    Math.min(sequence.length - 1, Math.max(0, Math.round(offsetY / pageHeight)));
+
+  const handleScroll = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+    if (Platform.OS !== "web" || isResizing || pageHeight <= 0) {
+      return;
+    }
+    const next = resolveIndexFromOffset(event.nativeEvent.contentOffset.y);
+    setScrolledIndex((prev) => {
+      const current = prev ?? initialIndex;
+      return next === current ? prev : next;
+    });
+  };
+
   const handleMomentumScrollEnd = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
     if (!userScrollingRef.current) {
       return;
@@ -441,10 +455,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
     if (isResizing || pageHeight <= 0) {
       return;
     }
-    const next = Math.min(
-      sequence.length - 1,
-      Math.max(0, Math.round(event.nativeEvent.contentOffset.y / pageHeight)),
-    );
+    const next = resolveIndexFromOffset(event.nativeEvent.contentOffset.y);
     if (next !== activeIndex) {
       setScrolledIndex(next);
     }
@@ -485,6 +496,8 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
         scrollEnabled={!isScrubbing && !isResizing}
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         onScrollBeginDrag={handleScrollBeginDrag}
         onMomentumScrollEnd={handleMomentumScrollEnd}
         initialScrollIndex={initialIndex}

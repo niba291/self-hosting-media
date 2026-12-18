@@ -129,9 +129,11 @@ export function MediaPlayer({
   const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
     instance.loop = false;
     instance.muted = muted;
-    instance.bufferOptions = autoPlay
-      ? { preferredForwardBufferDuration: 60, minBufferForPlayback: 10, waitsToMinimizeStalling: true }
-      : { preferredForwardBufferDuration: 5, minBufferForPlayback: 1, waitsToMinimizeStalling: true };
+    instance.bufferOptions = {
+      preferredForwardBufferDuration: 30,
+      minBufferForPlayback: 5,
+      waitsToMinimizeStalling: true,
+    };
     instance.timeUpdateEventInterval = 1;
     if (initialResume > 0) {
       instance.currentTime = initialResume;
@@ -177,18 +179,11 @@ export function MediaPlayer({
   }, []);
 
   useEffect(() => {
-    player.bufferOptions = autoPlay
-      ? { preferredForwardBufferDuration: 60, minBufferForPlayback: 10, waitsToMinimizeStalling: true }
-      : { preferredForwardBufferDuration: 5, minBufferForPlayback: 1, waitsToMinimizeStalling: true };
     if (autoPlay) {
-      if (playerStatus === "readyToPlay") {
-        player.play();
-      }
+      player.play();
       return;
     }
-    if (player.playing) {
-      player.pause();
-    }
+    player.pause();
   }, [autoPlay, player, playerStatus]);
 
   useEffect(() => {
