@@ -161,7 +161,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.favorites,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="heart" color={typeof color === "string" ? color : "#737373"} />
+            <TabIcon name="heart-outline" color={typeof color === "string" ? color : "#737373"} />
           ),
         }}
       />
