@@ -235,12 +235,20 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const isFavoritesSource = source === "favorites";
   const isHomeSource = source === "home";
   const isContinueSource = source === "continue";
+  const isSourceActive = isFavoritesSource || isHomeSource || isContinueSource;
   const favoritesQuery = useMediaList(
     { tag, q, favorite: true, includeContainers: false },
     isFavoritesSource,
   );
   const homeQuery = useMediaList({ tag, q, includeContainers: false }, isHomeSource);
   const continueQuery = useContinueWatching(isContinueSource);
+  const isSourceLoading = isFavoritesSource
+    ? favoritesQuery.isLoading
+    : isHomeSource
+      ? homeQuery.isLoading
+      : isContinueSource
+        ? continueQuery.isLoading
+        : false;
 
   const sourceItems = useMemo<MediaSummary[]>(() => {
     const items = isFavoritesSource
@@ -250,7 +258,9 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
         : isContinueSource
           ? continueQuery.items.map((entry) => entry.media)
           : [];
-    return items.filter((item) => !item.isContainer);
+    return items
+      .filter((item) => !item.isContainer)
+      .map((item) => (isFavoritesSource ? { ...item, favorite: true } : item));
   }, [
     isFavoritesSource,
     isHomeSource,
@@ -278,11 +288,14 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
           ? { ...item, favorite: Boolean(favorite), watchStatus: status }
           : item,
       );
-    if (
-      (isFavoritesSource || isHomeSource || isContinueSource) &&
-      sourceItems.some((item) => item.id === detail.id)
-    ) {
-      return applyDetail(sourceItems);
+    if (isSourceActive) {
+      if (isSourceLoading && sourceItems.length === 0) {
+        return [];
+      }
+      if (sourceItems.some((item) => item.id === detail.id)) {
+        return applyDetail(sourceItems);
+      }
+      return applyDetail([detail]);
     }
     const parent = parentQuery.data;
     const base =
@@ -292,9 +305,8 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
     detail,
     parentQuery.data,
     sourceItems,
-    isFavoritesSource,
-    isHomeSource,
-    isContinueSource,
+    isSourceActive,
+    isSourceLoading,
   ]);
 
   const initialIndex = useMemo(() => {
