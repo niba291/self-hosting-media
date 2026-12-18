@@ -473,6 +473,7 @@ export function MediaPlayer({
       let position = lastPositionRef.current;
       let duration = lastDurationRef.current;
       try {
+        player.pause();
         if (Number.isFinite(player.currentTime) && player.currentTime >= 0 && player.currentTime > 0) {
           position = player.currentTime;
         }
@@ -572,7 +573,7 @@ export function MediaPlayer({
         style={{ width: "100%", height: "100%" }}
         nativeControls={false}
         contentFit="contain"
-        surfaceType="textureView"
+        surfaceType="surfaceView"
         playsInline
         onFirstFrameRender={() => setFirstFrameRendered(true)}
       />

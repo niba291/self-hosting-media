@@ -23,7 +23,7 @@ import { usePatchWatchState } from "@/hooks/use-watch-state";
 import type { MediaSummary, WatchState, WatchStatePatch, WatchStatus } from "@/utils/api";
 import { errorMessage } from "@/utils/errors";
 import { formatDuration, formatYear } from "@/utils/format";
-import { containerHref, isWithinPlayerWindow, parseMediaId } from "@/utils/media";
+import { containerHref, parseMediaId } from "@/utils/media";
 import { absoluteMediaUrl } from "@/utils/api";
 
 interface PlayerStatusScreenProps {
@@ -61,7 +61,6 @@ interface PlayerPageProps {
   item: MediaSummary;
   isActive: boolean;
   isFocused: boolean;
-  isInWindow: boolean;
   isLandscape: boolean;
   sequenceLength: number;
   onEnded: () => boolean;
@@ -76,7 +75,6 @@ function PlayerPage({
   item,
   isActive,
   isFocused,
-  isInWindow,
   isLandscape,
   sequenceLength,
   onEnded,
@@ -129,7 +127,7 @@ function PlayerPage({
     status !== "none" ? TEXTS.watchStatus[status] : null,
   ].filter((value): value is string => value !== null);
 
-  if (!isInWindow) {
+  if (!isActive) {
     const poster = absoluteMediaUrl(item.posterUrl) ?? absoluteMediaUrl(item.thumbnailUrl);
     return (
       <View className="flex-1 bg-black">
@@ -536,7 +534,6 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
               item={item}
               isActive={index === activeIndex}
               isFocused={isFocused}
-              isInWindow={isWithinPlayerWindow(index, activeIndex, sequence.length)}
               isLandscape={isLandscape}
               sequenceLength={sequence.length}
               onEnded={() => handleEnded(index)}
