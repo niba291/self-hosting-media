@@ -1,7 +1,7 @@
 import { useEvent, useEventListener } from "expo";
 import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   Text,
@@ -167,8 +167,12 @@ function ShortPlayer({
   const onEndedRef = useRef(onEnded);
   const onScrubChangeRef = useRef(onScrubChange);
   const patchMutation = usePatchWatchState(item.id);
+  const source = useMemo(
+    () => ({ uri: mediaStreamUrl(item.id), useCaching: true }),
+    [item.id],
+  );
 
-  const player = useVideoPlayer({ uri: mediaStreamUrl(item.id) }, (instance) => {
+  const player = useVideoPlayer(source, (instance) => {
     instance.loop = false;
     instance.muted = false;
     instance.bufferOptions = {
@@ -315,7 +319,9 @@ function ShortPlayer({
       player.play();
       return;
     }
-    player.pause();
+    if (player.playing) {
+      player.pause();
+    }
     isScrubbingRef.current = false;
     setScrubbing(false);
     if (Number.isFinite(player.currentTime)) {

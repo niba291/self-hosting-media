@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -111,6 +111,7 @@ export function MediaPlayer({
   const lastReportAtRef = useRef(0);
   const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
   const hasPlayedRef = useRef(false);
+  const endedRef = useRef(false);
   const resumeCheckedRef = useRef(false);
   const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -126,7 +127,12 @@ export function MediaPlayer({
     onScrubChangeRef.current = onScrubChange;
   });
 
-  const player = useVideoPlayer(mediaStreamUrl(id), (instance) => {
+  const source = useMemo(
+    () => ({ uri: mediaStreamUrl(id), useCaching: true }),
+    [id],
+  );
+
+  const player = useVideoPlayer(source, (instance) => {
     instance.loop = false;
     instance.muted = muted;
     instance.bufferOptions = {
@@ -137,9 +143,6 @@ export function MediaPlayer({
     instance.timeUpdateEventInterval = 1;
     if (initialResume > 0) {
       instance.currentTime = initialResume;
-    }
-    if (autoPlay) {
-      instance.play();
     }
   });
 
@@ -180,11 +183,19 @@ export function MediaPlayer({
 
   useEffect(() => {
     if (autoPlay) {
+      if (endedRef.current) {
+        endedRef.current = false;
+        player.currentTime = 0;
+        lastPositionRef.current = 0;
+        lastReportedRef.current = null;
+      }
       player.play();
       return;
     }
-    player.pause();
-  }, [autoPlay, player, playerStatus]);
+    if (player.playing) {
+      player.pause();
+    }
+  }, [autoPlay, player]);
 
   useEffect(() => {
     if (!autoPlay) {
@@ -300,6 +311,7 @@ export function MediaPlayer({
       : lastPositionRef.current;
     const target = Math.min(Math.max(0, current + seconds), max);
     player.currentTime = target;
+    endedRef.current = false;
     lastPositionRef.current = target;
     setCurrentTime(target);
     setSeekFeedback({ side, key: Date.now() });
@@ -378,6 +390,7 @@ export function MediaPlayer({
     }
     const target = Math.min(Math.max(fraction, 0), 1) * duration;
     player.currentTime = target;
+    endedRef.current = false;
     lastPositionRef.current = target;
     setCurrentTime(target);
     clearControlsTimer();
@@ -496,10 +509,17 @@ export function MediaPlayer({
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
     const position = isPositiveFinite(player.currentTime) ? player.currentTime : lastPositionRef.current;
     reportPosition(position, duration, true);
+    endedRef.current = true;
     const advanced = onEndedRef.current?.() ?? false;
     if (advanced) {
       return;
     }
+    endedRef.current = false;
+    player.currentTime = 0;
+    lastPositionRef.current = 0;
+    lastReportedRef.current = null;
+    setCurrentTime(0);
+    player.play();
   });
 
   useEffect(() => {
@@ -544,8 +564,9 @@ export function MediaPlayer({
     setFirstFrameRendered(false);
     setPlayerStatus("loading");
     resumeCheckedRef.current = false;
+    endedRef.current = false;
     try {
-      await player.replaceAsync(mediaStreamUrl(id));
+      await player.replaceAsync(source);
       if (autoPlay) {
         player.play();
       }

@@ -136,6 +136,9 @@ export interface ContinueWatchingParams {
 }
 
 export interface TagListParams {
+  favorite?: boolean;
+  includeContainers?: boolean;
+  onlyContainers?: boolean;
   excludeContainerIds?: number[];
 }
 
@@ -351,7 +354,12 @@ export function patchWatchState(id: number, body: WatchStatePatch, options?: Req
 }
 
 export function listTags(params: TagListParams = {}, options?: RequestOptions): Promise<TagList> {
-  const query = buildQuery({ excludeContainerIds: params.excludeContainerIds });
+  const query = buildQuery({
+    favorite: params.favorite,
+    includeContainers: params.includeContainers,
+    onlyContainers: params.onlyContainers,
+    excludeContainerIds: params.excludeContainerIds,
+  });
   return request<TagList>(`/api/tags${query}`, options);
 }
 

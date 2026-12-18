@@ -23,7 +23,7 @@ import { usePatchWatchState } from "@/hooks/use-watch-state";
 import type { MediaSummary, WatchState, WatchStatePatch, WatchStatus } from "@/utils/api";
 import { errorMessage } from "@/utils/errors";
 import { formatDuration, formatYear } from "@/utils/format";
-import { containerHref, parseMediaId } from "@/utils/media";
+import { containerHref, isWithinPlayerWindow, parseMediaId } from "@/utils/media";
 import { absoluteMediaUrl } from "@/utils/api";
 
 interface PlayerStatusScreenProps {
@@ -273,6 +273,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
   const listRef = useRef<FlatList<MediaSummary>>(null);
   const userScrollingRef = useRef(false);
+  const scrollTargetRef = useRef<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
 
@@ -408,6 +409,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
     }
     const safe = (index + sequence.length) % sequence.length;
     const distance = Math.abs(safe - activeIndex);
+    scrollTargetRef.current = safe;
     setScrolledIndex(safe);
     listRef.current?.scrollToIndex({ index: safe, animated: distance <= 1 });
   };
@@ -421,6 +423,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   };
 
   const handleScrollBeginDrag = () => {
+    scrollTargetRef.current = null;
     userScrollingRef.current = true;
   };
 
@@ -441,6 +444,13 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
       return;
     }
     const next = resolveIndexFromOffset(event.nativeEvent.contentOffset.y);
+    const target = scrollTargetRef.current;
+    if (target !== null) {
+      if (next !== target) {
+        return;
+      }
+      scrollTargetRef.current = null;
+    }
     setScrolledIndex((prev) => {
       const current = prev ?? initialIndex;
       return next === current ? prev : next;
@@ -448,6 +458,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   };
 
   const handleMomentumScrollEnd = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+    scrollTargetRef.current = null;
     if (!userScrollingRef.current) {
       return;
     }
@@ -474,7 +485,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
               item={item}
               isActive={index === activeIndex}
               isFocused={isFocused}
-              isInWindow={Math.abs(index - activeIndex) <= 1}
+              isInWindow={isWithinPlayerWindow(index, activeIndex, sequence.length)}
               sequenceLength={sequence.length}
               onEnded={() => handleEnded(index)}
               onPrev={() => goToIndex(index - 1)}

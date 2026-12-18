@@ -1,6 +1,5 @@
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
-import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import type { MediaSummary } from "@/utils/api";
 import { formatDuration } from "@/utils/format";

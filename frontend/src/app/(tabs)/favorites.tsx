@@ -62,7 +62,11 @@ export default function FavoritesScreen() {
     isCollectionsTab,
   );
   const mediaQuery = isCollectionsTab ? collectionsQuery : videosQuery;
-  const tagsQuery = useTags();
+  const tagsQuery = useTags(
+    isCollectionsTab
+      ? { favorite: true, onlyContainers: true }
+      : { favorite: true, includeContainers: false },
+  );
 
   const openMedia = (item: MediaSummary) => {
     router.push(
