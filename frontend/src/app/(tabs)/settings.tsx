@@ -102,12 +102,12 @@ export default function SettingsScreen() {
           <Text className="text-xs text-neutral-500 dark:text-neutral-400">
             {TEXTS.settings.backendUrlHint}
           </Text>
-          <View className="flex-row flex-wrap gap-2">
-            <Button size="sm" onPress={handleSaveServer}>
+          <View className="gap-2 mt-2">
+            <Button onPress={handleSaveServer}>
               {TEXTS.settings.backendUrlSave}
             </Button>
             {serverUrl !== DEFAULT_API_URL ? (
-              <Button variant="secondary" size="sm" onPress={handleResetServer}>
+              <Button variant="secondary" onPress={handleResetServer}>
                 {TEXTS.settings.backendUrlReset}
               </Button>
             ) : null}
