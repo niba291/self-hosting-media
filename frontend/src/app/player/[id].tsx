@@ -153,8 +153,6 @@ function ActivePlayerPage({
   };
   const metaParts = [
     item.year !== null ? formatYear(item.year) : null,
-    item.durationSecs !== null ? formatDuration(item.durationSecs) : null,
-    status !== "none" ? TEXTS.watchStatus[status] : null,
   ].filter((value): value is string => value !== null);
 
   if (!item.available) {
