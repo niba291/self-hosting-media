@@ -1,6 +1,6 @@
 import { Redirect, Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState, useRef, useMemo, useEffect, type ReactNode } from "react";
+import { useState, useRef, useMemo, useEffect, useLayoutEffect, type ReactNode } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {
   ActivityIndicator,
@@ -215,11 +215,8 @@ function PlayerContent({ numericId }: PlayerContentProps) {
 
   const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
   const listRef = useRef<FlatList<MediaSummary>>(null);
-  const resizingRef = useRef(false);
-
-  useEffect(() => {
-    pageHeightRef.current = pageHeight;
-  }, [pageHeight]);
+  const userScrollingRef = useRef(false);
+  const [isResizing, setIsResizing] = useState(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
 
   const sequence: MediaSummary[] = useMemo(() => {
@@ -243,16 +240,26 @@ function PlayerContent({ numericId }: PlayerContentProps) {
 
   const activeIndex = scrolledIndex ?? initialIndex;
 
-  useEffect(() => {
-    if (!resizingRef.current) {
+  useLayoutEffect(() => {
+    if (!isResizing) {
       return undefined;
     }
-    listRef.current?.scrollToIndex({ index: activeIndex, animated: false });
-    const frame = requestAnimationFrame(() => {
-      resizingRef.current = false;
+    const scroll = () =>
+      listRef.current?.scrollToOffset({ offset: activeIndex * pageHeight, animated: false });
+    scroll();
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      scroll();
+      raf2 = requestAnimationFrame(() => {
+        scroll();
+        setIsResizing(false);
+      });
     });
-    return () => cancelAnimationFrame(frame);
-  }, [pageHeight, activeIndex]);
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [isResizing, pageHeight, activeIndex]);
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -334,25 +341,33 @@ function PlayerContent({ numericId }: PlayerContentProps) {
     return true;
   };
 
-  const onViewableItemsChanged = (info: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
-    if (resizingRef.current) {
-      return;
-    }
-    const visible = info.viewableItems.find(
-      (token) => token.isViewable && typeof token.index === "number",
-    );
-    const next = visible?.index;
-    if (typeof next === "number" && next !== activeIndex) {
-      setScrolledIndex(next);
-    }
+  const handleScrollBeginDrag = () => {
+    userScrollingRef.current = true;
   };
 
   const handleLayout = (event: { nativeEvent: { layout: { height: number } } }) => {
     const height = event.nativeEvent.layout.height;
     if (height > 0 && Math.abs(height - pageHeightRef.current) > 1) {
       pageHeightRef.current = height;
-      resizingRef.current = true;
+      setIsResizing(true);
       setPageHeight(height);
+    }
+  };
+
+  const handleMomentumScrollEnd = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+    if (!userScrollingRef.current) {
+      return;
+    }
+    userScrollingRef.current = false;
+    if (isResizing || pageHeight <= 0) {
+      return;
+    }
+    const next = Math.min(
+      sequence.length - 1,
+      Math.max(0, Math.round(event.nativeEvent.contentOffset.y / pageHeight)),
+    );
+    if (next !== activeIndex) {
+      setScrolledIndex(next);
     }
   };
 
@@ -369,7 +384,7 @@ function PlayerContent({ numericId }: PlayerContentProps) {
               item={item}
               isActive={index === activeIndex}
               isFocused={isFocused}
-              isInWindow={index === activeIndex}
+              isInWindow={Math.abs(index - activeIndex) <= 1}
               sequenceLength={sequence.length}
               onEnded={() => handleEnded(index)}
               onPrev={() => goToIndex(index - 1)}
@@ -385,14 +400,14 @@ function PlayerContent({ numericId }: PlayerContentProps) {
           index,
         })}
         style={{ flex: 1 }}
-        pagingEnabled
-        snapToInterval={pageHeight}
+        pagingEnabled={!isResizing}
+        snapToInterval={isResizing ? undefined : pageHeight}
         snapToAlignment="start"
-        scrollEnabled={!isScrubbing}
+        scrollEnabled={!isScrubbing && !isResizing}
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
+        onScrollBeginDrag={handleScrollBeginDrag}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
         initialScrollIndex={initialIndex}
       />
     </View>
