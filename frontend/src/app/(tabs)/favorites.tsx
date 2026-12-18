@@ -118,6 +118,7 @@ export default function FavoritesScreen() {
     <PosterGridSkeleton columns={columns} cardWidth={cardWidth} />
   ) : mediaQuery.isError ? (
     <EmptyState
+      className="mx-4"
       title={TEXTS.library.loadErrorTitle}
       description={loadErrorMessage}
       action={
@@ -132,6 +133,7 @@ export default function FavoritesScreen() {
     />
   ) : hasActiveFilters ? (
     <EmptyState
+      className="mx-4"
       title={TEXTS.library.emptyFilteredTitle}
       description={TEXTS.library.emptyFilteredDescription}
       action={
@@ -142,11 +144,13 @@ export default function FavoritesScreen() {
     />
   ) : isCollectionsTab ? (
     <EmptyState
+      className="mx-4"
       title={TEXTS.favorites.emptyCollectionsTitle}
       description={TEXTS.favorites.emptyCollectionsDescription}
     />
   ) : (
     <EmptyState
+      className="mx-4"
       title={TEXTS.favorites.emptyTitle}
       description={TEXTS.favorites.emptyDescription}
     />

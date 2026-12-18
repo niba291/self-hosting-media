@@ -98,6 +98,7 @@ export default function HomeScreen() {
     <PosterGridSkeleton columns={columns} cardWidth={cardWidth} />
   ) : mediaQuery.isError ? (
     <EmptyState
+      className="mx-4"
       title={TEXTS.library.loadErrorTitle}
       description={loadErrorMessage}
       action={
@@ -112,6 +113,7 @@ export default function HomeScreen() {
     />
   ) : hasActiveFilters ? (
     <EmptyState
+      className="mx-4"
       title={TEXTS.library.emptyFilteredTitle}
       description={TEXTS.library.emptyFilteredDescription}
       action={
@@ -122,6 +124,7 @@ export default function HomeScreen() {
     />
   ) : (
     <EmptyState
+      className="mx-4"
       title={TEXTS.library.emptyTitle}
       description={TEXTS.library.emptyDescription}
     />
