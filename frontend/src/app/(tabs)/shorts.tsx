@@ -156,7 +156,6 @@ export default function ShortsScreen() {
         item={item}
         height={pageHeight}
         isActive={index === currentIndex}
-        isInWindow={Math.abs(index - currentIndex) <= 1}
         isFocused={isFocused}
         onReportProgress={reportProgress}
         onEnded={() => handleShortEnded(index)}

@@ -38,6 +38,8 @@ export interface MediaPlayerProps {
   autoPlay?: boolean;
   muted?: boolean;
   isLandscape?: boolean;
+  viewportWidth?: number;
+  viewportHeight?: number;
   onRotate?: () => void;
   onClose?: () => void;
   overlay?: ReactNode;
@@ -94,6 +96,8 @@ export function MediaPlayer({
   autoPlay = false,
   muted = false,
   isLandscape = false,
+  viewportWidth,
+  viewportHeight,
   onRotate,
   onClose,
   overlay,
@@ -104,7 +108,10 @@ export function MediaPlayer({
   const putMutation = usePutWatchState(id);
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const bottomScrimHeight = Math.min(420, Math.max(220, windowHeight * 0.5));
+  const playerWidth = viewportWidth ?? windowWidth;
+  const playerHeight = viewportHeight ?? windowHeight;
+  const bottomScrimHeight = Math.min(420, Math.max(220, playerHeight * 0.5));
+  const topScrimHeight = insets.top + 76;
 
   const lastPositionRef = useRef<number>(initialResume);
   const lastDurationRef = useRef<number>(knownDurationSecs ?? watchState.durationSecs ?? 0);
@@ -126,17 +133,14 @@ export function MediaPlayer({
     onScrubChangeRef.current = onScrubChange;
   });
 
-  const source = useMemo(
-    () => ({ uri: mediaStreamUrl(id), useCaching: true }),
-    [id],
-  );
+  const source = useMemo(() => ({ uri: mediaStreamUrl(id) }), [id]);
 
   const player = useVideoPlayer(source, (instance) => {
     instance.loop = false;
     instance.muted = muted;
     instance.bufferOptions = {
-      preferredForwardBufferDuration: 30,
-      minBufferForPlayback: 5,
+      preferredForwardBufferDuration: 15,
+      minBufferForPlayback: 2,
       waitsToMinimizeStalling: true,
     };
     instance.timeUpdateEventInterval = 1;
@@ -280,7 +284,7 @@ export function MediaPlayer({
   };
 
   const resolveZone = (locationX: number): TapZone => {
-    const ratio = windowWidth > 0 ? locationX / windowWidth : 0.5;
+    const ratio = playerWidth > 0 ? locationX / playerWidth : 0.5;
     if (ratio < SIDE_ZONE_RATIO) {
       return "left";
     }
@@ -590,9 +594,16 @@ export function MediaPlayer({
           <View
             pointerEvents="none"
             className="absolute left-0 right-0 top-0"
-            style={{ height: insets.top + 76 }}
+            style={{ height: topScrimHeight }}
           >
-            <FadeGradient id={`player-top-${id}`} direction="up" start="0" opacity={0.6} />
+            <FadeGradient
+              id={`player-top-${id}`}
+              direction="up"
+              start="0"
+              opacity={0.6}
+              width={playerWidth}
+              height={topScrimHeight}
+            />
           </View>
           <View
             className="absolute left-0 right-0 top-0 flex-row items-center gap-1"
@@ -648,7 +659,13 @@ export function MediaPlayer({
             className="absolute bottom-0 left-0 right-0"
             style={{ height: bottomScrimHeight }}
           >
-            <FadeGradient id={`player-bottom-${id}`} start="0" opacity={0.92} />
+            <FadeGradient
+              id={`player-bottom-${id}`}
+              start="0"
+              opacity={0.92}
+              width={playerWidth}
+              height={bottomScrimHeight}
+            />
           </View>
           <View
             onTouchStart={() => showControls()}

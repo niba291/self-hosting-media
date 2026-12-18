@@ -91,6 +91,8 @@ export interface FadeGradientProps {
   opacity?: number;
   color?: string;
   direction?: "down" | "up";
+  width?: number;
+  height?: number;
 }
 
 export function FadeGradient({
@@ -100,15 +102,20 @@ export function FadeGradient({
   opacity,
   color = "#000000",
   direction = "down",
+  width,
+  height,
 }: FadeGradientProps) {
   const presetValues = PRESETS[preset];
   const y1 = direction === "up" ? "1" : "0";
   const y2 = direction === "up" ? "0" : "1";
+  const gradientWidth = width ?? "100%";
+  const gradientHeight = height ?? "100%";
 
   return (
     <Svg
-      width="100%"
-      height="100%"
+      key={`${String(gradientWidth)}x${String(gradientHeight)}`}
+      width={gradientWidth}
+      height={gradientHeight}
       style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
       pointerEvents="none"
     >
@@ -118,7 +125,7 @@ export function FadeGradient({
           <Stop offset="1" stopColor={color} stopOpacity={opacity ?? presetValues.opacity} />
         </LinearGradient>
       </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+      <Rect x="0" y="0" width={gradientWidth} height={gradientHeight} fill={`url(#${id})`} />
     </Svg>
   );
 }

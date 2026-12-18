@@ -1,20 +1,22 @@
 import { Redirect, Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback, type ReactNode } from "react";
+import { useState, useRef, useMemo, useEffect, useCallback, type ReactNode } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {
   ActivityIndicator,
-  FlatList,
   Platform,
   Pressable,
   Text,
   useWindowDimensions,
   View,
+  type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import { MediaPlayer } from "@/components/player/media-player";
+import { PlayerSequence } from "@/components/player/player-sequence";
+import type { PlayerSequenceHandle } from "@/components/player/player-sequence-types";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
@@ -60,8 +62,11 @@ function PlayerStatusScreen({ title, description, action, loading = false, onClo
 interface PlayerPageProps {
   item: MediaSummary;
   isActive: boolean;
+  showPoster: boolean;
   isFocused: boolean;
   isLandscape: boolean;
+  viewportWidth: number;
+  viewportHeight: number;
   sequenceLength: number;
   onEnded: () => boolean;
   onPrev: () => void;
@@ -71,11 +76,36 @@ interface PlayerPageProps {
   onRotate: () => void;
 }
 
-function PlayerPage({
+function PlayerPage(props: PlayerPageProps) {
+  const { item, isActive, showPoster } = props;
+
+  if (!isActive) {
+    if (!showPoster) {
+      return <View className="flex-1 bg-black" />;
+    }
+    const poster = absoluteMediaUrl(item.posterUrl) ?? absoluteMediaUrl(item.thumbnailUrl);
+    return (
+      <View className="flex-1 bg-black">
+        {poster ? (
+          <Image
+            source={{ uri: poster }}
+            style={{ width: "100%", height: "100%" }}
+            contentFit="cover"
+          />
+        ) : null}
+      </View>
+    );
+  }
+
+  return <ActivePlayerPage {...props} />;
+}
+
+function ActivePlayerPage({
   item,
-  isActive,
   isFocused,
   isLandscape,
+  viewportWidth,
+  viewportHeight,
   sequenceLength,
   onEnded,
   onPrev,
@@ -127,21 +157,6 @@ function PlayerPage({
     status !== "none" ? TEXTS.watchStatus[status] : null,
   ].filter((value): value is string => value !== null);
 
-  if (!isActive) {
-    const poster = absoluteMediaUrl(item.posterUrl) ?? absoluteMediaUrl(item.thumbnailUrl);
-    return (
-      <View className="flex-1 bg-black">
-        {poster ? (
-          <Image
-            source={{ uri: poster }}
-            style={{ width: "100%", height: "100%" }}
-            contentFit="cover"
-          />
-        ) : null}
-      </View>
-    );
-  }
-
   if (!item.available) {
     return (
       <PlayerStatusScreen
@@ -159,8 +174,10 @@ function PlayerPage({
         watchState={watchState}
         knownDurationSecs={item.durationSecs}
         title={item.title}
-        autoPlay={isActive && isFocused}
+        autoPlay={isFocused}
         isLandscape={isLandscape}
+        viewportWidth={viewportWidth}
+        viewportHeight={viewportHeight}
         onRotate={onRotate}
         onClose={onClose}
         onEnded={onEnded}
@@ -229,9 +246,8 @@ interface PlayerContentProps {
 
 function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const isFocused = useIsFocused();
-  const { height: windowHeight } = useWindowDimensions();
-  const [pageHeight, setPageHeight] = useState(windowHeight);
-  const pageHeightRef = useRef(windowHeight);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const [viewport, setViewport] = useState({ width: windowWidth, height: windowHeight });
   const detailQuery = useLibraryDetail(numericId);
   const detail = detailQuery.data;
   const parentId = detail?.parentId ?? null;
@@ -275,56 +291,22 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   ]);
 
   const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
-  const listRef = useRef<FlatList<MediaSummary>>(null);
-  const userScrollingRef = useRef(false);
-  const scrollTargetRef = useRef<number | null>(null);
-  const [isResizing, setIsResizing] = useState(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
-  const [isLandscape, setIsLandscape] = useState(false);
-  const lastOrientationRef = useRef<boolean | null>(null);
-
-  useEffect(() => {
-    if (Platform.OS === "web") {
-      return undefined;
-    }
-    const update = (orientation: ScreenOrientation.Orientation) => {
-      const landscape =
-        orientation === ScreenOrientation.Orientation.LANDSCAPE_LEFT ||
-        orientation === ScreenOrientation.Orientation.LANDSCAPE_RIGHT;
-      lastOrientationRef.current = landscape;
-      setIsLandscape(landscape);
-    };
-    void ScreenOrientation.getOrientationAsync()
-      .then(update)
-      .catch(() => undefined);
-    const subscription = ScreenOrientation.addOrientationChangeListener((event) => {
-      update(event.orientationInfo.orientation);
-    });
-    return () => {
-      subscription.remove();
-    };
-  }, []);
-
-  const lockScreen = useCallback((landscape: boolean) => {
-    if (Platform.OS === "web") {
-      return;
-    }
-    lastOrientationRef.current = landscape;
-    setIsLandscape(landscape);
-    void ScreenOrientation.lockAsync(
-      landscape
-        ? ScreenOrientation.OrientationLock.LANDSCAPE
-        : ScreenOrientation.OrientationLock.PORTRAIT_UP,
-    ).catch(() => undefined);
-  }, []);
+  const sequenceRef = useRef<PlayerSequenceHandle>(null);
+  const viewportWidth = viewport.width;
+  const viewportHeight = viewport.height;
+  const isLandscape = viewportWidth > viewportHeight;
 
   const handleManualRotate = useCallback(() => {
     if (Platform.OS === "web") {
       return;
     }
-    const next = !(lastOrientationRef.current ?? isLandscape);
-    lockScreen(next);
-  }, [isLandscape, lockScreen]);
+    void ScreenOrientation.lockAsync(
+      !isLandscape
+        ? ScreenOrientation.OrientationLock.LANDSCAPE
+        : ScreenOrientation.OrientationLock.PORTRAIT_UP,
+    ).catch(() => undefined);
+  }, [isLandscape]);
 
   const sequence: MediaSummary[] = useMemo(() => {
     if (!detail) {
@@ -368,27 +350,6 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   }, [sequence, numericId]);
 
   const activeIndex = scrolledIndex ?? initialIndex;
-
-  useLayoutEffect(() => {
-    if (!isResizing) {
-      return undefined;
-    }
-    const scroll = () =>
-      listRef.current?.scrollToOffset({ offset: activeIndex * pageHeight, animated: false });
-    scroll();
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      scroll();
-      raf2 = requestAnimationFrame(() => {
-        scroll();
-        setIsResizing(false);
-      });
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
-  }, [isResizing, pageHeight, activeIndex]);
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -434,7 +395,11 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
     );
   }
 
-  if (!detail || sequence.length === 0) {
+  if (
+    !detail ||
+    sequence.length === 0 ||
+    (detail.parentId !== null && parentQuery.isLoading && !parentQuery.data)
+  ) {
     return <PlayerStatusScreen title={TEXTS.player.loadingVideo} loading onClose={goBack} />;
   }
 
@@ -457,10 +422,8 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
       return;
     }
     const safe = (index + sequence.length) % sequence.length;
-    const distance = Math.abs(safe - activeIndex);
-    scrollTargetRef.current = safe;
-    setScrolledIndex(safe);
-    listRef.current?.scrollToIndex({ index: safe, animated: distance <= 1 });
+    setScrolledIndex((prev) => (prev === safe ? prev : safe));
+    sequenceRef.current?.setPage(safe, Math.abs(safe - activeIndex) <= 1);
   };
 
   const handleEnded = (index: number) => {
@@ -471,70 +434,47 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
     return true;
   };
 
-  const handleScrollBeginDrag = () => {
-    scrollTargetRef.current = null;
-    userScrollingRef.current = true;
+  const handleIndexChange = (index: number) => {
+    const safe = Math.min(Math.max(index, 0), sequence.length - 1);
+    setScrolledIndex((prev) => (prev === safe ? prev : safe));
   };
 
-  const handleLayout = (event: { nativeEvent: { layout: { height: number } } }) => {
-    const height = event.nativeEvent.layout.height;
-    if (height > 0 && Math.abs(height - pageHeightRef.current) > 1) {
-      pageHeightRef.current = height;
-      setIsResizing(true);
-      setPageHeight(height);
-    }
-  };
-
-  const resolveIndexFromOffset = (offsetY: number) =>
-    Math.min(sequence.length - 1, Math.max(0, Math.round(offsetY / pageHeight)));
-
-  const handleScroll = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-    if (Platform.OS !== "web" || isResizing || pageHeight <= 0) {
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    if (width <= 0 || height <= 0) {
       return;
     }
-    const next = resolveIndexFromOffset(event.nativeEvent.contentOffset.y);
-    const target = scrollTargetRef.current;
-    if (target !== null) {
-      if (next !== target) {
-        return;
-      }
-      scrollTargetRef.current = null;
-    }
-    setScrolledIndex((prev) => {
-      const current = prev ?? initialIndex;
-      return next === current ? prev : next;
-    });
-  };
-
-  const handleMomentumScrollEnd = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-    scrollTargetRef.current = null;
-    if (!userScrollingRef.current) {
-      return;
-    }
-    userScrollingRef.current = false;
-    if (isResizing || pageHeight <= 0) {
-      return;
-    }
-    const next = resolveIndexFromOffset(event.nativeEvent.contentOffset.y);
-    if (next !== activeIndex) {
-      setScrolledIndex(next);
-    }
+    setViewport((prev) =>
+      Math.abs(prev.width - width) <= 1 && Math.abs(prev.height - height) <= 1
+        ? prev
+        : { width, height },
+    );
   };
 
   return (
     <View className="flex-1 bg-black" onLayout={handleLayout}>
       <StatusBar hidden />
-      <FlatList
-        ref={listRef}
-        data={sequence}
-        keyExtractor={(item) => String(item.id)}
-        renderItem={({ item, index }) => (
-          <View style={{ height: pageHeight }}>
+      <PlayerSequence
+        ref={sequenceRef}
+        items={sequence}
+        initialIndex={initialIndex}
+        scrollEnabled={!isScrubbing}
+        onIndexChange={handleIndexChange}
+        renderPage={(index) => {
+          const item = sequence[index];
+          if (!item) {
+            return null;
+          }
+          return (
             <PlayerPage
+              key={item.id}
               item={item}
               isActive={index === activeIndex}
+              showPoster={Math.abs(index - activeIndex) <= 1}
               isFocused={isFocused}
               isLandscape={isLandscape}
+              viewportWidth={viewportWidth}
+              viewportHeight={viewportHeight}
               sequenceLength={sequence.length}
               onEnded={() => handleEnded(index)}
               onPrev={() => goToIndex(index - 1)}
@@ -543,25 +483,8 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
               onScrubChange={setIsScrubbing}
               onRotate={handleManualRotate}
             />
-          </View>
-        )}
-        getItemLayout={(_, index) => ({
-          length: pageHeight,
-          offset: pageHeight * index,
-          index,
-        })}
-        style={{ flex: 1 }}
-        pagingEnabled={!isResizing}
-        snapToInterval={isResizing ? undefined : pageHeight}
-        snapToAlignment="start"
-        scrollEnabled={!isScrubbing && !isResizing}
-        decelerationRate="fast"
-        showsVerticalScrollIndicator={false}
-        onScroll={handleScroll}
-        scrollEventThrottle={16}
-        onScrollBeginDrag={handleScrollBeginDrag}
-        onMomentumScrollEnd={handleMomentumScrollEnd}
-        initialScrollIndex={initialIndex}
+          );
+        }}
       />
     </View>
   );

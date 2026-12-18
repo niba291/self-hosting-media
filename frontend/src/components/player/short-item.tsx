@@ -34,7 +34,6 @@ export interface ShortItemProps {
   item: MediaSummary;
   height: number;
   isActive: boolean;
-  isInWindow: boolean;
   isFocused: boolean;
   onReportProgress: ReportShortProgress;
   onEnded?: () => boolean;
@@ -167,20 +166,17 @@ function ShortPlayer({
   const onEndedRef = useRef(onEnded);
   const onScrubChangeRef = useRef(onScrubChange);
   const patchMutation = usePatchWatchState(item.id);
-  const source = useMemo(
-    () => ({ uri: mediaStreamUrl(item.id), useCaching: true }),
-    [item.id],
-  );
+  const source = useMemo(() => ({ uri: mediaStreamUrl(item.id) }), [item.id]);
 
   const player = useVideoPlayer(source, (instance) => {
     instance.loop = false;
     instance.muted = false;
     instance.bufferOptions = {
-      preferredForwardBufferDuration: 30,
-      minBufferForPlayback: 5,
+      preferredForwardBufferDuration: 15,
+      minBufferForPlayback: 2,
       waitsToMinimizeStalling: true,
     };
-    instance.timeUpdateEventInterval = 0.25;
+    instance.timeUpdateEventInterval = 1;
     instance.currentTime = 0;
   });
 
@@ -586,7 +582,13 @@ function ShortPlayer({
             className="absolute bottom-0 left-0 right-0"
             style={{ height: bottomScrimHeight }}
           >
-            <FadeGradient id={`short-bottom-${item.id}`} start="0" opacity={0.92} />
+            <FadeGradient
+              id={`short-bottom-${item.id}`}
+              start="0"
+              opacity={0.92}
+              width={windowWidth}
+              height={bottomScrimHeight}
+            />
           </View>
           <View
             onTouchStart={() => showControls()}
@@ -645,13 +647,12 @@ export function ShortItem({
   item,
   height,
   isActive,
-  isInWindow,
   isFocused,
   onReportProgress,
   onEnded,
   onScrubChange,
 }: ShortItemProps) {
-  const showPlayer = isInWindow && item.available;
+  const showPlayer = isActive && item.available;
   const badges = buildBadges(item, item.watchStatus);
 
   return (
