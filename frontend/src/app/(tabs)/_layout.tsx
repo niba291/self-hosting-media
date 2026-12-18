@@ -68,7 +68,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTarget
           position: "absolute",
           left: 24,
           right: 24,
-          bottom: insets.bottom,
+          bottom: insets.bottom + 12,
           height: 60,
           borderRadius: 30,
           borderWidth: 1,
