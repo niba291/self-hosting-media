@@ -60,19 +60,21 @@ export interface LibraryFilters {
   order?: SortOrder;
 }
 
-export interface UseLibrarySortResult {
-  sort: MediaSort;
+export interface UseSortConfig<T extends string> {
+  defaultSort: T;
+  defaultOrder: SortOrder;
+  defaultOrderBySort: Record<T, SortOrder>;
+}
+
+export interface UseSortResult<T extends string = string> {
+  sort: T;
   order: SortOrder;
-  setSort: (sort: MediaSort) => void;
+  setSort: (sort: T) => void;
   toggleOrder: () => void;
 }
 
-export interface UseDetailSortResult {
-  sort: DetailSort;
-  order: SortOrder;
-  setSort: (sort: DetailSort) => void;
-  toggleOrder: () => void;
-}
+export type UseLibrarySortResult = UseSortResult<MediaSort>;
+export type UseDetailSortResult = UseSortResult<DetailSort>;
 
 export interface UseShortsParams {
   seed?: string;

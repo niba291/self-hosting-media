@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from "react";
 import { ActivityIndicator, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { LibrarySortControls } from "@/components/media/library-sort-controls";
 import { MediaBrowseHeader } from "@/components/media/media-browse-header";
 import { MediaGrid } from "@/components/media/media-grid";
 import { MediaGridEmpty } from "@/components/media/media-grid-empty";
 import { SeriesCard } from "@/components/media/series-card";
+import { LIBRARY_SORT_OPTIONS } from "@/config/sort-options";
 import { TEXTS } from "@/config/texts";
 import { COLORS } from "@/config/theme";
 import { useGridLayout } from "@/hooks/use-grid-layout";
@@ -83,6 +83,13 @@ export default function LibraryScreen() {
           <ActivityIndicator size="small" color={COLORS.accent} />
         ) : null
       }
+      sort={{
+        options: LIBRARY_SORT_OPTIONS,
+        sort,
+        order,
+        onChangeSort: setSort,
+        onToggleOrder: toggleOrder,
+      }}
       searchPlaceholder={TEXTS.library.searchPlaceholder}
       searchText={searchText}
       onChangeSearchText={setSearchText}
@@ -90,14 +97,7 @@ export default function LibraryScreen() {
       selectedTag={tag}
       onSelectTag={setTag}
       padded={false}
-    >
-      <LibrarySortControls
-        sort={sort}
-        order={order}
-        onChangeSort={setSort}
-        onToggleOrder={toggleOrder}
-      />
-    </MediaBrowseHeader>
+    />
   );
 
   return (

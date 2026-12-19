@@ -1,4 +1,4 @@
-import type { DetailSort, MediaSort, WatchStatus } from "@/interfaces";
+import type { WatchStatus } from "@/interfaces";
 
 export const TEXTS = {
   tabs: {
@@ -36,16 +36,20 @@ export const TEXTS = {
     clearFilters: "Limpiar filtros",
     emptyTitle: "Todavía no hay contenido",
     emptyDescription: "Escaneá la biblioteca para que aparezcan tus películas y series.",
-    sortLabel: "Ordenar por",
-    sort: {
+  },
+  sort: {
+    label: "Ordenar por",
+    buttonA11y: "Ordenar resultados",
+    orderAsc: "Ascendente",
+    orderDesc: "Descendente",
+    toggleOrderA11y: (next: string) => `Cambiar orden a ${next.toLowerCase()}`,
+    fields: {
       added: "Recientes",
       title: "Título",
       year: "Año",
       lastWatched: "Último visto",
-    } satisfies Record<MediaSort, string>,
-    orderAsc: "Ascendente",
-    orderDesc: "Descendente",
-    toggleOrderA11y: (next: string) => `Cambiar orden a ${next.toLowerCase()}`,
+      episode: "Episodio",
+    },
   },
   home: {
     title: "Inicio",
@@ -144,16 +148,6 @@ export const TEXTS = {
     saveError: "No se pudo guardar el cambio. Intentá de nuevo.",
     viewExternalRating: "Ver calificación externa",
     externalOpenError: "No se pudo abrir el enlace externo.",
-    sortLabel: "Ordenar por",
-    sortA11y: "Ordenar resultados",
-    sort: {
-      episode: "Episodio",
-      title: "Título",
-      year: "Año",
-    } satisfies Record<DetailSort, string>,
-    orderAsc: "Ascendente",
-    orderDesc: "Descendente",
-    toggleOrderA11y: (next: string) => `Cambiar orden a ${next.toLowerCase()}`,
     episodesTitle: "Episodios",
     folderContentsTitle: "En esta carpeta",
     containersTitle: "Colecciones",

@@ -1,4 +1,5 @@
 import { Text, View } from "react-native";
+import { SearchSortBar } from "@/components/media/search-sort-bar";
 import { TagChips } from "@/components/media/tag-chips";
 import { Input } from "@/components/ui/input";
 import { SectionTitle } from "@/components/ui/section-title";
@@ -10,6 +11,7 @@ export function MediaBrowseHeader({
   titleAccessory,
   titleRight,
   children,
+  sort,
   searchPlaceholder,
   searchText,
   onChangeSearchText,
@@ -29,14 +31,23 @@ export function MediaBrowseHeader({
         {titleRight ? <View className="flex-row items-center gap-3">{titleRight}</View> : null}
       </View>
       {children}
-      <Input
-        placeholder={searchPlaceholder}
-        value={searchText}
-        onChangeText={onChangeSearchText}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="search"
-      />
+      {sort ? (
+        <SearchSortBar
+          placeholder={searchPlaceholder}
+          search={searchText}
+          onChangeSearch={onChangeSearchText}
+          {...sort}
+        />
+      ) : (
+        <Input
+          placeholder={searchPlaceholder}
+          value={searchText}
+          onChangeText={onChangeSearchText}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+      )}
       <TagChips tags={tags} selected={selectedTag} onSelect={onSelectTag} />
       {listTitle ? <SectionTitle>{listTitle}</SectionTitle> : null}
     </View>

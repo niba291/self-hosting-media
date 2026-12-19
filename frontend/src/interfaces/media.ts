@@ -26,11 +26,23 @@ export interface TagChipsProps {
   onSelect: (name: string | undefined) => void;
 }
 
-export interface LibrarySortControlsProps {
-  sort: MediaSort;
+export interface SortOption<T extends string = string> {
+  value: T;
+  label: string;
+}
+
+export interface SortControlsConfig<T extends string = string> {
+  options: SortOption<T>[];
+  sort: T;
   order: SortOrder;
-  onChangeSort: (sort: MediaSort) => void;
+  onChangeSort: (sort: T) => void;
   onToggleOrder: () => void;
+}
+
+export interface SearchSortBarProps<T extends string = string> extends SortControlsConfig<T> {
+  placeholder: string;
+  search: string;
+  onChangeSearch: (value: string) => void;
 }
 
 export interface MediaBrowseHeaderProps {
@@ -38,6 +50,7 @@ export interface MediaBrowseHeaderProps {
   titleAccessory?: ReactNode;
   titleRight?: ReactNode;
   children?: ReactNode;
+  sort?: SortControlsConfig<MediaSort>;
   searchPlaceholder: string;
   searchText: string;
   onChangeSearchText: (value: string) => void;
@@ -61,15 +74,6 @@ export interface DetailErrorStateProps {
 }
 
 export type DetailContentTab = "containers" | "videos";
-
-export interface DetailSearchBarProps {
-  search: string;
-  onChangeSearch: (search: string) => void;
-  sort: DetailSort;
-  order: SortOrder;
-  onChangeSort: (sort: DetailSort) => void;
-  onToggleOrder: () => void;
-}
 
 export interface DetailContentsProps {
   seasons: SeasonSummary[];

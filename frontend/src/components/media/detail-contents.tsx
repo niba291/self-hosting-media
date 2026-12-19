@@ -1,10 +1,11 @@
 import { Text, View } from "react-native";
-import { DetailSearchBar } from "@/components/media/detail-search-bar";
 import { EpisodeRow } from "@/components/media/episode-row";
+import { SearchSortBar } from "@/components/media/search-sort-bar";
 import { SeriesCard } from "@/components/media/series-card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs } from "@/components/ui/tabs";
+import { DETAIL_SORT_OPTIONS } from "@/config/sort-options";
 import { TEXTS } from "@/config/texts";
 import type { DetailContentsProps } from "@/interfaces";
 
@@ -51,9 +52,11 @@ export function DetailContents({
               ))}
             </View>
           ) : null}
-          <DetailSearchBar
+          <SearchSortBar
+            placeholder={TEXTS.library.searchPlaceholder}
             search={contentSearch}
             onChangeSearch={onChangeSearch}
+            options={DETAIL_SORT_OPTIONS}
             sort={detailSort}
             order={detailOrder}
             onChangeSort={onChangeDetailSort}

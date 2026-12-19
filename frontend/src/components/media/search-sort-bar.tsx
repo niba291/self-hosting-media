@@ -6,14 +6,12 @@ import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
 import { COLORS } from "@/config/theme";
-import type { DetailSearchBarProps, DetailSort, SortOrder } from "@/interfaces";
+import type { SearchSortBarProps, SortOrder } from "@/interfaces";
 import { cn } from "@/utils/cn";
 
-const SORT_OPTIONS: DetailSort[] = ["episode", "title", "year"];
-
 const ORDER_LABELS: Record<SortOrder, string> = {
-  asc: TEXTS.detail.orderAsc,
-  desc: TEXTS.detail.orderDesc,
+  asc: TEXTS.sort.orderAsc,
+  desc: TEXTS.sort.orderDesc,
 };
 
 const NEXT_ORDER: Record<SortOrder, SortOrder> = {
@@ -21,14 +19,16 @@ const NEXT_ORDER: Record<SortOrder, SortOrder> = {
   desc: "asc",
 };
 
-export function DetailSearchBar({
+export function SearchSortBar<T extends string>({
+  placeholder,
   search,
   onChangeSearch,
+  options,
   sort,
   order,
   onChangeSort,
   onToggleOrder,
-}: DetailSearchBarProps) {
+}: SearchSortBarProps<T>) {
   const [sortOpen, setSortOpen] = useState(false);
   const { colorScheme } = useColorScheme();
   const iconColor = sortOpen ? COLORS.accent : colorScheme === "dark" ? "#a3a3a3" : COLORS.muted;
@@ -38,16 +38,17 @@ export function DetailSearchBar({
       <View className="flex-row items-center gap-2">
         <View className="flex-1">
           <Input
-            placeholder={TEXTS.library.searchPlaceholder}
+            placeholder={placeholder}
             value={search}
             onChangeText={onChangeSearch}
             autoCapitalize="none"
+            autoCorrect={false}
             returnKeyType="search"
           />
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={TEXTS.detail.sortA11y}
+          accessibilityLabel={TEXTS.sort.buttonA11y}
           accessibilityState={{ expanded: sortOpen }}
           onPress={() => setSortOpen((current) => !current)}
           className={cn(
@@ -63,21 +64,21 @@ export function DetailSearchBar({
       {sortOpen ? (
         <View className="gap-1.5">
           <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            {TEXTS.detail.sortLabel}
+            {TEXTS.sort.label}
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {SORT_OPTIONS.map((option) => (
+            {options.map((option) => (
               <Chip
-                key={option}
-                label={TEXTS.detail.sort[option]}
-                selected={sort === option}
-                onPress={() => onChangeSort(option)}
+                key={option.value}
+                label={option.label}
+                selected={sort === option.value}
+                onPress={() => onChangeSort(option.value)}
               />
             ))}
             <Chip
               label={ORDER_LABELS[order]}
               onPress={onToggleOrder}
-              accessibilityLabel={TEXTS.detail.toggleOrderA11y(ORDER_LABELS[NEXT_ORDER[order]])}
+              accessibilityLabel={TEXTS.sort.toggleOrderA11y(ORDER_LABELS[NEXT_ORDER[order]])}
             />
           </ScrollView>
         </View>
