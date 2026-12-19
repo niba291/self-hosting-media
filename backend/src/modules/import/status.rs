@@ -24,7 +24,7 @@ pub(super) async fn fetch_latest_run(
             Option<String>,
         ),
     >(
-        "SELECT id, started_at, ended_at, json_hash, found, created, updated, removed, expanded, \
+        "SELECT id, started_at, ended_at, source_hash, found, created, updated, removed, expanded, \
          warnings, errors, status, message FROM import_runs ORDER BY id DESC LIMIT 1",
     )
     .fetch_optional(state.pool())
@@ -35,7 +35,7 @@ pub(super) async fn fetch_latest_run(
             id,
             started_at,
             ended_at,
-            json_hash,
+            source_hash,
             found,
             created,
             updated,
@@ -49,7 +49,7 @@ pub(super) async fn fetch_latest_run(
             id,
             started_at,
             ended_at,
-            json_hash,
+            source_hash,
             found,
             created,
             updated,

@@ -120,7 +120,7 @@ async fn missing_or_empty_explicit_artwork_falls_back_to_sidecar() {
 }
 
 #[tokio::test]
-async fn explicit_artwork_outside_library_base_is_served() {
+async fn explicit_artwork_outside_scan_root_is_served() {
     let env = TestEnv::new().await;
     std::fs::create_dir_all(env.root.join("Show")).unwrap();
     let outside = env.dir.join("outside.png");

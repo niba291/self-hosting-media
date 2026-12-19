@@ -8,7 +8,6 @@ use anyhow::{Context, Result, bail};
 const DEFAULT_BIND_ADDR: &str = "0.0.0.0:8080";
 const DEFAULT_DATABASE_URL: &str = "sqlite:///data/library.db?mode=rwc";
 const DEFAULT_THUMB_CACHE_DIR: &str = "/data/thumbnails";
-const DEFAULT_LIBRARY_JSON_PATH: &str = "/data/library.json";
 const DEFAULT_IMPORT_ON_STARTUP: bool = true;
 const DEFAULT_WATCH_LIBRARY: bool = true;
 const DEFAULT_CLEAR_THUMB_CACHE_ON_IMPORT: bool = true;
@@ -26,8 +25,7 @@ pub struct Config {
     pub bind_addr: SocketAddr,
     pub database_url: String,
     pub thumb_cache_dir: PathBuf,
-    pub library_json_path: PathBuf,
-    pub scan_root: Option<PathBuf>,
+    pub scan_root: PathBuf,
     pub import_on_startup: bool,
     pub watch_library: bool,
     pub clear_thumb_cache_on_import: bool,
@@ -92,6 +90,11 @@ impl Config {
             bail!("THUMB_TIMEOUT_SECS must be greater than 0, got 0");
         }
 
+        let scan_root_raw = string_var(&lookup, "SCAN_ROOT", "");
+        if scan_root_raw.is_empty() {
+            bail!("SCAN_ROOT is required and must not be empty");
+        }
+
         Ok(Self {
             bind_addr,
             database_url: string_var(&lookup, "DATABASE_URL", DEFAULT_DATABASE_URL),
@@ -100,19 +103,7 @@ impl Config {
                 "THUMB_CACHE_DIR",
                 DEFAULT_THUMB_CACHE_DIR,
             )),
-            library_json_path: PathBuf::from(string_var(
-                &lookup,
-                "LIBRARY_JSON_PATH",
-                DEFAULT_LIBRARY_JSON_PATH,
-            )),
-            scan_root: {
-                let raw = string_var(&lookup, "SCAN_ROOT", "");
-                if raw.is_empty() {
-                    None
-                } else {
-                    Some(PathBuf::from(raw))
-                }
-            },
+            scan_root: PathBuf::from(scan_root_raw),
             import_on_startup: bool_var(&lookup, "IMPORT_ON_STARTUP", DEFAULT_IMPORT_ON_STARTUP)?,
             watch_library: bool_var(&lookup, "WATCH_LIBRARY", DEFAULT_WATCH_LIBRARY)?,
             clear_thumb_cache_on_import: bool_var(
@@ -187,16 +178,13 @@ mod tests {
 
     #[test]
     fn defaults_match_plan() {
-        let config = Config::from_lookup(|_| None).expect("defaults should be valid");
+        let config = Config::from_lookup(lookup(&[("SCAN_ROOT", "/srv/media")]))
+            .expect("defaults should be valid");
 
         assert_eq!(config.bind_addr, "0.0.0.0:8080".parse().unwrap());
         assert_eq!(config.database_url, "sqlite:///data/library.db?mode=rwc");
         assert_eq!(config.thumb_cache_dir, PathBuf::from("/data/thumbnails"));
-        assert_eq!(
-            config.library_json_path,
-            PathBuf::from("/data/library.json")
-        );
-        assert_eq!(config.scan_root, None);
+        assert_eq!(config.scan_root, PathBuf::from("/srv/media"));
         assert!(config.import_on_startup);
         assert!(config.watch_library);
         assert!(config.clear_thumb_cache_on_import);
@@ -207,9 +195,24 @@ mod tests {
     }
 
     #[test]
+    fn missing_or_empty_scan_root_is_rejected() {
+        for pairs in [vec![], vec![("SCAN_ROOT", "")], vec![("SCAN_ROOT", "   ")]] {
+            let err = Config::from_lookup(lookup(&pairs)).expect_err("SCAN_ROOT must be required");
+            let message = format!("{err:#}");
+            assert!(
+                message.contains("SCAN_ROOT"),
+                "unexpected message: {message}"
+            );
+        }
+    }
+
+    #[test]
     fn invalid_thumb_width_names_the_variable() {
-        let err = Config::from_lookup(lookup(&[("THUMB_WIDTH", "10")]))
-            .expect_err("THUMB_WIDTH=10 must be rejected");
+        let err = Config::from_lookup(lookup(&[
+            ("SCAN_ROOT", "/srv/media"),
+            ("THUMB_WIDTH", "10"),
+        ]))
+        .expect_err("THUMB_WIDTH=10 must be rejected");
         let message = format!("{err:#}");
 
         assert!(
@@ -221,8 +224,11 @@ mod tests {
 
     #[test]
     fn invalid_bind_addr_names_the_variable() {
-        let err = Config::from_lookup(lookup(&[("BIND_ADDR", "not-an-addr")]))
-            .expect_err("invalid BIND_ADDR must be rejected");
+        let err = Config::from_lookup(lookup(&[
+            ("SCAN_ROOT", "/srv/media"),
+            ("BIND_ADDR", "not-an-addr"),
+        ]))
+        .expect_err("invalid BIND_ADDR must be rejected");
         let message = format!("{err:#}");
 
         assert!(
@@ -233,8 +239,11 @@ mod tests {
 
     #[test]
     fn invalid_boolean_names_the_variable() {
-        let err = Config::from_lookup(lookup(&[("IMPORT_ON_STARTUP", "maybe")]))
-            .expect_err("invalid IMPORT_ON_STARTUP must be rejected");
+        let err = Config::from_lookup(lookup(&[
+            ("SCAN_ROOT", "/srv/media"),
+            ("IMPORT_ON_STARTUP", "maybe"),
+        ]))
+        .expect_err("invalid IMPORT_ON_STARTUP must be rejected");
         let message = format!("{err:#}");
 
         assert!(
@@ -250,7 +259,6 @@ mod tests {
             ("THUMB_CACHE_MB", "64"),
             ("THUMB_CONCURRENCY", "4"),
             ("THUMB_TIMEOUT_SECS", "30"),
-            ("LIBRARY_JSON_PATH", "/srv/library.json"),
             ("SCAN_ROOT", "/srv/media"),
             ("IMPORT_ON_STARTUP", "false"),
             ("WATCH_LIBRARY", "false"),
@@ -262,8 +270,7 @@ mod tests {
         assert_eq!(config.thumb_cache_limit_bytes, 64 * 1024 * 1024);
         assert_eq!(config.thumb_concurrency, 4);
         assert_eq!(config.thumb_timeout, Duration::from_secs(30));
-        assert_eq!(config.library_json_path, PathBuf::from("/srv/library.json"));
-        assert_eq!(config.scan_root, Some(PathBuf::from("/srv/media")));
+        assert_eq!(config.scan_root, PathBuf::from("/srv/media"));
         assert!(!config.import_on_startup);
         assert!(!config.watch_library);
         assert!(!config.clear_thumb_cache_on_import);

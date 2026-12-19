@@ -8,7 +8,7 @@ use crate::modules::thumbnail;
 use crate::state::{AppState, ImportNotice};
 
 use super::models::ImportResult;
-use super::{parser, store};
+use super::store;
 
 pub async fn run_import(state: &AppState) -> Result<ImportResult, AppError> {
     let runtime = state.import_runtime();
@@ -30,38 +30,15 @@ pub async fn run_import(state: &AppState) -> Result<ImportResult, AppError> {
 
 async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
     let started = Instant::now();
-    let (document, json_hash) = match state.scan_root() {
-        Some(scan_root) => {
-            let document = crate::modules::scan::generate_document(scan_root).await?;
-            let source = document
-                .items
-                .iter()
-                .map(|item| item.path.as_str())
-                .collect::<Vec<_>>()
-                .join("\n");
-            (document, sha256_hex(source.as_bytes()))
-        }
-        None => {
-            let json_path = &state.config().library_json_path;
-            let bytes = tokio::fs::read(json_path).await.map_err(|error| {
-                if error.kind() == std::io::ErrorKind::NotFound {
-                    AppError::BadRequest(format!(
-                        "library JSON not found at {}",
-                        json_path.display()
-                    ))
-                } else {
-                    AppError::BadRequest(format!(
-                        "failed to read library JSON at {}: {error}",
-                        json_path.display()
-                    ))
-                }
-            })?;
+    let catalog = crate::modules::scan::generate_catalog(state.scan_root()).await?;
+    let source = catalog
+        .items
+        .iter()
+        .map(|item| item.path.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let source_hash = sha256_hex(source.as_bytes());
 
-            let document = parser::parse_library(&bytes)?;
-            let json_hash = sha256_hex(&bytes);
-            (document, json_hash)
-        }
-    };
     let existing_durations: std::collections::HashMap<String, (Option<i64>, Option<f64>)> =
         sqlx::query_as::<_, (String, Option<i64>, Option<f64>)>(
             "SELECT path, mtime, duration_secs FROM media",
@@ -71,7 +48,7 @@ async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
         .into_iter()
         .map(|(path, mtime, duration)| (path, (mtime, duration)))
         .collect();
-    let prepared = store::prepare(document, state.library_base(), &existing_durations).await;
+    let prepared = store::prepare(catalog, &existing_durations).await;
 
     for prepared_item in &prepared.items {
         if let Some(warning) = &prepared_item.warning {
@@ -83,14 +60,14 @@ async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
         }
     }
 
-    let outcome = match store::persist(state.pool(), &prepared, &json_hash).await {
+    let outcome = match store::persist(state.pool(), &prepared, &source_hash).await {
         Ok(outcome) => outcome,
         Err(error) => {
             tracing::error!(error = %error, "library import persistence failed");
             let message = "library import persistence failed";
             if let Err(record_error) = store::record_error_run(
                 state.pool(),
-                Some(&json_hash),
+                Some(&source_hash),
                 prepared.items.len() as i64,
                 message,
             )

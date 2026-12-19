@@ -14,9 +14,9 @@ pub(super) struct MediaSource {
 }
 
 pub(super) async fn base_dir(state: &AppState) -> Result<PathBuf, AppError> {
-    tokio::fs::canonicalize(state.library_base())
+    tokio::fs::canonicalize(state.scan_root())
         .await
-        .map_err(|err| AppError::Internal(format!("library base unavailable: {err}")))
+        .map_err(|err| AppError::Internal(format!("scan root unavailable: {err}")))
 }
 
 pub(super) async fn resolve(state: &AppState, id: i64) -> Result<MediaSource, AppError> {

@@ -1,7 +1,7 @@
 use super::*;
 
 #[tokio::test]
-async fn scan_root_generates_catalog_without_library_json() {
+async fn scan_root_generates_catalog_hierarchy() {
     let scan_root = std::env::temp_dir().join(format!(
         "selfhost-scan-root-{}-{}",
         std::process::id(),

@@ -24,12 +24,12 @@ pub async fn health(State(state): State<AppState>) -> Response {
         tracing::warn!("health check: database unavailable");
     }
 
-    let base = state.library_base();
+    let base = state.scan_root();
     let base_ok = base.is_dir();
     if !base_ok {
         tracing::warn!(
             path = %base.display(),
-            "health check: library base missing"
+            "health check: scan root missing"
         );
     }
 

@@ -29,7 +29,7 @@ pub struct ImportRunSummary {
     pub id: i64,
     pub started_at: String,
     pub ended_at: Option<String>,
-    pub json_hash: Option<String>,
+    pub source_hash: Option<String>,
     pub found: i64,
     pub created: i64,
     pub updated: i64,

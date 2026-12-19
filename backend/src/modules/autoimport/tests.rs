@@ -3,76 +3,53 @@ use std::path::{Path, PathBuf};
 use super::paths::{is_relevant_path, resolve_container_root};
 
 #[test]
-fn relevant_paths_cover_json_and_videos_only() {
-    let json = Path::new("/data/library.json");
-    let thumbs = Path::new("/data/thumbnails");
-    assert!(is_relevant_path(json, json, thumbs, None));
-    assert!(is_relevant_path(
-        Path::new("/data/folders/a.mp4"),
-        json,
-        thumbs,
-        None
-    ));
-    assert!(is_relevant_path(
-        Path::new("/srv/data/folders/b.MKV"),
-        json,
-        thumbs,
-        None
-    ));
-    assert!(!is_relevant_path(
-        Path::new("/data/library.db"),
-        json,
-        thumbs,
-        None
-    ));
-    assert!(!is_relevant_path(
-        Path::new("/data/library.db-wal"),
-        json,
-        thumbs,
-        None
-    ));
-    assert!(!is_relevant_path(
-        Path::new("/data/thumbnails/clip.mp4"),
-        json,
-        thumbs,
-        None
-    ));
-    assert!(!is_relevant_path(
-        Path::new("/data/folders/poster.jpg"),
-        json,
-        thumbs,
-        None
-    ));
-    assert!(!is_relevant_path(
-        Path::new("/data/folders/movie.mp4.part"),
-        json,
-        thumbs,
-        None
-    ));
-}
-
-#[test]
-fn relevant_paths_cover_new_directories_under_scan_root() {
-    let json = Path::new("/data/library.json");
+fn relevant_paths_cover_videos_and_directories_under_scan_root() {
     let thumbs = Path::new("/data/thumbnails");
     let scan_root = Path::new("/srv/data/folders");
     assert!(is_relevant_path(
-        Path::new("/srv/data/folders/new-collection"),
-        json,
+        Path::new("/srv/data/folders/a.mp4"),
         thumbs,
-        Some(scan_root)
+        scan_root
+    ));
+    assert!(is_relevant_path(
+        Path::new("/srv/data/folders/b.MKV"),
+        thumbs,
+        scan_root
+    ));
+    assert!(is_relevant_path(
+        Path::new("/srv/data/folders/new-collection"),
+        thumbs,
+        scan_root
     ));
     assert!(!is_relevant_path(
         Path::new("/srv/data/folders/notes.txt"),
-        json,
         thumbs,
-        Some(scan_root)
+        scan_root
     ));
     assert!(!is_relevant_path(
-        Path::new("/srv/data/folders/new-collection"),
-        json,
+        Path::new("/data/library.db"),
         thumbs,
-        None
+        scan_root
+    ));
+    assert!(!is_relevant_path(
+        Path::new("/data/library.db-wal"),
+        thumbs,
+        scan_root
+    ));
+    assert!(!is_relevant_path(
+        Path::new("/srv/data/folders/poster.jpg"),
+        thumbs,
+        scan_root
+    ));
+    assert!(!is_relevant_path(
+        Path::new("/srv/data/folders/movie.mp4.part"),
+        thumbs,
+        scan_root
+    ));
+    assert!(!is_relevant_path(
+        Path::new("/data/thumbnails/clip.mp4"),
+        thumbs,
+        scan_root
     ));
 }
 

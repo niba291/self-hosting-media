@@ -8,7 +8,7 @@ pub(super) async fn persist_items(
     transaction: &mut Transaction<'_, Sqlite>,
     existing: &HashMap<String, i64>,
     items: &[PreparedItem],
-) -> Result<(HashMap<String, i64>, i64, i64), sqlx::Error> {
+) -> Result<(i64, i64), sqlx::Error> {
     let mut path_to_id: HashMap<String, i64> = HashMap::new();
     let mut created = 0i64;
     let mut updated = 0i64;
@@ -33,7 +33,7 @@ pub(super) async fn persist_items(
         replace_tags(transaction, media_id, &item.tags).await?;
     }
 
-    Ok((path_to_id, created, updated))
+    Ok((created, updated))
 }
 
 async fn upsert_item(
@@ -45,22 +45,16 @@ async fn upsert_item(
     let item = &prepared_item.item;
     if let Some(existing_id) = existing_id {
         sqlx::query(
-            "UPDATE media SET title = ?, description = ?, rating_url = ?, \
-             thumbnail_path = ?, banner_path = ?, duration_secs = ?, size_bytes = ?, mtime = ?, \
-             year = ?, episode_number = ?, season_number = ?, parent_id = ?, is_container = ?, \
-             available = ?, updated_at = datetime('now') WHERE id = ?",
+            "UPDATE media SET title = ?, description = NULL, rating_url = NULL, \
+             thumbnail_path = NULL, banner_path = NULL, duration_secs = ?, size_bytes = ?, \
+             mtime = ?, year = NULL, episode_number = NULL, season_number = NULL, \
+             parent_id = ?, is_container = ?, available = ?, updated_at = datetime('now') \
+             WHERE id = ?",
         )
         .bind(&item.title)
-        .bind(&item.description)
-        .bind(&item.rating_url)
-        .bind(&item.poster_path)
-        .bind(&item.banner_path)
         .bind(item.duration_secs)
         .bind(prepared_item.size_bytes)
         .bind(prepared_item.mtime)
-        .bind(item.year)
-        .bind(item.episode_number)
-        .bind(item.season_number)
         .bind(parent_id)
         .bind(i64::from(item.is_container))
         .bind(i64::from(prepared_item.available))
@@ -74,27 +68,19 @@ async fn upsert_item(
         "INSERT INTO media (path, title, description, rating_url, thumbnail_path, \
          banner_path, duration_secs, size_bytes, mtime, year, episode_number, season_number, \
          parent_id, is_container, available, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
-         COALESCE(?, CASE WHEN ? IS NOT NULL \
+         VALUES (?, ?, NULL, NULL, NULL, NULL, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, \
+         CASE WHEN ? IS NOT NULL \
          THEN strftime('%Y-%m-%dT%H:%M:%SZ', ?, 'unixepoch') \
-         ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END), datetime('now'))",
+         ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END, datetime('now'))",
     )
     .bind(&item.path)
     .bind(&item.title)
-    .bind(&item.description)
-    .bind(&item.rating_url)
-    .bind(&item.poster_path)
-    .bind(&item.banner_path)
     .bind(item.duration_secs)
     .bind(prepared_item.size_bytes)
     .bind(prepared_item.mtime)
-    .bind(item.year)
-    .bind(item.episode_number)
-    .bind(item.season_number)
     .bind(parent_id)
     .bind(i64::from(item.is_container))
     .bind(i64::from(prepared_item.available))
-    .bind(&item.added_at)
     .bind(prepared_item.mtime)
     .bind(prepared_item.mtime)
     .execute(&mut **transaction)
@@ -102,30 +88,12 @@ async fn upsert_item(
     Ok(result.last_insert_rowid())
 }
 
-pub(super) async fn replace_seasons(
+pub(super) async fn clear_seasons(
     transaction: &mut Transaction<'_, Sqlite>,
-    items: &[PreparedItem],
-    path_to_id: &HashMap<String, i64>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM seasons")
         .execute(&mut **transaction)
         .await?;
-    for prepared_item in items {
-        let item = &prepared_item.item;
-        let (Some(parent_path), Some(season_number)) =
-            (item.parent_path.as_deref(), item.season_number)
-        else {
-            continue;
-        };
-        let Some(&parent_id) = path_to_id.get(parent_path) else {
-            continue;
-        };
-        sqlx::query("INSERT OR IGNORE INTO seasons (series_id, season_number) VALUES (?, ?)")
-            .bind(parent_id)
-            .bind(season_number)
-            .execute(&mut **transaction)
-            .await?;
-    }
     Ok(())
 }
 

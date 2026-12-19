@@ -42,36 +42,27 @@ async fn main() -> ExitCode {
     let state = AppState::new(Arc::clone(&config), pool);
 
     if config.import_on_startup {
-        let library_path = config.library_json_path.clone();
-        let should_import =
-            config.scan_root.is_some() || tokio::fs::metadata(&library_path).await.is_ok();
-        if should_import {
-            let state = state.clone();
-            tokio::spawn(async move {
-                tracing::info!("library import started");
-                match modules::import::run_import(&state).await {
-                    Ok(result) => tracing::info!(
-                        run_id = result.run_id,
-                        found = result.found,
-                        created = result.created,
-                        updated = result.updated,
-                        removed = result.removed,
-                        warnings = result.warnings,
-                        "library imported at startup"
-                    ),
-                    Err(err) => tracing::warn!(
-                        path = %library_path.display(),
-                        error = %err,
-                        "library import failed at startup; continuing in degraded mode"
-                    ),
-                }
-            });
-        } else {
-            tracing::warn!(
-                path = %library_path.display(),
-                "library JSON not found; starting with empty library"
-            );
-        }
+        let scan_root = config.scan_root.clone();
+        let state = state.clone();
+        tokio::spawn(async move {
+            tracing::info!("library import started");
+            match modules::import::run_import(&state).await {
+                Ok(result) => tracing::info!(
+                    run_id = result.run_id,
+                    found = result.found,
+                    created = result.created,
+                    updated = result.updated,
+                    removed = result.removed,
+                    warnings = result.warnings,
+                    "library imported at startup"
+                ),
+                Err(err) => tracing::warn!(
+                    path = %scan_root.display(),
+                    error = %err,
+                    "library import failed at startup; continuing in degraded mode"
+                ),
+            }
+        });
     }
 
     modules::autoimport::spawn(state.clone()).await;
@@ -105,8 +96,7 @@ fn log_config(config: &Config) {
         bind_addr = %config.bind_addr,
         database_url = %config.database_url,
         thumb_cache_dir = %config.thumb_cache_dir.display(),
-        library_json_path = %config.library_json_path.display(),
-        scan_root = ?config.scan_root,
+        scan_root = %config.scan_root.display(),
         import_on_startup = config.import_on_startup,
         watch_library = config.watch_library,
         clear_thumb_cache_on_import = config.clear_thumb_cache_on_import,

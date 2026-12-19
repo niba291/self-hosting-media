@@ -55,16 +55,8 @@ impl AppState {
         &self.pool
     }
 
-    pub fn scan_root(&self) -> Option<&Path> {
-        self.config.scan_root.as_deref()
-    }
-
-    pub fn library_base(&self) -> &Path {
-        self.config
-            .library_json_path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."))
+    pub fn scan_root(&self) -> &Path {
+        &self.config.scan_root
     }
 
     pub fn import_runtime(&self) -> &ImportRuntime {

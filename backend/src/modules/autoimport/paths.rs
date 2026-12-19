@@ -10,22 +10,14 @@ pub(super) fn is_relevant_kind(kind: &EventKind) -> bool {
     !matches!(kind, EventKind::Access(_) | EventKind::Other)
 }
 
-pub(super) fn is_relevant_path(
-    path: &Path,
-    library_json_path: &Path,
-    thumb_cache_dir: &Path,
-    scan_root: Option<&Path>,
-) -> bool {
-    if path == library_json_path {
-        return true;
-    }
+pub(super) fn is_relevant_path(path: &Path, thumb_cache_dir: &Path, scan_root: &Path) -> bool {
     if path.starts_with(thumb_cache_dir) {
         return false;
     }
     if has_video_extension(path) {
         return true;
     }
-    scan_root.is_some_and(|root| path.starts_with(root) && path.extension().is_none())
+    path.starts_with(scan_root) && path.extension().is_none()
 }
 
 pub(super) fn has_video_extension(path: &Path) -> bool {
@@ -48,7 +40,7 @@ pub(super) fn resolve_container_root(base: &Path, path: &str) -> PathBuf {
 }
 
 pub(super) async fn container_roots(state: &AppState) -> HashSet<PathBuf> {
-    let base = state.library_base().to_path_buf();
+    let scan_root = state.scan_root();
     let rows: Vec<String> =
         match sqlx::query_scalar("SELECT path FROM media WHERE is_container = 1")
             .fetch_all(state.pool())
@@ -60,12 +52,8 @@ pub(super) async fn container_roots(state: &AppState) -> HashSet<PathBuf> {
 
     let mut roots = HashSet::new();
     for path in rows {
-        let resolved = resolve_container_root(&base, &path);
-        if resolved.starts_with(&base)
-            || state
-                .scan_root()
-                .is_some_and(|root| resolved.starts_with(root))
-        {
+        let resolved = resolve_container_root(scan_root, &path);
+        if resolved.starts_with(scan_root) {
             continue;
         }
         if tokio::fs::metadata(&resolved).await.is_ok() {

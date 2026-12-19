@@ -5,16 +5,16 @@ use super::PersistOutcome;
 pub(super) async fn record_run(
     transaction: &mut Transaction<'_, Sqlite>,
     started_at: &str,
-    json_hash: &str,
+    source_hash: &str,
     outcome: &PersistOutcome,
 ) -> Result<i64, sqlx::Error> {
     let result = sqlx::query(
-        "INSERT INTO import_runs (started_at, ended_at, json_hash, found, created, updated, removed, \
+        "INSERT INTO import_runs (started_at, ended_at, source_hash, found, created, updated, removed, \
          warnings, errors, expanded, status, message) \
          VALUES (?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?)",
     )
     .bind(started_at)
-    .bind(json_hash)
+    .bind(source_hash)
     .bind(outcome.found)
     .bind(outcome.created)
     .bind(outcome.updated)
@@ -30,16 +30,16 @@ pub(super) async fn record_run(
 
 pub async fn record_error_run(
     pool: &SqlitePool,
-    json_hash: Option<&str>,
+    source_hash: Option<&str>,
     found: i64,
     message: &str,
 ) -> Result<i64, sqlx::Error> {
     let result = sqlx::query(
-        "INSERT INTO import_runs (started_at, ended_at, json_hash, found, errors, status, message) \
+        "INSERT INTO import_runs (started_at, ended_at, source_hash, found, errors, status, message) \
          VALUES (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), \
          strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?, ?, 1, 'error', ?)",
     )
-    .bind(json_hash)
+    .bind(source_hash)
     .bind(found)
     .bind(message)
     .execute(pool)

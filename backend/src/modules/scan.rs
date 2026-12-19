@@ -1,11 +1,29 @@
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
+use crate::core::VIDEO_EXTENSIONS;
 use crate::core::error::AppError;
-use crate::modules::import::parser::{LibraryDocument, LibraryItem};
 
-pub async fn generate_document(root: &Path) -> Result<LibraryDocument, AppError> {
-    let metadata = tokio::fs::metadata(root)
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScannedCatalog {
+    pub items: Vec<ScannedItem>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScannedItem {
+    pub path: String,
+    pub title: String,
+    pub is_container: bool,
+    pub parent_path: Option<String>,
+    pub tags: Vec<String>,
+    pub duration_secs: Option<f64>,
+}
+
+pub async fn generate_catalog(root: &Path) -> Result<ScannedCatalog, AppError> {
+    let root = tokio::fs::canonicalize(root)
+        .await
+        .map_err(|error| AppError::Internal(format!("scan root unavailable: {error}")))?;
+    let metadata = tokio::fs::metadata(&root)
         .await
         .map_err(|error| AppError::Internal(format!("scan root unavailable: {error}")))?;
     if !metadata.is_dir() {
@@ -14,14 +32,29 @@ pub async fn generate_document(root: &Path) -> Result<LibraryDocument, AppError>
         ));
     }
 
-    let mut visited: HashSet<PathBuf> = HashSet::new();
-    if let Ok(canonical) = tokio::fs::canonicalize(root).await {
-        visited.insert(canonical);
-    }
+    let mut visited: HashSet<PathBuf> = HashSet::from([root.clone()]);
+    let mut pending: Vec<PathBuf> = vec![root.clone()];
+    let mut items = Vec::new();
 
-    let mut directories: Vec<PathBuf> = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(directory) = stack.pop() {
+    while let Some(directory) = pending.pop() {
+        let segments = relative_segments(&root, &directory);
+        let container_path = path_to_slash(&directory);
+        let tags: Vec<String> = segments.iter().map(|s| prettify_segment(s)).collect();
+
+        if !segments.is_empty() {
+            let raw_title = segments.last().cloned().unwrap_or_default();
+            let parent_path = (segments.len() > 1)
+                .then(|| directory.parent().map(path_to_slash).unwrap_or_default());
+            items.push(ScannedItem {
+                path: container_path.clone(),
+                title: prettify_segment(&raw_title),
+                is_container: true,
+                parent_path,
+                tags: tags.clone(),
+                duration_secs: None,
+            });
+        }
+
         let mut entries = match tokio::fs::read_dir(&directory).await {
             Ok(entries) => entries,
             Err(error) => {
@@ -29,6 +62,7 @@ pub async fn generate_document(root: &Path) -> Result<LibraryDocument, AppError>
                 continue;
             }
         };
+
         loop {
             let entry = match entries.next_entry().await {
                 Ok(Some(entry)) => entry,
@@ -47,73 +81,84 @@ pub async fn generate_document(root: &Path) -> Result<LibraryDocument, AppError>
                 Err(_) => continue,
             };
             let path = entry.path();
-            let is_dir = if file_type.is_symlink() {
-                matches!(tokio::fs::metadata(&path).await, Ok(metadata) if metadata.is_dir())
+
+            if file_type.is_symlink() {
+                match tokio::fs::metadata(&path).await {
+                    Ok(metadata) if metadata.is_dir() => {
+                        if !visited.insert(match tokio::fs::canonicalize(&path).await {
+                            Ok(canonical) => canonical,
+                            Err(_) => continue,
+                        }) {
+                            continue;
+                        }
+                    }
+                    Ok(metadata) if metadata.is_file() => {
+                        if segments.is_empty() || !is_video_file(file_name) {
+                            continue;
+                        }
+                        items.push(video_item(&container_path, &path, &tags));
+                        continue;
+                    }
+                    _ => continue,
+                }
+            } else if file_type.is_dir() {
+                let Ok(canonical) = tokio::fs::canonicalize(&path).await else {
+                    continue;
+                };
+                if !visited.insert(canonical) {
+                    continue;
+                }
+            } else if file_type.is_file() {
+                if segments.is_empty() || !is_video_file(file_name) {
+                    continue;
+                }
+                items.push(video_item(&container_path, &path, &tags));
+                continue;
             } else {
-                file_type.is_dir()
-            };
-            if !is_dir {
                 continue;
             }
-            let Ok(canonical) = tokio::fs::canonicalize(&path).await else {
-                continue;
-            };
-            if !visited.insert(canonical) {
-                continue;
-            }
-            directories.push(path.clone());
-            stack.push(path);
+
+            pending.push(path);
         }
     }
 
-    directories.sort();
-    let items = directories
-        .iter()
-        .map(|directory| container_item(root, directory))
-        .collect();
-    Ok(LibraryDocument { items })
+    items.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok(ScannedCatalog { items })
 }
 
-fn container_item(root: &Path, directory: &Path) -> LibraryItem {
+fn video_item(container_path: &str, path: &Path, tags: &[String]) -> ScannedItem {
+    ScannedItem {
+        path: path_to_slash(path),
+        title: child_title(path),
+        is_container: false,
+        parent_path: Some(container_path.to_string()),
+        tags: tags.to_vec(),
+        duration_secs: None,
+    }
+}
+
+fn relative_segments(root: &Path, directory: &Path) -> Vec<String> {
     let relative = directory.strip_prefix(root).unwrap_or(directory);
-    let segments: Vec<String> = relative
+    relative
         .components()
         .filter_map(|component| match component {
             Component::Normal(part) => part.to_str().map(ToString::to_string),
             _ => None,
         })
-        .collect();
-    let raw_title = segments
-        .last()
-        .cloned()
-        .unwrap_or_else(|| directory.to_string_lossy().into_owned());
-    let title = prettify_segment(&raw_title);
-    let tags: Vec<String> = segments
-        .iter()
-        .map(|segment| prettify_segment(segment))
-        .collect();
-    let parent_path = if segments.len() > 1 {
-        directory.parent().map(path_to_slash)
-    } else {
-        None
-    };
+        .collect()
+}
 
-    LibraryItem {
-        path: path_to_slash(directory),
-        title,
-        is_container: true,
-        expand_children: None,
-        parent_path,
-        season_number: None,
-        episode_number: None,
-        year: None,
-        duration_secs: None,
-        description: None,
-        rating_url: None,
-        tags,
-        poster_path: None,
-        banner_path: None,
-        added_at: None,
+fn child_title(path: &Path) -> String {
+    let stem = path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or_default();
+    let title = stem.replace(['_', '.'], " ");
+    let title = title.trim();
+    if title.is_empty() {
+        stem.trim().to_string()
+    } else {
+        title.to_string()
     }
 }
 
@@ -134,8 +179,27 @@ fn path_to_slash(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
+fn is_video_file(name: &str) -> bool {
+    if is_ignored_file_name(name) {
+        return false;
+    }
+    Path::new(name)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            VIDEO_EXTENSIONS
+                .iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case(extension))
+        })
+}
+
 fn is_ignored_name(name: &str) -> bool {
     name.starts_with('.') || name == "@eaDir" || name == "#recycle"
+}
+
+fn is_ignored_file_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with(".part") || lower.ends_with(".tmp") || lower.ends_with(".!qb")
 }
 
 #[cfg(test)]
@@ -159,27 +223,33 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn generates_containers_from_subdirectories_only() {
+    async fn generates_containers_and_videos_from_subdirectories_only() {
         let root = temp_root("tree");
         std::fs::create_dir_all(root.join("overwatch/kiriko")).unwrap();
         std::fs::create_dir_all(root.join("neo_genesis_evangelion")).unwrap();
         std::fs::create_dir_all(root.join("game-h")).unwrap();
         std::fs::create_dir_all(root.join(".hidden")).unwrap();
         std::fs::create_dir_all(root.join("@eaDir")).unwrap();
+        std::fs::create_dir_all(root.join("game-h/.hidden-dir")).unwrap();
         std::fs::write(root.join("game-h/clip.mp4"), b"clip").unwrap();
+        std::fs::write(root.join("game-h/broken.part"), b"part").unwrap();
+        std::fs::write(root.join("game-h/note.txt"), b"note").unwrap();
+        std::fs::write(root.join("game-h/.hidden.mp4"), b"hidden").unwrap();
         std::fs::write(root.join("loose.mp4"), b"loose").unwrap();
 
-        let document = generate_document(&root).await.expect("scan should succeed");
+        let canonical = std::fs::canonicalize(&root).unwrap();
+        let document = generate_catalog(&root).await.expect("scan should succeed");
+        let root_text = path_to_slash(&canonical);
         let paths: Vec<String> = document
             .items
             .iter()
             .map(|item| item.path.clone())
             .collect();
-        let root_text = path_to_slash(&root);
         assert_eq!(
             paths,
             vec![
                 format!("{root_text}/game-h"),
+                format!("{root_text}/game-h/clip.mp4"),
                 format!("{root_text}/neo_genesis_evangelion"),
                 format!("{root_text}/overwatch"),
                 format!("{root_text}/overwatch/kiriko"),
@@ -191,10 +261,16 @@ mod tests {
             .iter()
             .find(|item| item.path.ends_with("neo_genesis_evangelion"))
             .expect("neo container");
+        assert!(neo.is_container);
         assert_eq!(neo.title, "neo genesis evangelion");
         assert_eq!(neo.tags, vec!["neo genesis evangelion".to_string()]);
+        assert_eq!(neo.parent_path, None);
 
-        let kiriko = &document.items[3];
+        let kiriko = document
+            .items
+            .iter()
+            .find(|item| item.path.ends_with("overwatch/kiriko"))
+            .expect("kiriko container");
         assert!(kiriko.is_container);
         assert_eq!(kiriko.title, "kiriko");
         assert_eq!(
@@ -205,14 +281,75 @@ mod tests {
             kiriko.parent_path.as_deref(),
             Some(format!("{root_text}/overwatch").as_str())
         );
-        assert_eq!(document.items[0].parent_path, None);
+
+        let clip = document
+            .items
+            .iter()
+            .find(|item| item.path.ends_with("game-h/clip.mp4"))
+            .expect("clip video");
+        assert!(!clip.is_container);
+        assert_eq!(clip.title, "clip");
+        assert_eq!(
+            clip.parent_path.as_deref(),
+            Some(format!("{root_text}/game-h").as_str())
+        );
+        assert_eq!(clip.tags, vec!["game-h".to_string()]);
+        assert_eq!(clip.duration_secs, None);
+
+        assert_eq!(
+            document
+                .items
+                .iter()
+                .filter(|item| item.path.ends_with("loose.mp4"))
+                .count(),
+            0
+        );
 
         std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[tokio::test]
-    async fn missing_scan_root_is_an_error() {
-        let root = temp_root("missing");
-        assert!(generate_document(&root).await.is_err());
+    async fn missing_or_non_directory_scan_root_is_an_error() {
+        let missing = temp_root("missing");
+        assert!(generate_catalog(&missing).await.is_err());
+
+        let file = temp_root("file");
+        std::fs::write(&file, b"not a directory").unwrap();
+        assert!(generate_catalog(&file).await.is_err());
+        std::fs::remove_file(&file).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn follows_symlinks_and_avoids_cycles() {
+        use std::os::unix::fs::symlink;
+
+        let root = temp_root("links");
+        let outside = temp_root("outside");
+        std::fs::create_dir_all(root.join("collection")).unwrap();
+        std::fs::create_dir_all(outside.join("nested")).unwrap();
+        std::fs::write(outside.join("linked.mp4"), b"linked").unwrap();
+        std::fs::write(outside.join("nested/deep.mp4"), b"deep").unwrap();
+        symlink(&outside, root.join("collection/external")).unwrap();
+        symlink(&root, root.join("collection/loop")).unwrap();
+
+        let document = generate_catalog(&root)
+            .await
+            .expect("scan with symlinks should succeed");
+        let canonical_root = std::fs::canonicalize(&root).unwrap();
+        let root_text = path_to_slash(&canonical_root);
+        let paths: Vec<String> = document
+            .items
+            .iter()
+            .map(|item| item.path.clone())
+            .collect();
+        assert!(paths.contains(&format!("{root_text}/collection/external")));
+        assert!(paths.contains(&format!("{root_text}/collection/external/nested")));
+        assert!(paths.contains(&format!("{root_text}/collection/external/linked.mp4")));
+        assert!(paths.contains(&format!("{root_text}/collection/external/nested/deep.mp4")));
+        assert!(!paths.iter().any(|path| path.ends_with("collection/loop")));
+
+        std::fs::remove_dir_all(&root).unwrap();
+        std::fs::remove_dir_all(&outside).unwrap();
     }
 }

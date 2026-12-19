@@ -1,5 +1,4 @@
 mod models;
-pub(crate) mod parser;
 mod routes;
 mod runtime;
 mod service;

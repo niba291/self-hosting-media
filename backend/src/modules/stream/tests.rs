@@ -46,9 +46,8 @@ impl TestEnv {
                 thumb_cache_limit_bytes: 64 * 1024 * 1024,
                 thumb_concurrency: 1,
                 thumb_timeout: Duration::from_secs(5),
-                library_json_path: root.join("library.json"),
                 watch_library: false,
-                scan_root: None,
+                scan_root: root.clone(),
                 import_on_startup: false,
                 clear_thumb_cache_on_import: true,
             }),
@@ -337,7 +336,7 @@ async fn container_and_unavailable_and_missing_are_404() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn symlink_outside_library_base_streams() {
+async fn symlink_outside_scan_root_streams() {
     use std::os::unix::fs::symlink;
 
     let env = TestEnv::new().await;

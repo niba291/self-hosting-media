@@ -1,6 +1,5 @@
-use crate::modules::import::parser::LibraryItem;
+use crate::modules::scan::ScannedItem;
 
-mod expansion;
 mod media;
 mod persist;
 mod prepare;
@@ -12,7 +11,7 @@ pub use runs::record_error_run;
 
 #[derive(Debug)]
 pub struct PreparedItem {
-    pub item: LibraryItem,
+    pub item: ScannedItem,
     pub available: bool,
     pub size_bytes: Option<i64>,
     pub mtime: Option<i64>,

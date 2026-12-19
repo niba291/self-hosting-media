@@ -2,30 +2,25 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
-use super::super::parser::{LibraryDocument, LibraryItem};
-use super::expansion::expand_children;
+use crate::modules::scan::{ScannedCatalog, ScannedItem};
+
 use super::{PreparedImport, PreparedItem};
 
 pub async fn prepare(
-    document: LibraryDocument,
-    base: &Path,
+    catalog: ScannedCatalog,
     existing_durations: &HashMap<String, (Option<i64>, Option<f64>)>,
 ) -> PreparedImport {
-    let root = tokio::fs::canonicalize(base).await.ok();
-    let mut source_items = document.items;
+    let expanded = catalog
+        .items
+        .iter()
+        .filter(|item| !item.is_container)
+        .count() as i64;
+    let mut items = Vec::with_capacity(catalog.items.len());
     let mut warnings = 0i64;
-    let mut expanded = 0i64;
-
-    if let Some(root) = &root {
-        let outcome = expand_children(&mut source_items, root).await;
-        warnings += outcome.warnings;
-        expanded = outcome.expanded;
-    }
-
-    let mut items = Vec::with_capacity(source_items.len());
     let mut probe_jobs: Vec<(usize, PathBuf)> = Vec::new();
-    for mut item in source_items {
-        let state = inspect_item(root.as_deref(), &item).await;
+
+    for mut item in catalog.items {
+        let state = inspect_item(&item).await;
 
         if state.available && !item.is_container && item.duration_secs.is_none() {
             if let Some((existing_mtime, existing_duration)) = existing_durations.get(&item.path)
@@ -78,18 +73,8 @@ struct ItemFsState {
     resolved_path: Option<PathBuf>,
 }
 
-async fn inspect_item(root: Option<&Path>, item: &LibraryItem) -> ItemFsState {
-    let Some(root) = root else {
-        return ItemFsState {
-            available: false,
-            size_bytes: None,
-            mtime: None,
-            warning: Some("library base directory is unavailable".to_string()),
-            resolved_path: None,
-        };
-    };
-
-    let candidate = root.join(&item.path);
+async fn inspect_item(item: &ScannedItem) -> ItemFsState {
+    let candidate = PathBuf::from(&item.path);
     let warning = match tokio::fs::canonicalize(&candidate).await {
         Ok(canonical) => match tokio::fs::metadata(&canonical).await {
             Ok(metadata) => {
@@ -108,7 +93,7 @@ async fn inspect_item(root: Option<&Path>, item: &LibraryItem) -> ItemFsState {
                         } else {
                             "path is not a file".to_string()
                         }),
-                        resolved_path: Some(candidate),
+                        resolved_path: Some(canonical),
                     };
                 }
                 let mtime = metadata
@@ -121,7 +106,7 @@ async fn inspect_item(root: Option<&Path>, item: &LibraryItem) -> ItemFsState {
                     size_bytes: (!item.is_container).then_some(metadata.len() as i64),
                     mtime,
                     warning: None,
-                    resolved_path: Some(candidate),
+                    resolved_path: Some(canonical),
                 };
             }
             Err(error) => Some(format!("failed to read metadata: {error}")),

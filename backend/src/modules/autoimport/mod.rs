@@ -21,20 +21,16 @@ pub async fn spawn(state: AppState) {
     }
 
     let (tx, mut rx) = mpsc::unbounded_channel::<()>();
-    let library_json_path = state.config().library_json_path.clone();
     let thumb_cache_dir = state.config().thumb_cache_dir.clone();
-    let scan_root = state.config().scan_root.clone();
+    let scan_root = state.scan_root().to_path_buf();
+    let watcher_scan_root = scan_root.clone();
     let watcher = match notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
         if let Ok(event) = result
             && is_relevant_kind(&event.kind)
-            && event.paths.iter().any(|path| {
-                is_relevant_path(
-                    path,
-                    &library_json_path,
-                    &thumb_cache_dir,
-                    scan_root.as_deref(),
-                )
-            })
+            && event
+                .paths
+                .iter()
+                .any(|path| is_relevant_path(path, &thumb_cache_dir, &watcher_scan_root))
         {
             let _ = tx.send(());
         }
@@ -46,16 +42,12 @@ pub async fn spawn(state: AppState) {
         }
     };
 
-    let base = state.library_base().to_path_buf();
-    watch_path(&watcher, &base).await;
-    if let Some(scan_root) = state.scan_root() {
-        watch_path(&watcher, scan_root).await;
-    }
+    watch_path(&watcher, &scan_root).await;
     let mut roots = container_roots(&state).await;
     for root in &roots {
         watch_path(&watcher, root).await;
     }
-    tracing::info!(path = %base.display(), containers = roots.len(), "library watcher started");
+    tracing::info!(path = %scan_root.display(), containers = roots.len(), "library watcher started");
 
     tokio::spawn(async move {
         loop {
