@@ -1,9 +1,6 @@
 # self-hosting-media
 
-Biblioteca multimedia autoalojada para ver series, películas, videos y shorts desde el teléfono. El catálogo en el backend se alimenta de una de dos fuentes excluyentes:
-
-- **Modo escaneo** (`SCAN_ROOT` definido y no vacío): recorre una carpeta de colecciones y arma contenedores con sus videos expandidos automáticamente.
-- **Modo JSON** (`SCAN_ROOT` vacío o sin definir): importa un catálogo declarativo desde `LIBRARY_JSON_PATH` (por defecto `/data/library.json`).
+Biblioteca multimedia autoalojada para ver series, películas, videos y shorts desde el teléfono. El catálogo en el backend se alimenta escaneando una carpeta de colecciones configurada en `SCAN_ROOT` (obligatoria): cada subdirectorio se convierte en un contenedor y sus videos se agregan automáticamente.
 
 El backend refleja el catálogo en SQLite, sirve los videos con soporte de `Range` (seek) y entrega thumbnails/banners con caché en disco. La app Expo muestra la biblioteca en grilla, el detalle con reproductor, «Continuar viendo» y un feed vertical de shorts.
 
@@ -11,7 +8,7 @@ Sin usuarios ni autenticación: está pensado para una red de confianza (LAN o T
 
 ## Arquitectura
 
-- **Backend** (`backend/`): Rust (edición 2024) + Axum con SQLite vía `sqlx` y migraciones embebidas en `backend/migrations/`. Importa desde `SCAN_ROOT` o `LIBRARY_JSON_PATH` mediante `POST /api/import`, al arrancar (`IMPORT_ON_STARTUP=true`) y por watcher con debounce (`WATCH_LIBRARY=true`). Las importaciones exitosas se notifican por SSE en `GET /api/events` y el frontend invalida sus queries. Genera thumbnails (320 px por defecto, configurable con `w=64..1024`) y banners 1280×720 con `ffmpeg`, con artwork explícito del JSON, sidecars (`poster.*`/`banner.*`/etc.), fallback de episodios en contenedores y caché con ETag/304. No hay `PATCH`/`DELETE` de media: el único estado escribible es `watch-state`.
+- **Backend** (`backend/`): Rust (edición 2024) + Axum con SQLite vía `sqlx` y migraciones embebidas en `backend/migrations/`. Importa escaneando `SCAN_ROOT` mediante `POST /api/import`, al arrancar (`IMPORT_ON_STARTUP=true`) y por watcher con debounce (`WATCH_LIBRARY=true`). Las importaciones exitosas se notifican por SSE en `GET /api/events` y el frontend invalida sus queries. Genera thumbnails (320 px por defecto, configurable con `w=64..1024`) y banners 1280×720 con `ffmpeg`, con sidecars (`poster.*`/`banner.*`/etc.), fallback de episodios en contenedores y caché con ETag/304. No hay `PATCH`/`DELETE` de media: el único estado escribible es `watch-state`.
 - **Frontend** (`frontend/`): Expo SDK 58 + Expo Router + NativeWind (Tailwind) + TanStack Query + `expo-video`/`expo-image`. Habla con el backend por HTTP/SSE; la URL inicial se configura con `EXPO_PUBLIC_API_URL` (fallback `http://192.168.1.71:8081`) y se puede cambiar desde Ajustes.
 - **Despliegue**: `docker-compose.yml` en la raíz construye `backend/Dockerfile` (multi-stage; la imagen final incluye `ffmpeg`/`ffprobe`). El compose publica `${API_PORT:-8081}` en el host hacia el puerto `8080` del contenedor.
 
@@ -32,15 +29,11 @@ Diseño y reglas completas en [`docs/plan.md`](./docs/plan.md) y contrato HTTP e
    ```
 
    - `MEDIA_ROOT`: ruta del **host** con los medios. El compose la monta solo lectura en `/srv/data` dentro del contenedor. Si se deja el default `/srv/data`, host y contenedor comparten la misma ruta.
-   - `SCAN_ROOT`: carpeta de colecciones tal como se ve **dentro del contenedor** (por defecto `/srv/data/folders`), no la ruta del host. Puede tener cualquier nombre.
+   - `SCAN_ROOT`: carpeta de colecciones tal como se ve **dentro del contenedor** (por defecto `/srv/data/folders`), no la ruta del host. Es obligatoria y no puede estar vacía.
    - `API_PORT`: puerto publicado en el host (default `8081`).
-   - `LIBRARY_JSON_PATH`: ruta del JSON dentro del contenedor (default `/data/library.json`).
-   - `./data` (junto al `docker-compose.yml`) se monta en `/data` y guarda SQLite (`library.db`), la caché de thumbnails (`thumbnails/`) y, en modo JSON, `library.json`.
+   - `./data` (junto al `docker-compose.yml`) se monta en `/data` y guarda SQLite (`library.db`) y la caché de thumbnails (`thumbnails/`).
 
-2. Elegir el modo de catálogo:
-
-   - **Modo escaneo** (default de `.env.example`): dejar `SCAN_ROOT=/srv/data/folders` (o la carpeta deseada dentro del montaje) y colocar las colecciones con videos en `$MEDIA_ROOT/folders` o en el equivalente montado. No hace falta JSON. Cada subdirectorio se vuelve un contenedor y sus videos se expanden automáticamente; los archivos sueltos en la raíz de `SCAN_ROOT` no se listan.
-   - **Modo JSON**: dejar `SCAN_ROOT=` vacío en `.env` y colocar el catálogo en `data/library.json` (visible como `/data/library.json`). Las rutas relativas del JSON se resuelven bajo la carpeta padre de `LIBRARY_JSON_PATH` (`/data` en el contenedor; en el host, `./data`); para medios montados usar rutas absolutas **del contenedor** como `/srv/data/...` (no rutas del host si `MEDIA_ROOT` no es `/srv/data`). Ver el formato y reglas en [`docs/api.md`](./docs/api.md) y [`docs/plan.md`](./docs/plan.md).
+2. Colocar las colecciones con videos dentro de `$MEDIA_ROOT/folders` o en la carpeta de `SCAN_ROOT` dentro del montaje. Cada subdirectorio se vuelve un contenedor y sus videos se agregan automáticamente; los archivos sueltos en la raíz de `SCAN_ROOT` no se listan. Ver las reglas de ingesta en [`docs/api.md`](./docs/api.md) y [`docs/plan.md`](./docs/plan.md).
 
 3. Levantar (o reconstruir si se viene de un esquema anterior incompatible):
 
@@ -66,7 +59,7 @@ Diseño y reglas completas en [`docs/plan.md`](./docs/plan.md) y contrato HTTP e
    curl -N http://192.168.1.71:8081/api/events
    ```
 
-   Con `IMPORT_ON_STARTUP=true` (default) se importa automáticamente al arrancar si la fuente está disponible. Si falta el JSON en modo JSON, el backend arranca vacío con un warning; si el JSON es inválido o falla el escaneo, arranca degradado y el error queda en `lastError` de `/api/import/status`. Con `WATCH_LIBRARY=true` el backend reimporta al cambiar la fuente y emite `import-finished` por `/api/events`; el frontend invalida sus datos automáticamente.
+   Con `IMPORT_ON_STARTUP=true` (default) se importa automáticamente al arrancar. Si `SCAN_ROOT` no existe o no es un directorio, el backend arranca degradado y el error queda en `lastError` de `/api/import/status`. Con `WATCH_LIBRARY=true` el backend reimporta al cambiar `SCAN_ROOT` y emite `import-finished` por `/api/events`; el frontend invalida sus datos automáticamente.
 
 ### Variables principales
 
@@ -76,17 +69,16 @@ El compose pasa al contenedor las variables de `.env` con los mismos defaults qu
 | --- | --- | --- |
 | `API_PORT` | `8081` | Puerto del host publicado al 8080 del contenedor (solo compose). |
 | `MEDIA_ROOT` | `/srv/data` | Ruta del host montada en `/srv/data` solo lectura (solo compose). |
-| `SCAN_ROOT` | `/srv/data/folders` en compose | Si está definido y no vacío activa modo escaneo e ignora el JSON; `SCAN_ROOT=` vacío usa modo JSON. |
-| `LIBRARY_JSON_PATH` | `/data/library.json` | Catálogo JSON en modo JSON; su carpeta padre es la base de rutas relativas. |
+| `SCAN_ROOT` | `/srv/data/folders` en compose | Obligatoria; carpeta de colecciones a escanear dentro del contenedor. |
 | `DATABASE_URL` | `sqlite:///data/library.db?mode=rwc` | SQLite. |
 | `THUMB_CACHE_DIR` | `/data/thumbnails` | Caché de thumbnails/banners generados. |
-| `IMPORT_ON_STARTUP` | `true` | Importar al arrancar si hay fuente disponible. |
+| `IMPORT_ON_STARTUP` | `true` | Importar al arrancar si `SCAN_ROOT` está disponible. |
 | `WATCH_LIBRARY` | `true` | Watcher con debounce y emisión SSE. |
 | `CLEAR_THUMB_CACHE_ON_IMPORT` | `true` | Limpiar caché de thumbnails tras importación exitosa. |
 | `THUMB_WIDTH` / `THUMB_CACHE_MB` / `THUMB_CONCURRENCY` / `THUMB_TIMEOUT_SECS` | `320` / `512` / `2` / `15` | Ajustes de thumbnails y `ffmpeg`. |
 | `RUST_LOG` | `info` | Nivel de logs del backend. |
 
-No hay endpoint para editar metadatos desde la app: para cambiar título, tags, jerarquía o artwork se modifica la fuente (JSON o estructura de carpetas) y se reimporta; quitar un item de la fuente elimina su fila de SQLite sin tocar archivos. El volumen de medios siempre se monta read-only.
+No hay endpoint para editar metadatos desde la app: para cambiar título, tags, jerarquía o artwork se modifica la estructura de carpetas o los sidecars y se reimporta; quitar un item de la fuente elimina su fila de SQLite sin tocar archivos. El volumen de medios siempre se monta read-only.
 
 ## Frontend
 
@@ -115,17 +107,17 @@ El backend debe ser accesible desde el teléfono (misma LAN/Wi-Fi o Tailscale). 
 
 ## Desarrollo backend local (sin Docker)
 
-Desde `backend/`, con `ffmpeg`/`ffprobe` instalados. Ejemplo en modo JSON:
+Desde `backend/`, con `ffmpeg`/`ffprobe` instalados:
 
 ```bash
 DATABASE_URL="sqlite:///tmp/opencode/library.db?mode=rwc" \
 THUMB_CACHE_DIR="/tmp/opencode/thumbnails" \
-LIBRARY_JSON_PATH="/ruta/a/tus/videos/library.json" \
+SCAN_ROOT="/ruta/a/colecciones" \
 BIND_ADDR="127.0.0.1:8080" \
 cargo run
 ```
 
-Para modo escaneo, definir `SCAN_ROOT="/ruta/a/colecciones"` (y no hace falta `LIBRARY_JSON_PATH`). Luego importar con `curl -X POST http://127.0.0.1:8080/api/import`. Las rutas relativas se resuelven desde la carpeta padre de `LIBRARY_JSON_PATH`; para una base local nueva borrar cualquier `library.db` existente.
+Luego importar con `curl -X POST http://127.0.0.1:8080/api/import`. Para una base local nueva borrar cualquier `library.db` existente.
 
 Verificación:
 
