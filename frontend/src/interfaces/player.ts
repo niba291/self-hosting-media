@@ -52,6 +52,22 @@ export interface PlayerStatusScreenProps {
   onClose: () => void;
 }
 
+export interface PlayerStatusBackScreenProps {
+  onClose: () => void;
+}
+
+export interface PlayerLoadErrorScreenProps {
+  error: unknown;
+  isFetching: boolean;
+  onRetry: () => void;
+  onClose: () => void;
+}
+
+export interface PlayerUnavailableScreenProps {
+  title: string;
+  onClose: () => void;
+}
+
 export interface PlayerSequenceHandle {
   setPage: (index: number, animated?: boolean) => void;
 }

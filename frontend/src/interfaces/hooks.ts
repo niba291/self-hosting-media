@@ -1,6 +1,12 @@
-import type { GestureResponderEvent } from "react-native";
+import type { RefObject } from "react";
+import type {
+  FlatList,
+  GestureResponderEvent,
+  LayoutChangeEvent,
+} from "react-native";
 import type { QueryKey } from "@tanstack/react-query";
 import type { MediaSummary, PaginatedMedia, Tag, WatchStatePatch, WatchStatus } from "./api";
+import type { ViewableToken } from "./app";
 import type { PlayerSource, SeekSide } from "./player";
 
 export interface PaginatedMediaQueryOptions {
@@ -37,6 +43,55 @@ export interface LibraryFilters {
 
 export interface UseShortsParams {
   seed?: string;
+}
+
+export interface UseShortsFeedOptions {
+  shuffle: boolean;
+}
+
+export interface ShortsViewTokenInfo {
+  viewableItems: ViewableToken[];
+  changed: ViewableToken[];
+}
+
+export interface ShortsItemLayout {
+  length: number;
+  offset: number;
+  index: number;
+}
+
+export interface UseShortsFeedResult {
+  listRef: RefObject<FlatList<MediaSummary> | null>;
+  items: MediaSummary[];
+  currentIndex: number;
+  pageHeight: number;
+  isFocused: boolean;
+  isScrubbing: boolean;
+  isLoading: boolean;
+  isError: boolean;
+  errorMessage: string;
+  isFetchingNextPage: boolean;
+  canRetryNextPage: boolean;
+  refetch: () => void;
+  setScrubbing: (scrubbing: boolean) => void;
+  handleLayout: (event: LayoutChangeEvent) => void;
+  handleLoadMore: () => void;
+  handleShortEnded: (index: number) => boolean;
+  goToIndex: (index: number) => void;
+  onViewableItemsChanged: (info: ShortsViewTokenInfo) => void;
+  viewabilityConfig: { itemVisiblePercentThreshold: number };
+  getItemLayout: (
+    data: ArrayLike<MediaSummary> | null | undefined,
+    index: number,
+  ) => ShortsItemLayout;
+}
+
+export interface UsePlayerViewportResult {
+  viewportWidth: number;
+  viewportHeight: number;
+  isLandscape: boolean;
+  handleLayout: (event: LayoutChangeEvent) => void;
+  handleManualRotate: () => void;
 }
 
 export interface UseMediaBrowseOptions {

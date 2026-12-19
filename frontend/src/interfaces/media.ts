@@ -105,6 +105,25 @@ export interface DetailInfoProps {
   onOpenRating: () => void;
 }
 
+export interface DetailMetadataProps {
+  detail: MediaDetail;
+  saveError: boolean;
+  onOpenParent: (id: number) => void;
+}
+
+export interface DetailProgressProps {
+  progress: number;
+}
+
+export interface DetailSynopsisProps {
+  description: string | null;
+}
+
+export interface ShortsErrorStateProps {
+  description: string;
+  onRetry: () => void;
+}
+
 export interface MediaActionButtonsProps {
   status: WatchStatus;
   favorite: boolean;

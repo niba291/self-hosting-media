@@ -1,24 +1,33 @@
 import { Redirect, Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useRef, useState } from "react";
-import * as ScreenOrientation from "expo-screen-orientation";
-import { Platform, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { useRef, useState } from "react";
+import { View } from "react-native";
 import { PlayerPage } from "@/components/player/player-page";
-import { PlayerStatusScreen } from "@/components/player/player-status-screen";
+import {
+  PlayerInvalidLinkScreen,
+  PlayerLoadErrorScreen,
+  PlayerLoadingScreen,
+  PlayerUnavailableScreen,
+} from "@/components/player/player-status-screens";
 import { PlayerSequence } from "@/components/player/player-sequence";
-import { RetryActions } from "@/components/ui/error-state";
-import { TEXTS } from "@/config/texts";
 import { usePlayerSequence } from "@/hooks/use-player-sequence";
+import { usePlayerViewport } from "@/hooks/use-player-viewport";
 import type { PlayerContentProps, PlayerSequenceHandle } from "@/interfaces";
-import { errorMessage } from "@/utils/errors";
 import { containerHref } from "@/utils/media";
 import { parsePlayerParams } from "@/utils/player";
 
+function goBack() {
+  if (router.canGoBack()) {
+    router.back();
+    return;
+  }
+  router.replace("/");
+}
 
 function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const isFocused = useIsFocused();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const [viewport, setViewport] = useState({ width: windowWidth, height: windowHeight });
+  const { viewportWidth, viewportHeight, isLandscape, handleLayout, handleManualRotate } =
+    usePlayerViewport();
   const { detailQuery, detail, parentQuery, sequence, initialIndex } = usePlayerSequence({
     numericId,
     source,
@@ -29,55 +38,21 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const sequenceRef = useRef<PlayerSequenceHandle>(null);
-  const viewportWidth = viewport.width;
-  const viewportHeight = viewport.height;
-  const isLandscape = viewportWidth > viewportHeight;
   const activeIndex = scrolledIndex ?? initialIndex;
 
-  const handleManualRotate = useCallback(() => {
-    if (Platform.OS === "web") {
-      return;
-    }
-    void ScreenOrientation.lockAsync(
-      !isLandscape
-        ? ScreenOrientation.OrientationLock.LANDSCAPE
-        : ScreenOrientation.OrientationLock.PORTRAIT_UP,
-    ).catch(() => undefined);
-  }, [isLandscape]);
-
-  const goBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace("/");
-  };
-
   if (numericId === null) {
-    return (
-      <PlayerStatusScreen
-        title={TEXTS.detail.invalidLinkTitle}
-        description={TEXTS.detail.invalidLinkDescription}
-        onClose={goBack}
-      />
-    );
+    return <PlayerInvalidLinkScreen onClose={goBack} />;
   }
 
   if (detailQuery.isError) {
     return (
-      <PlayerStatusScreen
-        title={TEXTS.detail.loadErrorTitle}
-        description={errorMessage(detailQuery.error, TEXTS.common.backendUnavailable)}
+      <PlayerLoadErrorScreen
+        error={detailQuery.error}
+        isFetching={detailQuery.isFetching}
+        onRetry={() => {
+          void detailQuery.refetch();
+        }}
         onClose={goBack}
-        action={
-          <RetryActions
-            onRetry={() => {
-              void detailQuery.refetch();
-            }}
-            retryLoading={detailQuery.isFetching}
-            onBack={goBack}
-          />
-        }
       />
     );
   }
@@ -87,7 +62,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
     sequence.length === 0 ||
     (detail.parentId !== null && parentQuery.isLoading && !parentQuery.data)
   ) {
-    return <PlayerStatusScreen title={TEXTS.player.loadingVideo} loading onClose={goBack} />;
+    return <PlayerLoadingScreen onClose={goBack} />;
   }
 
   if (detail.isContainer) {
@@ -95,13 +70,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   }
 
   if (!detail.available) {
-    return (
-      <PlayerStatusScreen
-        title={TEXTS.common.unavailable}
-        description={`${detail.title}. ${TEXTS.detail.unavailableDescription}`}
-        onClose={goBack}
-      />
-    );
+    return <PlayerUnavailableScreen title={detail.title} onClose={goBack} />;
   }
 
   const goToIndex = (index: number) => {
@@ -124,18 +93,6 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const handleIndexChange = (index: number) => {
     const safe = Math.min(Math.max(index, 0), sequence.length - 1);
     setScrolledIndex((prev) => (prev === safe ? prev : safe));
-  };
-
-  const handleLayout = (event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    if (width <= 0 || height <= 0) {
-      return;
-    }
-    setViewport((prev) =>
-      Math.abs(prev.width - width) <= 1 && Math.abs(prev.height - height) <= 1
-        ? prev
-        : { width, height },
-    );
   };
 
   return (
@@ -185,17 +142,6 @@ export default function PlayerScreen() {
     q?: string | string[];
   }>();
   const { numericId, source, tag, q } = parsePlayerParams(params);
-
-  useEffect(() => {
-    return () => {
-      if (Platform.OS === "web") {
-        return;
-      }
-      void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
-        () => undefined,
-      );
-    };
-  }, []);
 
   return (
     <>
