@@ -112,7 +112,6 @@ export interface MediaActionButtonsProps {
   disabled?: boolean;
   onPatch: (action: string, body: WatchStatePatch) => void;
   layout?: "vertical" | "horizontal";
-  showLabels?: boolean;
   variant?: "default" | "overlay";
 }
 
