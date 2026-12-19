@@ -155,6 +155,7 @@ export const TEXTS = {
     seekBar: "Buscar en el video",
     rotateToLandscape: "Girar a horizontal",
     rotateToPortrait: "Girar a vertical",
+    fullscreen: "Pantalla completa",
     nextVideo: "Siguiente",
     previousVideo: "Anterior",
   },

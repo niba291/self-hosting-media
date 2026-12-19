@@ -5,6 +5,7 @@ import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   Text,
   useWindowDimensions,
@@ -110,9 +111,11 @@ export function MediaPlayer({
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const playerWidth = viewportWidth ?? windowWidth;
   const playerHeight = viewportHeight ?? windowHeight;
+  const isDesktop = Platform.OS === "web";
   const bottomScrimHeight = Math.min(420, Math.max(220, playerHeight * 0.5));
   const topScrimHeight = insets.top + 76;
 
+  const videoViewRef = useRef<VideoView>(null);
   const lastPositionRef = useRef<number>(initialResume);
   const lastDurationRef = useRef<number>(knownDurationSecs ?? watchState.durationSecs ?? 0);
   const lastReportAtRef = useRef(0);
@@ -259,6 +262,11 @@ export function MediaPlayer({
   const handleRotatePress = () => {
     onRotate?.();
     showControls();
+  };
+
+  const handleFullscreenPress = () => {
+    showControls();
+    void videoViewRef.current?.enterFullscreen().catch(() => undefined);
   };
 
   const seekBy = (seconds: number, side: SeekSide) => {
@@ -573,6 +581,7 @@ export function MediaPlayer({
     <View className="flex-1 bg-black">
       <StatusBar hidden />
       <VideoView
+        ref={videoViewRef}
         player={player}
         style={{ width: "100%", height: "100%" }}
         nativeControls={false}
@@ -637,16 +646,27 @@ export function MediaPlayer({
             ) : (
               <View className="flex-1" />
             )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                isLandscape ? TEXTS.player.rotateToPortrait : TEXTS.player.rotateToLandscape
-              }
-              onPress={handleRotatePress}
-              className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
-            >
-              <Icon name="screen-rotation" size={26} color="#ffffff" />
-            </Pressable>
+            {isDesktop ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={TEXTS.player.fullscreen}
+                onPress={handleFullscreenPress}
+                className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
+              >
+                <Icon name="fullscreen" size={26} color="#ffffff" />
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isLandscape ? TEXTS.player.rotateToPortrait : TEXTS.player.rotateToLandscape
+                }
+                onPress={handleRotatePress}
+                className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
+              >
+                <Icon name="screen-rotation" size={26} color="#ffffff" />
+              </Pressable>
+            )}
           </View>
           <PlayerCenterButton
             isPlaying={isPlaying}
