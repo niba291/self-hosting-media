@@ -1,9 +1,9 @@
 import { Text, View } from "react-native";
+import { DetailSearchBar } from "@/components/media/detail-search-bar";
 import { EpisodeRow } from "@/components/media/episode-row";
 import { SeriesCard } from "@/components/media/series-card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
 import { TEXTS } from "@/config/texts";
 import type { DetailContentsProps } from "@/interfaces";
@@ -16,11 +16,15 @@ export function DetailContents({
   activeContentTab,
   activeGroupEmpty,
   contentSearch,
+  detailSort,
+  detailOrder,
   containerRows,
   containerCardWidth,
   childVideos,
   onSelectSeason,
   onChangeSearch,
+  onChangeDetailSort,
+  onToggleDetailOrder,
   onChangeTab,
   onPressItem,
 }: DetailContentsProps) {
@@ -47,12 +51,13 @@ export function DetailContents({
               ))}
             </View>
           ) : null}
-          <Input
-            placeholder={TEXTS.library.searchPlaceholder}
-            value={contentSearch}
-            onChangeText={onChangeSearch}
-            autoCapitalize="none"
-            returnKeyType="search"
+          <DetailSearchBar
+            search={contentSearch}
+            onChangeSearch={onChangeSearch}
+            sort={detailSort}
+            order={detailOrder}
+            onChangeSort={onChangeDetailSort}
+            onToggleOrder={onToggleDetailOrder}
           />
           {showContentTabs ? (
             <Tabs

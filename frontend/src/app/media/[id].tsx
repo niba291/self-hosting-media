@@ -85,11 +85,15 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
           activeContentTab={content.activeContentTab}
           activeGroupEmpty={content.activeGroupEmpty}
           contentSearch={content.contentSearch}
+          detailSort={content.detailSort}
+          detailOrder={content.detailOrder}
           containerRows={content.containerRows}
           containerCardWidth={content.containerCardWidth}
           childVideos={content.childVideos}
           onSelectSeason={content.setSelectedSeason}
           onChangeSearch={content.setContentSearch}
+          onChangeDetailSort={content.setDetailSort}
+          onToggleDetailOrder={content.toggleDetailOrder}
           onChangeTab={content.setContentTab}
           onPressItem={content.openItem}
         />

@@ -1,11 +1,13 @@
 import { TEXTS } from "@/config/texts";
 import type {
   DetailContentTab,
+  DetailSort,
   EpisodeGroups,
   MediaDetail,
   MediaSummary,
   PlayTarget,
   SeasonSummary,
+  SortOrder,
 } from "@/interfaces";
 import { groupEpisodesBySeason } from "@/utils/media";
 
@@ -40,6 +42,49 @@ export function filterEpisodesByTitle(episodes: MediaSummary[], search: string):
     return episodes;
   }
   return episodes.filter((episode) => episode.title.toLowerCase().includes(normalized));
+}
+
+type DetailSortValue = number | string | null;
+
+function detailSortValue(episode: MediaSummary, sort: DetailSort): DetailSortValue {
+  if (sort === "title") {
+    return episode.title.toLowerCase();
+  }
+  if (sort === "year") {
+    return episode.year;
+  }
+  return episode.episodeNumber;
+}
+
+function compareDetailValues(a: DetailSortValue, b: DetailSortValue): number {
+  if (typeof a === "string" && typeof b === "string") {
+    return a.localeCompare(b, "es", { sensitivity: "base" });
+  }
+  return (a as number) - (b as number);
+}
+
+export function sortEpisodes(
+  episodes: MediaSummary[],
+  sort: DetailSort,
+  order: SortOrder,
+): MediaSummary[] {
+  const direction = order === "asc" ? 1 : -1;
+  return episodes
+    .map((episode, index) => ({ episode, index, value: detailSortValue(episode, sort) }))
+    .sort((a, b) => {
+      if (a.value === null && b.value === null) {
+        return a.index - b.index;
+      }
+      if (a.value === null) {
+        return 1;
+      }
+      if (b.value === null) {
+        return -1;
+      }
+      const diff = compareDetailValues(a.value, b.value);
+      return diff !== 0 ? diff * direction : a.index - b.index;
+    })
+    .map((entry) => entry.episode);
 }
 
 export function splitEpisodes(episodes: MediaSummary[]): EpisodeGroups {

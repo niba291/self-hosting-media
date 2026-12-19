@@ -2,9 +2,12 @@ import type { ReactElement, ReactNode } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import type {
   ContinueWatchingItem,
+  DetailSort,
   MediaDetail,
+  MediaSort,
   MediaSummary,
   SeasonSummary,
+  SortOrder,
   Tag,
   WatchStatePatch,
   WatchStatus,
@@ -21,6 +24,13 @@ export interface TagChipsProps {
   tags: Tag[];
   selected: string | undefined;
   onSelect: (name: string | undefined) => void;
+}
+
+export interface LibrarySortControlsProps {
+  sort: MediaSort;
+  order: SortOrder;
+  onChangeSort: (sort: MediaSort) => void;
+  onToggleOrder: () => void;
 }
 
 export interface MediaBrowseHeaderProps {
@@ -52,6 +62,15 @@ export interface DetailErrorStateProps {
 
 export type DetailContentTab = "containers" | "videos";
 
+export interface DetailSearchBarProps {
+  search: string;
+  onChangeSearch: (search: string) => void;
+  sort: DetailSort;
+  order: SortOrder;
+  onChangeSort: (sort: DetailSort) => void;
+  onToggleOrder: () => void;
+}
+
 export interface DetailContentsProps {
   seasons: SeasonSummary[];
   activeSeason: number | null;
@@ -60,11 +79,15 @@ export interface DetailContentsProps {
   activeContentTab: DetailContentTab;
   activeGroupEmpty: boolean;
   contentSearch: string;
+  detailSort: DetailSort;
+  detailOrder: SortOrder;
   containerRows: MediaSummary[][];
   containerCardWidth: number;
   childVideos: MediaSummary[];
   onSelectSeason: (seasonNumber: number) => void;
   onChangeSearch: (search: string) => void;
+  onChangeDetailSort: (sort: DetailSort) => void;
+  onToggleDetailOrder: () => void;
   onChangeTab: (tab: DetailContentTab) => void;
   onPressItem: (item: MediaSummary) => void;
 }

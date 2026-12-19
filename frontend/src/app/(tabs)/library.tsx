@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { ActivityIndicator, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { LibrarySortControls } from "@/components/media/library-sort-controls";
 import { MediaBrowseHeader } from "@/components/media/media-browse-header";
 import { MediaGrid } from "@/components/media/media-grid";
 import { MediaGridEmpty } from "@/components/media/media-grid-empty";
@@ -8,6 +9,7 @@ import { SeriesCard } from "@/components/media/series-card";
 import { TEXTS } from "@/config/texts";
 import { COLORS } from "@/config/theme";
 import { useGridLayout } from "@/hooks/use-grid-layout";
+import { useLibrarySort } from "@/hooks/use-library-sort";
 import { useLibraryList, useMediaList } from "@/hooks/use-media";
 import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { LibraryFilters, MediaSummary } from "@/interfaces";
@@ -34,21 +36,26 @@ export default function LibraryScreen() {
     clearFilters,
     openMedia,
   } = useMediaBrowse();
+  const { sort, order, setSort, toggleOrder } = useLibrarySort();
 
   const filters = useMemo<LibraryFilters>(
     () => ({
       tag,
       q: hasQuery ? debouncedQuery : undefined,
+      sort,
+      order,
     }),
-    [tag, hasQuery, debouncedQuery],
+    [tag, hasQuery, debouncedQuery, sort, order],
   );
 
   const libraryQuery = useLibraryList(filters, tag === undefined && !hasQuery);
   const flatQuery = useMediaList(
     {
       tag,
-      onlyContainers: hasQuery ? undefined : true,
       q: hasQuery ? debouncedQuery : undefined,
+      sort,
+      order,
+      onlyContainers: hasQuery ? undefined : true,
     },
     tag !== undefined || hasQuery,
   );
@@ -83,7 +90,14 @@ export default function LibraryScreen() {
       selectedTag={tag}
       onSelectTag={setTag}
       padded={false}
-    />
+    >
+      <LibrarySortControls
+        sort={sort}
+        order={order}
+        onChangeSort={setSort}
+        onToggleOrder={toggleOrder}
+      />
+    </MediaBrowseHeader>
   );
 
   return (

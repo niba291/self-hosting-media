@@ -5,7 +5,16 @@ import type {
   LayoutChangeEvent,
 } from "react-native";
 import type { QueryKey } from "@tanstack/react-query";
-import type { MediaSummary, PaginatedMedia, Tag, WatchStatePatch, WatchStatus } from "./api";
+import type {
+  DetailSort,
+  MediaSort,
+  MediaSummary,
+  PaginatedMedia,
+  SortOrder,
+  Tag,
+  WatchStatePatch,
+  WatchStatus,
+} from "./api";
 import type { MediaGridLayout } from "./media";
 import type { ViewableToken } from "./app";
 import type { PlayerSource, SeekSide } from "./player";
@@ -40,11 +49,29 @@ export interface MediaFilters {
   q?: string;
   favorite?: boolean;
   topLevel?: boolean;
+  sort?: MediaSort;
+  order?: SortOrder;
 }
 
 export interface LibraryFilters {
   tag?: string;
   q?: string;
+  sort?: MediaSort;
+  order?: SortOrder;
+}
+
+export interface UseLibrarySortResult {
+  sort: MediaSort;
+  order: SortOrder;
+  setSort: (sort: MediaSort) => void;
+  toggleOrder: () => void;
+}
+
+export interface UseDetailSortResult {
+  sort: DetailSort;
+  order: SortOrder;
+  setSort: (sort: DetailSort) => void;
+  toggleOrder: () => void;
 }
 
 export interface UseShortsParams {
