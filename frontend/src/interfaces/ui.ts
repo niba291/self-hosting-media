@@ -1,0 +1,46 @@
+import type { ReactNode } from "react";
+import type { PressableProps, ViewProps } from "react-native";
+import type { ICON_PATHS } from "@/components/ui/icons-data";
+
+export type ClassValue = string | false | null | undefined;
+
+export type IconName = keyof typeof ICON_PATHS;
+
+export interface IconProps {
+  name: IconName;
+  size?: number;
+  color?: string;
+}
+
+export interface BadgeProps {
+  label: string;
+}
+
+export interface LoadingProps {
+  message?: string;
+  className?: string;
+}
+
+export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonSize = "sm" | "md";
+
+export interface ButtonProps extends Omit<PressableProps, "children"> {
+  children: ReactNode;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  loading?: boolean;
+}
+
+export type CardProps = ViewProps;
+
+export interface EmptyStateProps {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  className?: string;
+}
+
+export interface ChipProps extends Omit<PressableProps, "children"> {
+  label: string;
+  selected?: boolean;
+}

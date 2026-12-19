@@ -1,16 +1,6 @@
-import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, type PressableProps } from "react-native";
+import { ActivityIndicator, Pressable, Text } from "react-native";
+import type { ButtonProps, ButtonSize, ButtonVariant } from "@/interfaces";
 import { cn } from "@/utils/cn";
-
-export type ButtonVariant = "primary" | "secondary" | "ghost";
-export type ButtonSize = "sm" | "md";
-
-export interface ButtonProps extends Omit<PressableProps, "children"> {
-  children: ReactNode;
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  loading?: boolean;
-}
 
 const containerVariants: Record<ButtonVariant, string> = {
   primary:

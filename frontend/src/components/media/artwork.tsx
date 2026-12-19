@@ -1,23 +1,9 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Platform, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, Text, View } from "react-native";
+import type { ArtworkImageProps, FadeGradientProps, FadePreset } from "@/interfaces";
 import { initialOf } from "@/utils/media";
-
-export interface ArtworkImageProps {
-  uri: string | null;
-  fallbackUri?: string | null;
-  title: string;
-  available?: boolean;
-  fallback?: string;
-  fallbackClassName?: string;
-  contentFit?: "cover" | "contain";
-  recyclingKey?: string;
-  transition?: number;
-  showFallback?: boolean;
-  className?: string;
-  style?: StyleProp<ViewStyle>;
-}
 
 export function ArtworkImage({
   uri,
@@ -67,8 +53,6 @@ export function ArtworkImage({
   );
 }
 
-export type FadePreset = "poster" | "banner" | "row";
-
 const PRESETS: Record<FadePreset, { start: string; opacity: number }> = {
   poster: {
     start: Platform.OS === "web" ? "0.7" : "0.55",
@@ -83,16 +67,6 @@ const PRESETS: Record<FadePreset, { start: string; opacity: number }> = {
     opacity: Platform.OS === "web" ? 0.45 : 0.85,
   },
 };
-
-export interface FadeGradientProps {
-  preset?: FadePreset;
-  start?: string;
-  opacity?: number;
-  color?: string;
-  direction?: "down" | "up";
-  width?: number;
-  height?: number;
-}
 
 function withAlpha(color: string, alpha: number): string {
   const hex = color.trim();

@@ -1,12 +1,12 @@
-import { buildQuery, request, type RequestOptions } from "@/api/client";
+import { buildQuery, request } from "@/api/client";
 import type {
+  ListLibraryParams,
   ListMediaParams,
   LibraryContainersResponse,
   MediaDetail,
   PaginatedMedia,
-} from "@/api/types";
-
-export type ListLibraryParams = Omit<ListMediaParams, "topLevel" | "parentId" | "includeContainers">;
+  RequestOptions,
+} from "@/interfaces";
 
 export function listMedia(params: ListMediaParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({

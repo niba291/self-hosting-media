@@ -1,17 +1,9 @@
-import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-
-export interface PlayerStatusScreenProps {
-  title: string;
-  description?: string;
-  action?: ReactNode;
-  loading?: boolean;
-  onClose: () => void;
-}
+import type { PlayerStatusScreenProps } from "@/interfaces";
 
 export function PlayerStatusScreen({
   title,

@@ -5,25 +5,7 @@ import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
-import type { MediaSummary, SeasonSummary } from "@/api";
-import type { DetailContentTab } from "@/utils/media-detail";
-
-export interface DetailContentsProps {
-  seasons: SeasonSummary[];
-  activeSeason: number | null;
-  episodeCount: number;
-  showContentTabs: boolean;
-  activeContentTab: DetailContentTab;
-  activeGroupEmpty: boolean;
-  contentSearch: string;
-  containerRows: MediaSummary[][];
-  containerCardWidth: number;
-  childVideos: MediaSummary[];
-  onSelectSeason: (seasonNumber: number) => void;
-  onChangeSearch: (search: string) => void;
-  onChangeTab: (tab: DetailContentTab) => void;
-  onPressItem: (item: MediaSummary) => void;
-}
+import type { DetailContentsProps } from "@/interfaces";
 
 export function DetailContents({
   seasons,

@@ -1,25 +1,18 @@
-import { TopTabs, type MaterialTopTabBarProps } from "expo-router/js-top-tabs";
+import { TopTabs } from "expo-router/js-top-tabs";
 import { BlurTargetView, BlurView } from "expo-blur";
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Appearance, Keyboard, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { TEXTS } from "@/config/texts";
 import { TabSwipeContext } from "@/context/tab-swipe";
-import { Icon, type IconName } from "@/components/ui/icon";
-
-interface TabIconProps {
-  name: IconName;
-  color: string;
-}
+import { Icon } from "@/components/ui/icon";
+import type { FloatingTabBarProps, TabIconProps } from "@/interfaces";
 
 function TabIcon({ name, color }: TabIconProps) {
   return <Icon name={name} size={24} color={color} />;
 }
 
-type FloatingTabBarProps = MaterialTopTabBarProps & {
-  blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
-};
 
 function useSystemDark() {
   const [isDark, setIsDark] = useState(() => Platform.OS !== "web" && Appearance.getColorScheme() === "dark");

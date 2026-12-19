@@ -2,15 +2,9 @@ import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { TEXTS } from "@/config/texts";
-import type { MediaSummary } from "@/api";
+import type { SeriesCardProps } from "@/interfaces";
 import { formatDuration, formatYear } from "@/utils/format";
 import { bannerUri, posterUri } from "@/utils/media";
-
-export interface SeriesCardProps {
-  item: MediaSummary;
-  width: number;
-  onPress?: (item: MediaSummary) => void;
-}
 
 export const SeriesCard = memo(function SeriesCard({ item, width, onPress }: SeriesCardProps) {
   const progress = Math.min(100, Math.max(0, item.progressPct));

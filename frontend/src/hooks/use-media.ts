@@ -11,20 +11,11 @@ import {
   listLibrary,
   listLibraryContainers,
   listMedia,
-  type ContinueWatchingResponse,
 } from "@/api";
+import type { ContinueWatchingResponse, LibraryFilters, MediaFilters } from "@/interfaces";
 
 export const MEDIA_PAGE_SIZE = 40;
 export const CONTINUE_WATCHING_LIMIT = 20;
-
-export interface MediaFilters {
-  tag?: string;
-  onlyContainers?: boolean;
-  includeContainers?: boolean;
-  q?: string;
-  favorite?: boolean;
-  topLevel?: boolean;
-}
 
 export function useMediaList(filters: MediaFilters, enabled = true) {
   const { excludedContainerIds, serverUrl } = useAppPreferences();
@@ -39,11 +30,6 @@ export function useMediaList(filters: MediaFilters, enabled = true) {
       }),
     enabled,
   });
-}
-
-export interface LibraryFilters {
-  tag?: string;
-  q?: string;
 }
 
 export function useLibraryList(filters: LibraryFilters, enabled = true) {

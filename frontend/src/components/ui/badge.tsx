@@ -1,8 +1,6 @@
 import { Text, View } from "react-native";
 
-export interface BadgeProps {
-  label: string;
-}
+import type { BadgeProps } from "@/interfaces";
 
 export function Badge({ label }: BadgeProps) {
   return (

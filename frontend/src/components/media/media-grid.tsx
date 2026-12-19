@@ -1,21 +1,6 @@
-import { useCallback, useState, type ReactElement } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, View } from "react-native";
-import type { MediaSummary } from "@/api";
-
-interface MediaGridProps {
-  items: MediaSummary[];
-  columns: number;
-  cardWidth: number;
-  gap: number;
-  paddingHorizontal: number;
-  renderItem: (item: MediaSummary) => ReactElement;
-  header?: ReactElement | null;
-  empty?: ReactElement | null;
-  hasNextPage: boolean | undefined;
-  isFetchingNextPage: boolean;
-  fetchNextPage: () => unknown;
-  onRefresh: () => Promise<unknown>;
-}
+import type { MediaGridProps, MediaSummary } from "@/interfaces";
 
 const keyExtractor = (item: MediaSummary) => String(item.id);
 

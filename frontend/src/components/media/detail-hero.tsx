@@ -2,23 +2,7 @@ import { Pressable, View } from "react-native";
 import { DetailBanner } from "@/components/media/detail-banner";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import { Icon } from "@/components/ui/icon";
-import type { MediaDetail, MediaSummary, WatchStatePatch, WatchStatus } from "@/api";
-
-export interface DetailHeroProps {
-  detail: MediaDetail;
-  bannerUri: string | null;
-  posterUri: string | null;
-  isDark: boolean;
-  topInset: number;
-  status: WatchStatus;
-  favorite: boolean;
-  pendingAction: string | null;
-  saving: boolean;
-  playTarget: MediaSummary | null;
-  playLabel: string;
-  onPatch: (action: string, body: WatchStatePatch) => void;
-  onPlay: (item: MediaSummary) => void;
-}
+import type { DetailHeroProps } from "@/interfaces";
 
 export function DetailHero({
   detail,

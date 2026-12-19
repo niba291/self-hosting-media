@@ -1,15 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  patchWatchState,
-  putWatchState,
-  type WatchState,
-  type WatchStatePatch,
-} from "@/api";
-
-export interface PutWatchStateVariables {
-  positionSecs: number;
-  durationSecs: number;
-}
+import { patchWatchState, putWatchState } from "@/api";
+import type { PutWatchStateVariables, WatchState, WatchStatePatch } from "@/interfaces";
 
 export function usePutWatchState(id: number) {
   return useMutation<WatchState, Error, PutWatchStateVariables>({

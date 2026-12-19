@@ -2,17 +2,9 @@ import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { TEXTS } from "@/config/texts";
-import type { MediaSummary } from "@/api";
+import type { PosterCardProps } from "@/interfaces";
 import { formatDuration } from "@/utils/format";
 import { posterUri } from "@/utils/media";
-
-export interface PosterCardProps {
-  item: MediaSummary;
-  width: number;
-  onPress?: (item: MediaSummary) => void;
-  showEpisodeCount?: boolean;
-  favorite?: boolean;
-}
 
 export const PosterCard = memo(function PosterCard({
   item,

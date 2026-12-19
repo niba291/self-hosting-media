@@ -1,13 +1,6 @@
 import { useMemo } from "react";
-import type { MediaSummary } from "@/api";
+import type { MediaSummary, PlayerSequenceParams } from "@/interfaces";
 import { useContinueWatching, useLibraryDetail, useMediaList } from "@/hooks/use-media";
-
-export interface PlayerSequenceParams {
-  numericId: number | null;
-  source?: string;
-  tag?: string;
-  q?: string;
-}
 
 export function usePlayerSequence({ numericId, source, tag, q }: PlayerSequenceParams) {
   const detailQuery = useLibraryDetail(numericId);

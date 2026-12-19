@@ -1,0 +1,215 @@
+import type { ReactElement, ReactNode } from "react";
+import type { StyleProp, ViewStyle } from "react-native";
+import type {
+  ContinueWatchingItem,
+  MediaDetail,
+  MediaSummary,
+  SeasonSummary,
+  Tag,
+  WatchStatePatch,
+  WatchStatus,
+} from "./api";
+import type { IconName } from "./ui";
+
+export interface PosterGridSkeletonProps {
+  columns: number;
+  cardWidth: number;
+  rows?: number;
+}
+
+export interface TagChipsProps {
+  tags: Tag[];
+  selected: string | undefined;
+  onSelect: (name: string | undefined) => void;
+}
+
+export interface DetailStateShellProps {
+  onBack: () => void;
+  children: ReactNode;
+}
+
+export interface DetailErrorStateProps {
+  error: unknown;
+  isFetching: boolean;
+  onRetry: () => void;
+  onBack: () => void;
+}
+
+export type DetailContentTab = "containers" | "videos";
+
+export interface DetailContentsProps {
+  seasons: SeasonSummary[];
+  activeSeason: number | null;
+  episodeCount: number;
+  showContentTabs: boolean;
+  activeContentTab: DetailContentTab;
+  activeGroupEmpty: boolean;
+  contentSearch: string;
+  containerRows: MediaSummary[][];
+  containerCardWidth: number;
+  childVideos: MediaSummary[];
+  onSelectSeason: (seasonNumber: number) => void;
+  onChangeSearch: (search: string) => void;
+  onChangeTab: (tab: DetailContentTab) => void;
+  onPressItem: (item: MediaSummary) => void;
+}
+
+export interface ArtworkImageProps {
+  uri: string | null;
+  fallbackUri?: string | null;
+  title: string;
+  available?: boolean;
+  fallback?: string;
+  fallbackClassName?: string;
+  contentFit?: "cover" | "contain";
+  recyclingKey?: string;
+  transition?: number;
+  showFallback?: boolean;
+  className?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+export type FadePreset = "poster" | "banner" | "row";
+
+export interface FadeGradientProps {
+  preset?: FadePreset;
+  start?: string;
+  opacity?: number;
+  color?: string;
+  direction?: "down" | "up";
+  width?: number;
+  height?: number;
+}
+
+export interface DetailInfoProps {
+  detail: MediaDetail;
+  saveError: boolean;
+  showUnavailable: boolean;
+  externalError: string | null;
+  onOpenParent: (id: number) => void;
+  onOpenRating: () => void;
+}
+
+export interface MediaActionButtonsProps {
+  status: WatchStatus;
+  favorite: boolean;
+  pendingAction: string | null;
+  disabled?: boolean;
+  onPatch: (action: string, body: WatchStatePatch) => void;
+  layout?: "vertical" | "horizontal";
+  showLabels?: boolean;
+  variant?: "default" | "overlay";
+}
+
+export interface ActionButtonConfig {
+  action: string;
+  active: boolean;
+  label: string;
+  icon: IconName;
+  color: string;
+  overlayColor: string;
+  activeClassName: string;
+  body: WatchStatePatch;
+}
+
+export interface MediaGridProps {
+  items: MediaSummary[];
+  columns: number;
+  cardWidth: number;
+  gap: number;
+  paddingHorizontal: number;
+  renderItem: (item: MediaSummary) => ReactElement;
+  header?: ReactElement | null;
+  empty?: ReactElement | null;
+  hasNextPage: boolean | undefined;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => unknown;
+  onRefresh: () => Promise<unknown>;
+}
+
+export interface PosterCardProps {
+  item: MediaSummary;
+  width: number;
+  onPress?: (item: MediaSummary) => void;
+  showEpisodeCount?: boolean;
+  favorite?: boolean;
+}
+
+export interface ContinueWatchingRowProps {
+  items: ContinueWatchingItem[];
+  onPressItem?: (mediaId: number) => void;
+}
+
+export interface ContinueWatchingCardProps {
+  item: ContinueWatchingItem;
+  onPress?: (mediaId: number) => void;
+}
+
+export interface DetailBannerProps {
+  bannerUri: string | null;
+  fallbackUri: string | null;
+  title: string;
+  fadeColor: string;
+}
+
+export interface DetailHeroProps {
+  detail: MediaDetail;
+  bannerUri: string | null;
+  posterUri: string | null;
+  isDark: boolean;
+  topInset: number;
+  status: WatchStatus;
+  favorite: boolean;
+  pendingAction: string | null;
+  saving: boolean;
+  playTarget: MediaSummary | null;
+  playLabel: string;
+  onPatch: (action: string, body: WatchStatePatch) => void;
+  onPlay: (item: MediaSummary) => void;
+}
+
+export interface SeriesCardProps {
+  item: MediaSummary;
+  width: number;
+  onPress?: (item: MediaSummary) => void;
+}
+
+export interface EpisodeRowProps {
+  episode: MediaSummary;
+  onPress?: (episode: MediaSummary) => void;
+}
+
+export interface DetailBackButtonProps {
+  onPress: () => void;
+}
+
+export interface MediaGridEmptyProps {
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+  hasActiveFilters: boolean;
+  onRetry: () => void;
+  onClearFilters: () => void;
+  columns: number;
+  cardWidth: number;
+  emptyTitle: string;
+  emptyDescription: string;
+  className?: string;
+}
+
+export interface EpisodeGroups {
+  containers: MediaSummary[];
+  videos: MediaSummary[];
+}
+
+export interface PlayTarget {
+  target: MediaSummary | null;
+  label: string;
+}
+
+export interface ContainerRow {
+  id: number;
+  title: string;
+  depth: number;
+  ancestorHidden: boolean;
+}

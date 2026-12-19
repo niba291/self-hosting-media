@@ -4,7 +4,7 @@ import type {
   PlayerSequenceHandle,
   PlayerSequenceItem,
   PlayerSequenceProps,
-} from "@/components/player/player-sequence-types";
+} from "@/interfaces";
 
 export const PlayerSequence = forwardRef<PlayerSequenceHandle, PlayerSequenceProps>(
   function PlayerSequence(

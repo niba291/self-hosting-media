@@ -2,17 +2,12 @@ import { memo, useCallback } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { TEXTS } from "@/config/texts";
-import type { ContinueWatchingItem } from "@/api";
+import type { ContinueWatchingCardProps, ContinueWatchingItem, ContinueWatchingRowProps } from "@/interfaces";
 import { posterUri } from "@/utils/media";
 
 const CARD_WIDTH = 168;
 
 const keyExtractor = (item: ContinueWatchingItem) => String(item.media.id);
-
-export interface ContinueWatchingRowProps {
-  items: ContinueWatchingItem[];
-  onPressItem?: (mediaId: number) => void;
-}
 
 export const ContinueWatchingRow = memo(function ContinueWatchingRow({
   items,
@@ -45,10 +40,6 @@ export const ContinueWatchingRow = memo(function ContinueWatchingRow({
   );
 });
 
-interface ContinueWatchingCardProps {
-  item: ContinueWatchingItem;
-  onPress?: (mediaId: number) => void;
-}
 
 const ContinueWatchingCard = memo(function ContinueWatchingCard({
   item,

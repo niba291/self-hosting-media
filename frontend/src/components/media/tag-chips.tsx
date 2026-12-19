@@ -1,13 +1,7 @@
 import { ScrollView, Text, View } from "react-native";
 import { Chip } from "@/components/ui/chip";
 import { TEXTS } from "@/config/texts";
-import type { Tag } from "@/api";
-
-export interface TagChipsProps {
-  tags: Tag[];
-  selected: string | undefined;
-  onSelect: (name: string | undefined) => void;
-}
+import type { TagChipsProps } from "@/interfaces";
 
 export function TagChips({ tags, selected, onSelect }: TagChipsProps) {
   const visible = tags.filter((tag) => (tag.count ?? 0) > 0);

@@ -1,10 +1,6 @@
 import { getApiUrl } from "@/config/env";
 import { TEXTS } from "@/config/texts";
-
-export interface RequestOptions {
-  timeoutMs?: number;
-  signal?: AbortSignal;
-}
+import type { QueryValue, RequestConfig } from "@/interfaces";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -19,9 +15,6 @@ export class ApiError extends Error {
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
-
-type QueryScalar = string | number | boolean;
-export type QueryValue = QueryScalar | null | undefined | readonly QueryScalar[];
 
 export function buildQuery(params: Record<string, QueryValue>): string {
   const search = new URLSearchParams();
@@ -68,11 +61,6 @@ async function toApiError(response: Response): Promise<ApiError> {
     message = fallbackMessage;
   }
   return new ApiError(message, code, response.status);
-}
-
-interface RequestConfig extends RequestOptions {
-  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
-  body?: unknown;
 }
 
 export async function request<T>(path: string, config: RequestConfig = {}): Promise<T> {

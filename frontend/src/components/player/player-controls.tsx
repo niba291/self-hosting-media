@@ -1,14 +1,13 @@
 import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
+import type {
+  MediaProgressBarProps,
+  PlayerCenterButtonProps,
+  SeekFeedbackProps,
+} from "@/interfaces";
 
 export const SEEK_SECONDS = 10;
-
-export interface PlayerCenterButtonProps {
-  isPlaying: boolean;
-  accessibilityLabel: string;
-  onPress: () => void;
-}
 
 export function PlayerCenterButton({ isPlaying, accessibilityLabel, onPress }: PlayerCenterButtonProps) {
   return (
@@ -30,9 +29,6 @@ export function PlayerCenterButton({ isPlaying, accessibilityLabel, onPress }: P
   );
 }
 
-export interface SeekFeedbackProps {
-  side: "left" | "right";
-}
 
 export function SeekFeedback({ side }: SeekFeedbackProps) {
   return (
@@ -55,16 +51,6 @@ export function SeekFeedback({ side }: SeekFeedbackProps) {
   );
 }
 
-export interface MediaProgressBarProps {
-  progressPct: number;
-  color: string;
-  accessibilityLabel: string;
-  accessibilityText: string;
-  onScrubStart: (fraction: number) => void;
-  onScrubMove: (fraction: number) => void;
-  onScrubEnd: () => void;
-  onSeekBy: (deltaSecs: number) => void;
-}
 
 export function MediaProgressBar({
   progressPct,

@@ -1,11 +1,4 @@
-import type { LibraryContainer } from "@/api";
-
-export interface ContainerRow {
-  id: number;
-  title: string;
-  depth: number;
-  ancestorHidden: boolean;
-}
+import type { ContainerRow, LibraryContainer } from "@/interfaces";
 
 export function buildContainerRows(containers: LibraryContainer[], excludedIds: number[]): ContainerRow[] {
   const excluded = new Set(excludedIds);

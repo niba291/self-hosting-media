@@ -1,5 +1,5 @@
-import { buildQuery, request, type RequestOptions } from "@/api/client";
-import type { TagList, TagListParams } from "@/api/types";
+import { buildQuery, request } from "@/api/client";
+import type { RequestOptions, TagList, TagListParams } from "@/interfaces";
 
 export function listTags(params: TagListParams = {}, options?: RequestOptions): Promise<TagList> {
   const query = buildQuery({

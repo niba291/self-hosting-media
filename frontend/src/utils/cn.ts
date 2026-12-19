@@ -1,4 +1,4 @@
-export type ClassValue = string | false | null | undefined;
+import type { ClassValue } from "@/interfaces";
 
 export function cn(...classes: ClassValue[]): string {
   return classes

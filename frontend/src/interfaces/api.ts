@@ -138,3 +138,18 @@ export interface TagListParams {
   onlyContainers?: boolean;
   excludeContainerIds?: number[];
 }
+
+export type ListLibraryParams = Omit<ListMediaParams, "topLevel" | "parentId" | "includeContainers">;
+
+export interface RequestOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+type QueryScalar = string | number | boolean;
+export type QueryValue = QueryScalar | null | undefined | readonly QueryScalar[];
+
+export interface RequestConfig extends RequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: unknown;
+}

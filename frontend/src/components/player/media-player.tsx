@@ -2,7 +2,7 @@ import { useEventListener } from "expo";
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView, type VideoPlayerStatus } from "expo-video";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -24,36 +24,12 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import { usePutWatchState } from "@/hooks/use-watch-state";
-import {
-  mediaStreamUrl,
-  mediaThumbnailUrl,
-  putWatchState,
-  type WatchState,
-} from "@/api";
-
-export interface MediaPlayerProps {
-  id: number;
-  watchState: WatchState;
-  knownDurationSecs?: number | null;
-  title?: string;
-  autoPlay?: boolean;
-  muted?: boolean;
-  isLandscape?: boolean;
-  viewportWidth?: number;
-  viewportHeight?: number;
-  onRotate?: () => void;
-  onClose?: () => void;
-  overlay?: ReactNode;
-  onEnded?: () => boolean;
-  onScrubChange?: (scrubbing: boolean) => void;
-}
+import { mediaStreamUrl, mediaThumbnailUrl, putWatchState } from "@/api";
+import type { MediaPlayerProps, SeekSide, TapZone, WatchState } from "@/interfaces";
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
 const DOUBLE_TAP_DELAY_MS = 280;
 const SIDE_ZONE_RATIO = 0.35;
-
-type TapZone = "left" | "center" | "right";
-type SeekSide = "left" | "right";
 
 function formatClock(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) {

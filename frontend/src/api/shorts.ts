@@ -1,5 +1,5 @@
-import { buildQuery, request, type RequestOptions } from "@/api/client";
-import type { ListShortsParams, PaginatedMedia } from "@/api/types";
+import { buildQuery, request } from "@/api/client";
+import type { ListShortsParams, PaginatedMedia, RequestOptions } from "@/interfaces";
 
 export function listShorts(params: ListShortsParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({

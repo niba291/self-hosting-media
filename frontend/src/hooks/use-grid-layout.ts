@@ -1,10 +1,5 @@
 import { useWindowDimensions } from "react-native";
-
-export interface GridLayoutOptions {
-  gap: number;
-  padding: number;
-  columnsForWidth: (width: number) => number;
-}
+import type { GridLayoutOptions } from "@/interfaces";
 
 export function useGridLayout({ gap, padding, columnsForWidth }: GridLayoutOptions) {
   const { width } = useWindowDimensions();

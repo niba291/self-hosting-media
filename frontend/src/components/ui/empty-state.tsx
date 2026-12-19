@@ -1,13 +1,6 @@
-import type { ReactNode } from "react";
 import { Text, View } from "react-native";
+import type { EmptyStateProps } from "@/interfaces";
 import { cn } from "@/utils/cn";
-
-export interface EmptyStateProps {
-  title: string;
-  description?: string;
-  action?: ReactNode;
-  className?: string;
-}
 
 export function EmptyState({ title, description, action, className }: EmptyStateProps) {
   return (

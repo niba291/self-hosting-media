@@ -1,13 +1,6 @@
 import { Path, Svg } from "react-native-svg";
-import { ICON_PATHS, type IconName } from "./icons-data";
-
-export type { IconName };
-
-export interface IconProps {
-  name: IconName;
-  size?: number;
-  color?: string;
-}
+import type { IconProps } from "@/interfaces";
+import { ICON_PATHS } from "./icons-data";
 
 export function Icon({ name, size = 24, color = "#171717" }: IconProps) {
   const icon = ICON_PATHS[name];

@@ -1,29 +1,7 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-import type { WatchStatePatch, WatchStatus } from "@/api";
-
-export interface MediaActionButtonsProps {
-  status: WatchStatus;
-  favorite: boolean;
-  pendingAction: string | null;
-  disabled?: boolean;
-  onPatch: (action: string, body: WatchStatePatch) => void;
-  layout?: "vertical" | "horizontal";
-  showLabels?: boolean;
-  variant?: "default" | "overlay";
-}
-
-interface ActionButtonConfig {
-  action: string;
-  active: boolean;
-  label: string;
-  icon: IconName;
-  color: string;
-  overlayColor: string;
-  activeClassName: string;
-  body: WatchStatePatch;
-}
+import type { ActionButtonConfig, MediaActionButtonsProps } from "@/interfaces";
 
 export function MediaActionButtons({
   status,

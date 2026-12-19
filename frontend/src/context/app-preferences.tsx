@@ -1,17 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEFAULT_API_URL, normalizeApiUrl, setApiUrl } from "@/config/env";
+import type { AppPreferencesValue } from "@/interfaces";
 
 const SERVER_URL_STORAGE_KEY = "self-hosting-media.serverUrl";
-
-interface AppPreferencesValue {
-  shuffleShorts: boolean;
-  setShuffleShorts: (value: boolean) => void;
-  excludedContainerIds: number[];
-  setContainerVisible: (id: number, visible: boolean) => void;
-  serverUrl: string;
-  updateServerUrl: (rawUrl: string) => string | null;
-}
 
 const AppPreferencesContext = createContext<AppPreferencesValue | null>(null);
 

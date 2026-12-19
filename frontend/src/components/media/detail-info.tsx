@@ -3,17 +3,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TEXTS } from "@/config/texts";
-import type { MediaDetail } from "@/api";
+import type { DetailInfoProps } from "@/interfaces";
 import { formatYear } from "@/utils/format";
-
-export interface DetailInfoProps {
-  detail: MediaDetail;
-  saveError: boolean;
-  showUnavailable: boolean;
-  externalError: string | null;
-  onOpenParent: (id: number) => void;
-  onOpenRating: () => void;
-}
 
 export function DetailInfo({
   detail,

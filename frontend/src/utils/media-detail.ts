@@ -1,8 +1,13 @@
-import type { MediaDetail, MediaSummary, SeasonSummary } from "@/api";
 import { TEXTS } from "@/config/texts";
+import type {
+  DetailContentTab,
+  EpisodeGroups,
+  MediaDetail,
+  MediaSummary,
+  PlayTarget,
+  SeasonSummary,
+} from "@/interfaces";
 import { groupEpisodesBySeason } from "@/utils/media";
-
-export type DetailContentTab = "containers" | "videos";
 
 export function resolveDetailSeasons(detail: Pick<MediaDetail, "seasons" | "episodes">): SeasonSummary[] {
   return detail.seasons.length > 0 ? detail.seasons : groupEpisodesBySeason(detail.episodes);
@@ -37,11 +42,6 @@ export function filterEpisodesByTitle(episodes: MediaSummary[], search: string):
   return episodes.filter((episode) => episode.title.toLowerCase().includes(normalized));
 }
 
-export interface EpisodeGroups {
-  containers: MediaSummary[];
-  videos: MediaSummary[];
-}
-
 export function splitEpisodes(episodes: MediaSummary[]): EpisodeGroups {
   return {
     containers: episodes.filter((episode) => episode.isContainer),
@@ -70,11 +70,6 @@ export function chunkItems<T>(items: T[], size: number): T[][] {
     chunks.push(items.slice(index, index + size));
   }
   return chunks;
-}
-
-export interface PlayTarget {
-  target: MediaSummary | null;
-  label: string;
 }
 
 export function resolvePlayTarget(episodes: MediaSummary[]): PlayTarget {

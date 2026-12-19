@@ -3,23 +3,17 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Platform, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
-import type { PlayerSequenceHandle } from "@/components/player/player-sequence-types";
 import { PlayerPage } from "@/components/player/player-page";
 import { PlayerStatusScreen } from "@/components/player/player-status-screen";
 import { PlayerSequence } from "@/components/player/player-sequence";
 import { Button } from "@/components/ui/button";
 import { TEXTS } from "@/config/texts";
 import { usePlayerSequence } from "@/hooks/use-player-sequence";
+import type { PlayerContentProps, PlayerSequenceHandle } from "@/interfaces";
 import { errorMessage } from "@/utils/errors";
 import { containerHref } from "@/utils/media";
 import { parsePlayerParams } from "@/utils/player";
 
-interface PlayerContentProps {
-  numericId: number | null;
-  source?: string;
-  tag?: string;
-  q?: string;
-}
 
 function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const isFocused = useIsFocused();

@@ -2,18 +2,9 @@ import { useCallback } from "react";
 import { useAppPreferences } from "@/context/app-preferences";
 import { usePaginatedMediaQuery } from "@/hooks/use-paginated-media";
 import { listShorts, putWatchState } from "@/api";
+import type { ReportShortProgress, UseShortsParams } from "@/interfaces";
 
 export const SHORTS_PAGE_SIZE = 10;
-
-export interface UseShortsParams {
-  seed?: string;
-}
-
-export type ReportShortProgress = (
-  id: number,
-  positionSecs: number,
-  durationSecs: number | null | undefined,
-) => void;
 
 export function useShorts(params: UseShortsParams = {}) {
   const seed = params.seed;

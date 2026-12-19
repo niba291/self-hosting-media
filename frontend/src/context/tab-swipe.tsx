@@ -1,8 +1,5 @@
 import { createContext, useContext } from "react";
-
-interface TabSwipeValue {
-  setShortsScrubbing: (scrubbing: boolean) => void;
-}
+import type { TabSwipeValue } from "@/interfaces";
 
 export const TabSwipeContext = createContext<TabSwipeValue | null>(null);
 

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DetailBackButton } from "@/components/media/detail-back-button";
@@ -6,12 +5,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Loading } from "@/components/ui/loading";
 import { TEXTS } from "@/config/texts";
+import type { DetailErrorStateProps, DetailStateShellProps } from "@/interfaces";
 import { errorMessage } from "@/utils/errors";
-
-interface DetailStateShellProps {
-  onBack: () => void;
-  children: ReactNode;
-}
 
 function DetailStateShell({ onBack, children }: DetailStateShellProps) {
   return (
@@ -41,12 +36,6 @@ export function DetailLoadingState({ onBack }: { onBack: () => void }) {
   );
 }
 
-export interface DetailErrorStateProps {
-  error: unknown;
-  isFetching: boolean;
-  onRetry: () => void;
-  onBack: () => void;
-}
 
 export function DetailErrorState({ error, isFetching, onRetry, onBack }: DetailErrorStateProps) {
   return (

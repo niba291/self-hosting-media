@@ -1,4 +1,4 @@
-import type { WatchStatus } from "@/api";
+import type { WatchStatus } from "@/interfaces";
 
 export const TEXTS = {
   tabs: {

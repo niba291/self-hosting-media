@@ -1,21 +1,12 @@
-import type { MediaSummary, WatchState, WatchStatus } from "@/api";
+import type {
+  MediaSummary,
+  ParsedPlayerParams,
+  PlayerRouteParams,
+  RouteParam,
+  WatchState,
+  WatchStatus,
+} from "@/interfaces";
 import { parseMediaId } from "@/utils/media";
-
-type RouteParam = string | string[] | undefined;
-
-export interface PlayerRouteParams {
-  id: RouteParam;
-  source?: RouteParam;
-  tag?: RouteParam;
-  q?: RouteParam;
-}
-
-export interface ParsedPlayerParams {
-  numericId: number | null;
-  source?: string;
-  tag?: string;
-  q?: string;
-}
 
 function firstValue(value: RouteParam): string | undefined {
   return Array.isArray(value) ? value[0] : value;

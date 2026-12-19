@@ -1,12 +1,6 @@
 import { useWindowDimensions, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
-
-export interface DetailBannerProps {
-  bannerUri: string | null;
-  fallbackUri: string | null;
-  title: string;
-  fadeColor: string;
-}
+import type { DetailBannerProps } from "@/interfaces";
 
 export function DetailBanner({ bannerUri, fallbackUri, title, fadeColor }: DetailBannerProps) {
   const { height } = useWindowDimensions();

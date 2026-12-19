@@ -19,52 +19,21 @@ import {
 } from "@/components/player/player-controls";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-import type { ReportShortProgress } from "@/hooks/use-shorts";
+
 import { usePatchWatchState } from "@/hooks/use-watch-state";
-import {
-  absoluteMediaUrl,
-  mediaStreamUrl,
-  mediaThumbnailUrl,
-  type MediaSummary,
-  type WatchStatePatch,
-  type WatchStatus,
-} from "@/api";
-
-export interface ShortItemProps {
-  item: MediaSummary;
-  index: number;
-  height: number;
-  isActive: boolean;
-  isFocused: boolean;
-  onReportProgress: ReportShortProgress;
-  onEnded?: (index: number) => boolean;
-  onScrubChange?: (scrubbing: boolean) => void;
-  onPrev?: () => void;
-  onNext?: () => void;
-  canGoPrev?: boolean;
-  canGoNext?: boolean;
-  sequenceLength?: number;
-}
-
-interface ShortPlayerProps {
-  item: MediaSummary;
-  isActive: boolean;
-  isFocused: boolean;
-  onReportProgress: ReportShortProgress;
-  onEnded?: () => boolean;
-  onScrubChange?: (scrubbing: boolean) => void;
-  onPrev?: () => void;
-  onNext?: () => void;
-  canGoPrev?: boolean;
-  canGoNext?: boolean;
-  sequenceLength?: number;
-}
+import { absoluteMediaUrl, mediaStreamUrl, mediaThumbnailUrl } from "@/api";
+import type {
+  MediaSummary,
+  ShortItemProps,
+  ShortPlayerProps,
+  TapZone,
+  WatchStatePatch,
+  WatchStatus,
+} from "@/interfaces";
 
 const CONTROLS_HIDE_DELAY_MS = 3500;
 const DOUBLE_TAP_DELAY_MS = 280;
 const SIDE_ZONE_RATIO = 0.35;
-
-type TapZone = "left" | "center" | "right";
 
 function formatClock(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds) || seconds < 0) {

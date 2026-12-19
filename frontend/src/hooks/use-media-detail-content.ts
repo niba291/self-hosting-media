@@ -2,8 +2,8 @@ import { router } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { useCallback, useMemo, useState } from "react";
 import { useWindowDimensions } from "react-native";
-import type { MediaSummary, WatchStatePatch } from "@/api";
 import { TEXTS } from "@/config/texts";
+import type { DetailContentTab, MediaSummary, WatchStatePatch } from "@/interfaces";
 import { useLibraryDetail } from "@/hooks/use-media";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
 import { mediaHref } from "@/utils/media";
@@ -16,7 +16,6 @@ import {
   resolveDetailSeasons,
   resolvePlayTarget,
   splitEpisodes,
-  type DetailContentTab,
 } from "@/utils/media-detail";
 
 export function useMediaDetailContent(numericId: number | null) {

@@ -2,21 +2,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { TEXTS } from "@/config/texts";
+import type { MediaGridEmptyProps } from "@/interfaces";
 import { errorMessage } from "@/utils/errors";
-
-export interface MediaGridEmptyProps {
-  isLoading: boolean;
-  isError: boolean;
-  error: unknown;
-  hasActiveFilters: boolean;
-  onRetry: () => void;
-  onClearFilters: () => void;
-  columns: number;
-  cardWidth: number;
-  emptyTitle: string;
-  emptyDescription: string;
-  className?: string;
-}
 
 export function MediaGridEmpty({
   isLoading,

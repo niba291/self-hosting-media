@@ -1,12 +1,6 @@
-import { keepPreviousData, useInfiniteQuery, type QueryKey } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { PaginatedMedia } from "@/api";
-
-interface PaginatedMediaQueryOptions {
-  queryKey: QueryKey;
-  fetchPage: (page: number) => Promise<PaginatedMedia>;
-  enabled?: boolean;
-}
+import type { PaginatedMediaQueryOptions } from "@/interfaces";
 
 export function usePaginatedMediaQuery({
   queryKey,

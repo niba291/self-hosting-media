@@ -7,27 +7,10 @@ import { PlayerStatusScreen } from "@/components/player/player-status-screen";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
-import type { MediaSummary, WatchStatePatch, WatchStatus } from "@/api";
+import type { PlayerPageProps, WatchStatePatch, WatchStatus } from "@/interfaces";
 import { absoluteMediaUrl } from "@/api";
 import { formatYear } from "@/utils/format";
 import { buildWatchState } from "@/utils/player";
-
-export interface PlayerPageProps {
-  item: MediaSummary;
-  isActive: boolean;
-  showPoster: boolean;
-  isFocused: boolean;
-  isLandscape: boolean;
-  viewportWidth: number;
-  viewportHeight: number;
-  sequenceLength: number;
-  onEnded: () => boolean;
-  onPrev: () => void;
-  onNext: () => void;
-  onClose: () => void;
-  onScrubChange: (scrubbing: boolean) => void;
-  onRotate: () => void;
-}
 
 export function PlayerPage(props: PlayerPageProps) {
   const { item, isActive, showPoster } = props;

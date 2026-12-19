@@ -2,12 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useAppPreferences } from "@/context/app-preferences";
 import { listTags } from "@/api";
-
-export interface UseTagsParams {
-  favorite?: boolean;
-  includeContainers?: boolean;
-  onlyContainers?: boolean;
-}
+import type { UseTagsParams } from "@/interfaces";
 
 export function useTags(params: UseTagsParams = {}) {
   const { excludedContainerIds, serverUrl } = useAppPreferences();

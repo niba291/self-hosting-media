@@ -13,7 +13,7 @@ import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useContinueWatching, useMediaList } from "@/hooks/use-media";
 import { useSearchQuery } from "@/hooks/use-search-query";
 import { useTags } from "@/hooks/use-tags";
-import type { MediaSummary } from "@/api";
+import type { MediaSummary } from "@/interfaces";
 import { mediaHref, playerHref } from "@/utils/media";
 
 const GRID_GAP = 0;

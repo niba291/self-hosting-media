@@ -8,11 +8,8 @@ import { DetailHero } from "@/components/media/detail-hero";
 import { DetailInfo } from "@/components/media/detail-info";
 import { DetailErrorState, DetailInvalidState, DetailLoadingState } from "@/components/media/detail-states";
 import { useMediaDetailContent } from "@/hooks/use-media-detail-content";
+import type { MediaDetailContentProps } from "@/interfaces";
 import { bannerUri, mediaHref, parseMediaId, posterUri } from "@/utils/media";
-
-interface MediaDetailContentProps {
-  numericId: number | null;
-}
 
 function MediaDetailContent({ numericId }: MediaDetailContentProps) {
   const content = useMediaDetailContent(numericId);

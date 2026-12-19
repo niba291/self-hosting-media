@@ -1,10 +1,6 @@
-import { Pressable, Text, type PressableProps } from "react-native";
+import { Pressable, Text } from "react-native";
+import type { ChipProps } from "@/interfaces";
 import { cn } from "@/utils/cn";
-
-export interface ChipProps extends Omit<PressableProps, "children"> {
-  label: string;
-  selected?: boolean;
-}
 
 export function Chip({ label, selected = false, disabled, className, ...props }: ChipProps) {
   return (

@@ -1,10 +1,7 @@
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import { View } from "react-native";
 import PagerView from "react-native-pager-view";
-import type {
-  PlayerSequenceHandle,
-  PlayerSequenceProps,
-} from "@/components/player/player-sequence-types";
+import type { PlayerSequenceHandle, PlayerSequenceProps } from "@/interfaces";
 
 export const PlayerSequence = forwardRef<PlayerSequenceHandle, PlayerSequenceProps>(
   function PlayerSequence(

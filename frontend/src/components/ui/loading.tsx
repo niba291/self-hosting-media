@@ -1,10 +1,7 @@
 import { ActivityIndicator, Text, View } from "react-native";
 import { cn } from "@/utils/cn";
 
-export interface LoadingProps {
-  message?: string;
-  className?: string;
-}
+import type { LoadingProps } from "@/interfaces";
 
 export function Loading({ message, className }: LoadingProps) {
   return (

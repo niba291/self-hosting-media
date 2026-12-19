@@ -1,10 +1,11 @@
-import { buildQuery, request, type RequestOptions } from "@/api/client";
+import { buildQuery, request } from "@/api/client";
 import type {
   ContinueWatchingParams,
   ContinueWatchingResponse,
+  RequestOptions,
   WatchState,
   WatchStatePatch,
-} from "@/api/types";
+} from "@/interfaces";
 
 export function continueWatching(
   params: ContinueWatchingParams = {},

@@ -1,12 +1,7 @@
 import type { Href } from "expo-router";
+import { absoluteMediaUrl, mediaBannerUrl, mediaThumbnailUrl } from "@/api";
 import { TEXTS } from "@/config/texts";
-import {
-  absoluteMediaUrl,
-  mediaBannerUrl,
-  mediaThumbnailUrl,
-  type MediaSummary,
-  type SeasonSummary,
-} from "@/api";
+import type { MediaSummary, PlayerContext, SeasonSummary } from "@/interfaces";
 
 export function initialOf(title: string): string {
   const trimmed = title.trim();
@@ -31,14 +26,6 @@ export function parseMediaId(raw: string | string[] | undefined): number | null 
     return null;
   }
   return parsed;
-}
-
-export type PlayerSource = "home" | "favorites" | "continue";
-
-export interface PlayerContext {
-  source?: PlayerSource;
-  tag?: string;
-  q?: string;
 }
 
 export function playerHref(id: number, context?: PlayerContext): Href {

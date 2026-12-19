@@ -1,7 +1,6 @@
-import { View, type ViewProps } from "react-native";
+import { View } from "react-native";
+import type { CardProps } from "@/interfaces";
 import { cn } from "@/utils/cn";
-
-export type CardProps = ViewProps;
 
 export function Card({ className, children, ...props }: CardProps) {
   return (

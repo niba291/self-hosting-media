@@ -2,10 +2,7 @@ import { useColorScheme } from "nativewind";
 import { Pressable } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-
-export interface DetailBackButtonProps {
-  onPress: () => void;
-}
+import type { DetailBackButtonProps } from "@/interfaces";
 
 export function DetailBackButton({ onPress }: DetailBackButtonProps) {
   const { colorScheme } = useColorScheme();
