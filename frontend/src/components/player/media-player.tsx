@@ -10,12 +10,12 @@ import {
   Text,
   useWindowDimensions,
   View,
-  type GestureResponderEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FadeGradient } from "@/components/media/artwork";
 import {
   MediaProgressBar,
+  PlayerBottomScrim,
   PlayerCenterButton,
   SeekFeedback,
   SEEK_SECONDS,
@@ -23,28 +23,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-import { usePutWatchState } from "@/hooks/use-watch-state";
-import { mediaStreamUrl, mediaThumbnailUrl, putWatchState } from "@/api";
-import type { MediaPlayerProps, SeekSide, TapZone, WatchState } from "@/interfaces";
-
-const CONTROLS_HIDE_DELAY_MS = 3500;
-const DOUBLE_TAP_DELAY_MS = 280;
-const SIDE_ZONE_RATIO = 0.35;
-
-function formatClock(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) {
-    return "0:00";
-  }
-  const total = Math.floor(seconds);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  const pad = (value: number) => String(value).padStart(2, "0");
-  if (hours > 0) {
-    return `${hours}:${pad(minutes)}:${pad(secs)}`;
-  }
-  return `${minutes}:${pad(secs)}`;
-}
+import {
+  useControlsVisibility,
+  useScrubChange,
+  useSeekFeedback,
+  useTapControls,
+} from "@/hooks/use-player-controls";
+import { useWatchProgressReporter } from "@/hooks/use-watch-state";
+import { mediaStreamUrl, mediaThumbnailUrl } from "@/api";
+import type { MediaPlayerProps, SeekSide, WatchState } from "@/interfaces";
+import { formatClock } from "@/utils/format";
 
 function isPositiveFinite(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
@@ -82,7 +70,6 @@ export function MediaPlayer({
   onScrubChange,
 }: MediaPlayerProps) {
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
-  const putMutation = usePutWatchState(id);
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const playerWidth = viewportWidth ?? windowWidth;
@@ -94,22 +81,13 @@ export function MediaPlayer({
   const videoViewRef = useRef<VideoView>(null);
   const lastPositionRef = useRef<number>(initialResume);
   const lastDurationRef = useRef<number>(knownDurationSecs ?? watchState.durationSecs ?? 0);
-  const lastReportAtRef = useRef(0);
-  const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
   const hasPlayedRef = useRef(false);
   const endedRef = useRef(false);
   const resumeCheckedRef = useRef(false);
-  const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingTapZoneRef = useRef<TapZone | null>(null);
-  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isScrubbingRef = useRef(false);
   const onEndedRef = useRef(onEnded);
-  const onScrubChangeRef = useRef(onScrubChange);
 
   useEffect(() => {
     onEndedRef.current = onEnded;
-    onScrubChangeRef.current = onScrubChange;
   });
 
   const source = useMemo(() => ({ uri: mediaStreamUrl(id) }), [id]);
@@ -128,18 +106,31 @@ export function MediaPlayer({
     }
   });
 
+  const { report, reset: resetReportedProgress } = useWatchProgressReporter(id, {
+    minIntervalMs: 9_000,
+    minDeltaSecs: 1,
+  });
+  const { isScrubbingRef, setScrubbing } = useScrubChange(onScrubChange);
+  const { seekFeedback, flashSeek } = useSeekFeedback();
+
   const [playerStatus, setPlayerStatus] = useState<VideoPlayerStatus>(player.status);
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [firstFrameRendered, setFirstFrameRendered] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
   const [isPlaying, setIsPlaying] = useState(player.playing);
-  const [controlsVisible, setControlsVisible] = useState(true);
   const [currentTime, setCurrentTime] = useState(initialResume);
   const [durationSecs, setDurationSecs] = useState(() => {
     const duration = knownDurationSecs ?? watchState.durationSecs;
     return isPositiveFinite(duration) ? duration : 0;
   });
-  const [seekFeedback, setSeekFeedback] = useState<{ side: SeekSide; key: number } | null>(null);
+  const {
+    controlsVisible,
+    setControlsVisible,
+    clearControlsTimer,
+    scheduleHideControls,
+    showControls,
+    toggleControls,
+  } = useControlsVisibility(isPlaying);
 
   useEffect(() => {
     if (autoPlay) {
@@ -147,7 +138,7 @@ export function MediaPlayer({
         endedRef.current = false;
         player.currentTime = 0;
         lastPositionRef.current = 0;
-        lastReportedRef.current = null;
+        resetReportedProgress();
       }
       player.play();
       return;
@@ -155,76 +146,15 @@ export function MediaPlayer({
     if (player.playing) {
       player.pause();
     }
-  }, [autoPlay, player]);
+  }, [autoPlay, player, resetReportedProgress]);
 
   useEffect(() => {
     if (!autoPlay) {
       return;
     }
-    hideControlsTimerRef.current = setTimeout(() => {
-      hideControlsTimerRef.current = null;
-      setControlsVisible(false);
-    }, CONTROLS_HIDE_DELAY_MS);
-    return () => {
-      if (hideControlsTimerRef.current !== null) {
-        clearTimeout(hideControlsTimerRef.current);
-        hideControlsTimerRef.current = null;
-      }
-    };
-  }, [autoPlay]);
-
-  useEffect(() => {
-    return () => {
-      if (isScrubbingRef.current) {
-        isScrubbingRef.current = false;
-        onScrubChangeRef.current?.(false);
-      }
-      if (tapTimerRef.current !== null) {
-        clearTimeout(tapTimerRef.current);
-        tapTimerRef.current = null;
-      }
-      if (feedbackTimerRef.current !== null) {
-        clearTimeout(feedbackTimerRef.current);
-        feedbackTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  const clearControlsTimer = () => {
-    if (hideControlsTimerRef.current !== null) {
-      clearTimeout(hideControlsTimerRef.current);
-      hideControlsTimerRef.current = null;
-    }
-  };
-
-  const scheduleHideControls = () => {
-    clearControlsTimer();
-    hideControlsTimerRef.current = setTimeout(() => {
-      hideControlsTimerRef.current = null;
-      setControlsVisible(false);
-    }, CONTROLS_HIDE_DELAY_MS);
-  };
-
-  const showControls = () => {
-    setControlsVisible(true);
-    clearControlsTimer();
-    if (player.playing) {
-      scheduleHideControls();
-    }
-  };
-
-  const hideControls = () => {
-    clearControlsTimer();
-    setControlsVisible(false);
-  };
-
-  const toggleControls = () => {
-    if (controlsVisible) {
-      hideControls();
-      return;
-    }
-    showControls();
-  };
+    scheduleHideControls();
+    return clearControlsTimer;
+  }, [autoPlay, clearControlsTimer, scheduleHideControls]);
 
   const togglePlayback = () => {
     if (player.playing) {
@@ -256,74 +186,20 @@ export function MediaPlayer({
     endedRef.current = false;
     lastPositionRef.current = target;
     setCurrentTime(target);
-    setSeekFeedback({ side, key: Date.now() });
-    if (feedbackTimerRef.current !== null) {
-      clearTimeout(feedbackTimerRef.current);
-    }
-    feedbackTimerRef.current = setTimeout(() => {
-      feedbackTimerRef.current = null;
-      setSeekFeedback(null);
-    }, 700);
+    flashSeek(side);
     showControls();
   };
 
-  const resolveZone = (locationX: number): TapZone => {
-    const ratio = playerWidth > 0 ? locationX / playerWidth : 0.5;
-    if (ratio < SIDE_ZONE_RATIO) {
-      return "left";
-    }
-    if (ratio > 1 - SIDE_ZONE_RATIO) {
-      return "right";
-    }
-    return "center";
+  const handleSeek = (side: SeekSide) => {
+    seekBy(side === "left" ? -SEEK_SECONDS : SEEK_SECONDS, side);
   };
 
-  const handleSurfacePress = (event: GestureResponderEvent) => {
-    const zone = resolveZone(event.nativeEvent.locationX);
-    if (tapTimerRef.current !== null) {
-      clearTimeout(tapTimerRef.current);
-      tapTimerRef.current = null;
-      const pendingZone = pendingTapZoneRef.current;
-      pendingTapZoneRef.current = null;
-      if (zone !== "center" && zone === pendingZone) {
-        seekBy(zone === "left" ? -SEEK_SECONDS : SEEK_SECONDS, zone);
-        return;
-      }
-      if (zone === "center" && pendingZone === "center") {
-        togglePlayback();
-        return;
-      }
-      toggleControls();
-      return;
-    }
-    pendingTapZoneRef.current = zone;
-    tapTimerRef.current = setTimeout(() => {
-      tapTimerRef.current = null;
-      pendingTapZoneRef.current = null;
-      toggleControls();
-    }, DOUBLE_TAP_DELAY_MS);
-  };
-
-  const reportPosition = (positionSecs: number, durationSecs: number, force = false) => {
-    if (!Number.isFinite(positionSecs) || positionSecs < 0 || !isPositiveFinite(durationSecs)) {
-      return;
-    }
-    const now = Date.now();
-    if (!force && now - lastReportAtRef.current < 9_000) {
-      return;
-    }
-    const last = lastReportedRef.current;
-    if (
-      last &&
-      Math.abs(positionSecs - last.positionSecs) < 1 &&
-      Math.abs(durationSecs - last.durationSecs) < 1
-    ) {
-      return;
-    }
-    lastReportAtRef.current = now;
-    lastReportedRef.current = { positionSecs, durationSecs };
-    putMutation.mutate({ positionSecs, durationSecs });
-  };
+  const { handleSurfacePress } = useTapControls({
+    width: playerWidth,
+    onSeek: handleSeek,
+    onTogglePlayback: togglePlayback,
+    onToggleControls: toggleControls,
+  });
 
   const seekToFraction = (fraction: number) => {
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
@@ -339,8 +215,7 @@ export function MediaPlayer({
   };
 
   const handleScrubStart = (fraction: number) => {
-    isScrubbingRef.current = true;
-    onScrubChangeRef.current?.(true);
+    setScrubbing(true);
     seekToFraction(fraction);
   };
 
@@ -348,11 +223,10 @@ export function MediaPlayer({
     if (!isScrubbingRef.current) {
       return;
     }
-    isScrubbingRef.current = false;
-    onScrubChangeRef.current?.(false);
+    setScrubbing(false);
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
     if (isPositiveFinite(duration)) {
-      reportPosition(lastPositionRef.current, duration, true);
+      report(lastPositionRef.current, duration, true);
     }
     showControls();
   };
@@ -406,7 +280,7 @@ export function MediaPlayer({
     if (isPositiveFinite(duration)) {
       lastDurationRef.current = duration;
       setDurationSecs(duration);
-      reportPosition(time, duration);
+      report(time, duration);
     }
   });
 
@@ -433,13 +307,13 @@ export function MediaPlayer({
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
     const position = player.currentTime;
     lastPositionRef.current = position;
-    reportPosition(position, duration, true);
+    report(position, duration, true);
   });
 
   useEventListener(player, "playToEnd", () => {
     const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
     const position = isPositiveFinite(player.currentTime) ? player.currentTime : lastPositionRef.current;
-    reportPosition(position, duration, true);
+    report(position, duration, true);
     endedRef.current = true;
     const advanced = onEndedRef.current?.() ?? false;
     if (advanced) {
@@ -448,7 +322,7 @@ export function MediaPlayer({
     endedRef.current = false;
     player.currentTime = 0;
     lastPositionRef.current = 0;
-    lastReportedRef.current = null;
+    resetReportedProgress();
     setCurrentTime(0);
     player.play();
   });
@@ -472,20 +346,9 @@ export function MediaPlayer({
         position = lastPositionRef.current;
         duration = lastDurationRef.current;
       }
-      if (!Number.isFinite(position) || position < 0 || !isPositiveFinite(duration)) {
-        return;
-      }
-      const last = lastReportedRef.current;
-      if (
-        last &&
-        Math.abs(position - last.positionSecs) < 1 &&
-        Math.abs(duration - last.durationSecs) < 1
-      ) {
-        return;
-      }
-      void putWatchState(id, position, duration).catch(() => undefined);
+      report(position, duration, true);
     };
-  }, [id, player]);
+  }, [player, report]);
 
   const handleRetry = async () => {
     if (isRetrying) {
@@ -649,18 +512,7 @@ export function MediaPlayer({
             accessibilityLabel={isPlaying ? TEXTS.player.pause : TEXTS.player.play}
             onPress={togglePlayback}
           />
-          <View
-            pointerEvents="none"
-            className="absolute bottom-0 left-0 right-0"
-            style={{ height: bottomScrimHeight }}
-          >
-            <FadeGradient
-              start="0"
-              opacity={0.92}
-              width={playerWidth}
-              height={bottomScrimHeight}
-            />
-          </View>
+          <PlayerBottomScrim width={playerWidth} height={bottomScrimHeight} />
           <View
             onTouchStart={() => showControls()}
             className="absolute bottom-0 left-0 right-0"
@@ -679,7 +531,7 @@ export function MediaPlayer({
               progressPct={playedPct}
               color="#3b82f6"
               accessibilityLabel={TEXTS.player.seekBar}
-              accessibilityText={`${formatClock(currentTime)} de ${formatClock(durationSecs)}`}
+              accessibilityText={`${formatClock(currentTime, "0:00")} de ${formatClock(durationSecs, "0:00")}`}
               onScrubStart={handleScrubStart}
               onScrubMove={seekToFraction}
               onScrubEnd={handleScrubEnd}
@@ -694,7 +546,7 @@ export function MediaPlayer({
                   textShadowRadius: 4,
                 }}
               >
-                {formatClock(currentTime)} / {formatClock(durationSecs)}
+                {formatClock(currentTime, "0:00")} / {formatClock(durationSecs, "0:00")}
               </Text>
             </View>
           </View>

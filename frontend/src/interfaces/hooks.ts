@@ -1,5 +1,7 @@
+import type { GestureResponderEvent } from "react-native";
 import type { QueryKey } from "@tanstack/react-query";
-import type { PaginatedMedia } from "./api";
+import type { PaginatedMedia, WatchStatePatch, WatchStatus } from "./api";
+import type { SeekSide } from "./player";
 
 export interface PaginatedMediaQueryOptions {
   queryKey: QueryKey;
@@ -37,15 +39,60 @@ export interface UseShortsParams {
   seed?: string;
 }
 
-export type ReportShortProgress = (
-  id: number,
-  positionSecs: number,
-  durationSecs: number | null | undefined,
-) => void;
+export interface WatchProgressReporterOptions {
+  minIntervalMs?: number;
+  minDeltaSecs?: number;
+  requirePositivePosition?: boolean;
+}
 
-export interface PutWatchStateVariables {
-  positionSecs: number;
-  durationSecs: number;
+export interface WatchProgressReporter {
+  report: (positionSecs: number, durationSecs: number | null | undefined, force?: boolean) => void;
+  reset: () => void;
+}
+
+export interface UseWatchStateEditorResult {
+  status: WatchStatus;
+  favorite: boolean;
+  pendingAction: string | null;
+  isPending: boolean;
+  isError: boolean;
+  handlePatch: (action: string, body: WatchStatePatch) => void;
+}
+
+export interface UseControlsVisibilityResult {
+  controlsVisible: boolean;
+  setControlsVisible: (visible: boolean) => void;
+  clearControlsTimer: () => void;
+  scheduleHideControls: () => void;
+  showControls: () => void;
+  hideControls: () => void;
+  toggleControls: () => void;
+}
+
+export interface SeekFeedbackState {
+  side: SeekSide;
+  key: number;
+}
+
+export interface UseSeekFeedbackResult {
+  seekFeedback: SeekFeedbackState | null;
+  flashSeek: (side: SeekSide) => void;
+}
+
+export interface UseTapControlsOptions {
+  width: number;
+  onSeek: (side: SeekSide) => void;
+  onTogglePlayback: () => void;
+  onToggleControls: () => void;
+}
+
+export interface UseTapControlsResult {
+  handleSurfacePress: (event: GestureResponderEvent) => void;
+}
+
+export interface UseScrubChangeResult {
+  isScrubbingRef: { current: boolean };
+  setScrubbing: (scrubbing: boolean) => void;
 }
 
 export interface PlayerSequenceParams {

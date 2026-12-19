@@ -1,8 +1,7 @@
-import { useCallback } from "react";
 import { useAppPreferences } from "@/context/app-preferences";
 import { usePaginatedMediaQuery } from "@/hooks/use-paginated-media";
-import { listShorts, putWatchState } from "@/api";
-import type { ReportShortProgress, UseShortsParams } from "@/interfaces";
+import { listShorts } from "@/api";
+import type { UseShortsParams } from "@/interfaces";
 
 export const SHORTS_PAGE_SIZE = 10;
 
@@ -20,19 +19,4 @@ export function useShorts(params: UseShortsParams = {}) {
         pageSize: SHORTS_PAGE_SIZE,
       }),
   });
-}
-
-export function useReportShortProgress(): ReportShortProgress {
-  return useCallback<ReportShortProgress>((id, positionSecs, durationSecs) => {
-    if (!Number.isFinite(id) || id <= 0) {
-      return;
-    }
-    if (!Number.isFinite(positionSecs) || positionSecs < 0) {
-      return;
-    }
-    if (typeof durationSecs !== "number" || !Number.isFinite(durationSecs) || durationSecs <= 0) {
-      return;
-    }
-    void putWatchState(id, positionSecs, durationSecs).catch(() => undefined);
-  }, []);
 }

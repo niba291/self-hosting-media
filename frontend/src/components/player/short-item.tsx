@@ -9,41 +9,27 @@ import {
   View,
   type GestureResponderEvent,
 } from "react-native";
-import { FadeGradient } from "@/components/media/artwork";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import {
   MediaProgressBar,
+  PlayerBottomScrim,
   PlayerCenterButton,
   SeekFeedback,
   SEEK_SECONDS,
 } from "@/components/player/player-controls";
+import { SequenceNavButtons } from "@/components/player/sequence-nav-buttons";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-
-import { usePatchWatchState } from "@/hooks/use-watch-state";
+import {
+  useControlsVisibility,
+  useScrubChange,
+  useSeekFeedback,
+  useTapControls,
+} from "@/hooks/use-player-controls";
+import { useWatchProgressReporter, useWatchStateEditor } from "@/hooks/use-watch-state";
 import { absoluteMediaUrl, mediaStreamUrl, mediaThumbnailUrl } from "@/api";
-import type {
-  MediaSummary,
-  ShortItemProps,
-  ShortPlayerProps,
-  TapZone,
-  WatchStatePatch,
-  WatchStatus,
-} from "@/interfaces";
-
-const CONTROLS_HIDE_DELAY_MS = 3500;
-const DOUBLE_TAP_DELAY_MS = 280;
-const SIDE_ZONE_RATIO = 0.35;
-
-function formatClock(seconds: number | null): string {
-  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) {
-    return "—";
-  }
-  const total = Math.round(seconds);
-  const minutes = Math.floor(total / 60);
-  const secs = total % 60;
-  return `${minutes}:${String(secs).padStart(2, "0")}`;
-}
+import type { MediaSummary, SeekSide, ShortItemProps, ShortPlayerProps, WatchStatus } from "@/interfaces";
+import { formatClock } from "@/utils/format";
 
 function buildBadges(item: MediaSummary, status: WatchStatus): string[] {
   const badges: string[] = [TEXTS.shorts.title];
@@ -94,7 +80,6 @@ function ShortPlayer({
   item,
   isActive,
   isFocused,
-  onReportProgress,
   onEnded,
   onScrubChange,
   onPrev,
@@ -112,44 +97,13 @@ function ShortPlayer({
   const [positionSecs, setPositionSecs] = useState(0);
   const [durationSecs, setDurationSecs] = useState(item.durationSecs ?? 0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [controlsVisible, setControlsVisible] = useState(true);
-  const [seekFeedback, setSeekFeedback] = useState<{ side: "left" | "right"; key: number } | null>(
-    null,
-  );
-  const [statusOverride, setStatusOverride] = useState<{
-    watchStatus: WatchStatus;
-    value: WatchStatus;
-  } | null>(null);
-  const [favoriteOverride, setFavoriteOverride] = useState<{
-    favorite: boolean;
-    value: boolean;
-  } | null>(null);
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const status =
-    statusOverride && statusOverride.watchStatus === item.watchStatus
-      ? statusOverride.value
-      : item.watchStatus;
-  const baseFavorite = Boolean(item.favorite);
-  const favorite =
-    favoriteOverride && favoriteOverride.favorite === baseFavorite
-      ? favoriteOverride.value
-      : baseFavorite;
   const positionRef = useRef(0);
   const durationRef = useRef(item.durationSecs ?? 0);
-  const lastReportedRef = useRef<{ positionSecs: number; durationSecs: number } | null>(null);
   const endedRef = useRef(false);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingTapZoneRef = useRef<TapZone | null>(null);
-  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isScrubbingRef = useRef(false);
   const manuallyPausedRef = useRef(false);
   const holdTriggeredRef = useRef(false);
-  const reportRef = useRef(onReportProgress);
   const onEndedRef = useRef(onEnded);
-  const onScrubChangeRef = useRef(onScrubChange);
-  const patchMutation = usePatchWatchState(item.id);
   const source = useMemo(() => ({ uri: mediaStreamUrl(item.id) }), [item.id]);
 
   const player = useVideoPlayer(source, (instance) => {
@@ -165,84 +119,29 @@ function ShortPlayer({
   });
 
   const { status: playerStatus } = useEvent(player, "statusChange", { status: player.status });
+  const { status, favorite, pendingAction, isPending, isError, handlePatch } = useWatchStateEditor(item);
+  const { report, reset: resetReportedProgress } = useWatchProgressReporter(item.id, {
+    minDeltaSecs: 0.05,
+    requirePositivePosition: true,
+  });
+  const { isScrubbingRef, setScrubbing } = useScrubChange(onScrubChange);
+  const { seekFeedback, flashSeek } = useSeekFeedback();
+  const {
+    controlsVisible,
+    setControlsVisible,
+    clearControlsTimer,
+    scheduleHideControls,
+    showControls,
+    toggleControls,
+  } = useControlsVisibility(isPlaying);
 
   useEffect(() => {
-    reportRef.current = onReportProgress;
     onEndedRef.current = onEnded;
-    onScrubChangeRef.current = onScrubChange;
   });
 
-  const setStatus = useCallback(
-    (value: WatchStatus) => {
-      setStatusOverride({ watchStatus: item.watchStatus, value });
-    },
-    [item.watchStatus],
-  );
-
-  const setFavorite = useCallback(
-    (value: boolean) => {
-      setFavoriteOverride({ favorite: Boolean(item.favorite), value });
-    },
-    [item.favorite],
-  );
-
-  const setScrubbing = useCallback((scrubbing: boolean) => {
-    onScrubChangeRef.current?.(scrubbing);
-  }, []);
-
-  const clearControlsTimer = useCallback(() => {
-    if (hideControlsTimerRef.current !== null) {
-      clearTimeout(hideControlsTimerRef.current);
-      hideControlsTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleHideControls = useCallback(() => {
-    clearControlsTimer();
-    hideControlsTimerRef.current = setTimeout(() => {
-      hideControlsTimerRef.current = null;
-      setControlsVisible(false);
-    }, CONTROLS_HIDE_DELAY_MS);
-  }, [clearControlsTimer]);
-
-  const showControls = useCallback(() => {
-    setControlsVisible(true);
-    clearControlsTimer();
-    if (player.playing) {
-      scheduleHideControls();
-    }
-  }, [clearControlsTimer, scheduleHideControls, player]);
-
-  const hideControls = useCallback(() => {
-    clearControlsTimer();
-    setControlsVisible(false);
-  }, [clearControlsTimer]);
-
-  const toggleControls = useCallback(() => {
-    if (controlsVisible) {
-      hideControls();
-      return;
-    }
-    showControls();
-  }, [controlsVisible, hideControls, showControls]);
-
   const reportProgress = useCallback(() => {
-    const reportedPosition = positionRef.current;
-    const reportedDuration = durationRef.current;
-    if (!(reportedPosition > 0) || !(reportedDuration > 0)) {
-      return;
-    }
-    const last = lastReportedRef.current;
-    if (
-      last !== null &&
-      Math.abs(last.positionSecs - reportedPosition) < 0.05 &&
-      Math.abs(last.durationSecs - reportedDuration) < 0.05
-    ) {
-      return;
-    }
-    lastReportedRef.current = { positionSecs: reportedPosition, durationSecs: reportedDuration };
-    reportRef.current(item.id, reportedPosition, reportedDuration);
-  }, [item.id]);
+    report(positionRef.current, durationRef.current);
+  }, [report]);
 
   useEventListener(player, "playingChange", ({ isPlaying: playing }) => {
     setIsPlaying(playing);
@@ -277,7 +176,7 @@ function ShortPlayer({
       endedRef.current = false;
       player.currentTime = 0;
       positionRef.current = 0;
-      lastReportedRef.current = null;
+      resetReportedProgress();
       setProgressPct(0);
       setPositionSecs(0);
       player.play();
@@ -302,7 +201,6 @@ function ShortPlayer({
     if (player.playing) {
       player.pause();
     }
-    isScrubbingRef.current = false;
     setScrubbing(false);
     if (Number.isFinite(player.currentTime)) {
       positionRef.current = player.currentTime;
@@ -324,16 +222,6 @@ function ShortPlayer({
       if (holdTimerRef.current !== null) {
         clearTimeout(holdTimerRef.current);
       }
-      if (hideControlsTimerRef.current !== null) {
-        clearTimeout(hideControlsTimerRef.current);
-      }
-      if (tapTimerRef.current !== null) {
-        clearTimeout(tapTimerRef.current);
-      }
-      if (feedbackTimerRef.current !== null) {
-        clearTimeout(feedbackTimerRef.current);
-      }
-      onScrubChangeRef.current?.(false);
     };
   }, []);
 
@@ -372,7 +260,6 @@ function ShortPlayer({
 
   const handleScrubStart = useCallback(
     (fraction: number) => {
-      isScrubbingRef.current = true;
       setScrubbing(true);
       seekToFraction(fraction);
     },
@@ -390,21 +277,9 @@ function ShortPlayer({
     if (!isScrubbingRef.current) {
       return;
     }
-    isScrubbingRef.current = false;
     setScrubbing(false);
     showControls();
-  }, [setScrubbing, showControls]);
-
-  const flashSeek = useCallback((side: "left" | "right") => {
-    setSeekFeedback({ side, key: Date.now() });
-    if (feedbackTimerRef.current !== null) {
-      clearTimeout(feedbackTimerRef.current);
-    }
-    feedbackTimerRef.current = setTimeout(() => {
-      feedbackTimerRef.current = null;
-      setSeekFeedback(null);
-    }, 700);
-  }, []);
+  }, [isScrubbingRef, setScrubbing, showControls]);
 
   const togglePlayback = useCallback(() => {
     if (!shouldPlay) {
@@ -421,19 +296,21 @@ function ShortPlayer({
     showControls();
   }, [shouldPlay, isPlaying, player, showControls]);
 
-  const resolveZone = useCallback(
-    (locationX: number): TapZone => {
-      const ratio = windowWidth > 0 ? locationX / windowWidth : 0.5;
-      if (ratio < SIDE_ZONE_RATIO) {
-        return "left";
-      }
-      if (ratio > 1 - SIDE_ZONE_RATIO) {
-        return "right";
-      }
-      return "center";
+  const handleSeek = useCallback(
+    (side: SeekSide) => {
+      handleSeekBy(side === "left" ? -SEEK_SECONDS : SEEK_SECONDS);
+      flashSeek(side);
+      showControls();
     },
-    [windowWidth],
+    [handleSeekBy, flashSeek, showControls],
   );
+
+  const { handleSurfacePress: handleSurfaceTap } = useTapControls({
+    width: windowWidth,
+    onSeek: handleSeek,
+    onTogglePlayback: togglePlayback,
+    onToggleControls: toggleControls,
+  });
 
   const handleSurfacePress = useCallback(
     (event: GestureResponderEvent) => {
@@ -444,41 +321,9 @@ function ShortPlayer({
         holdTriggeredRef.current = false;
         return;
       }
-      const zone = resolveZone(event.nativeEvent.locationX);
-      if (tapTimerRef.current !== null) {
-        clearTimeout(tapTimerRef.current);
-        tapTimerRef.current = null;
-        const pendingZone = pendingTapZoneRef.current;
-        pendingTapZoneRef.current = null;
-        if (zone !== "center" && zone === pendingZone) {
-          handleSeekBy(zone === "left" ? -SEEK_SECONDS : SEEK_SECONDS);
-          flashSeek(zone);
-          showControls();
-          return;
-        }
-        if (zone === "center" && pendingZone === "center") {
-          togglePlayback();
-          return;
-        }
-        toggleControls();
-        return;
-      }
-      pendingTapZoneRef.current = zone;
-      tapTimerRef.current = setTimeout(() => {
-        tapTimerRef.current = null;
-        pendingTapZoneRef.current = null;
-        toggleControls();
-      }, DOUBLE_TAP_DELAY_MS);
+      handleSurfaceTap(event);
     },
-    [
-      shouldPlay,
-      resolveZone,
-      handleSeekBy,
-      flashSeek,
-      showControls,
-      togglePlayback,
-      toggleControls,
-    ],
+    [shouldPlay, handleSurfaceTap],
   );
 
   const handlePressIn = useCallback(() => {
@@ -500,23 +345,6 @@ function ShortPlayer({
     }
     setHoldPaused(false);
   }, []);
-
-  const handlePatch = (action: string, body: WatchStatePatch) => {
-    setPendingAction(action);
-    if (body.status !== undefined) {
-      setStatus(body.status);
-    }
-    if (body.favorite !== undefined) {
-      setFavorite(body.favorite);
-    }
-    patchMutation.mutate(body, {
-      onError: () => {
-        setStatus(item.watchStatus);
-        setFavorite(Boolean(item.favorite));
-      },
-      onSettled: () => setPendingAction(null),
-    });
-  };
 
   const handleFirstFrame = useCallback(() => {
     setHasFirstFrame(true);
@@ -561,18 +389,7 @@ function ShortPlayer({
             accessibilityLabel={isPlaying ? TEXTS.shorts.pause : TEXTS.shorts.play}
             onPress={togglePlayback}
           />
-          <View
-            pointerEvents="none"
-            className="absolute bottom-0 left-0 right-0"
-            style={{ height: bottomScrimHeight }}
-          >
-            <FadeGradient
-              start="0"
-              opacity={0.92}
-              width={windowWidth}
-              height={bottomScrimHeight}
-            />
-          </View>
+          <PlayerBottomScrim width={windowWidth} height={bottomScrimHeight} />
           <View
             onTouchStart={() => showControls()}
             className="absolute bottom-0 left-0 right-0 px-4"
@@ -593,35 +410,21 @@ function ShortPlayer({
                 status={status}
                 favorite={favorite}
                 pendingAction={pendingAction}
-                disabled={patchMutation.isPending}
+                disabled={isPending}
                 layout="horizontal"
                 variant="overlay"
                 onPatch={handlePatch}
               />
               {(sequenceLength ?? 1) > 1 ? (
-              <View className="flex-row items-center gap-2">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={TEXTS.player.previousVideo}
-                  disabled={!canGoPrev}
-                  onPress={onPrev}
-                  className="h-10 w-10 items-center justify-center rounded-full"
-                >
-                  <Icon name="chevron-left" size={22} color={canGoPrev ? "#ffffff" : "rgba(255,255,255,0.35)"} />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={TEXTS.player.nextVideo}
-                  disabled={!canGoNext}
-                  onPress={onNext}
-                  className="h-10 w-10 items-center justify-center rounded-full"
-                >
-                  <Icon name="chevron-right" size={22} color={canGoNext ? "#ffffff" : "rgba(255,255,255,0.35)"} />
-                </Pressable>
-              </View>
-            ) : null}
+                <SequenceNavButtons
+                  canGoPrev={canGoPrev}
+                  canGoNext={canGoNext}
+                  onPrev={onPrev}
+                  onNext={onNext}
+                />
+              ) : null}
             </View>
-            {patchMutation.isError ? (
+            {isError ? (
               <Text className="mt-1 text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
             ) : null}
             <View className="mt-1">
@@ -629,7 +432,7 @@ function ShortPlayer({
                 progressPct={progressPct}
                 color="#3b82f6"
                 accessibilityLabel={TEXTS.shorts.seekBarA11y}
-                accessibilityText={`${formatClock(positionSecs)} de ${formatClock(durationSecs)}`}
+                accessibilityText={`${formatClock(positionSecs, "—")} de ${formatClock(durationSecs, "—")}`}
                 onScrubStart={handleScrubStart}
                 onScrubMove={handleScrubMove}
                 onScrubEnd={handleScrubEnd}
@@ -638,7 +441,7 @@ function ShortPlayer({
             </View>
             <View className="flex-row items-center">
               <Text className="text-xs font-medium text-white" style={TEXT_SHADOW}>
-                {formatClock(positionSecs)} / {formatClock(durationSecs)}
+                {formatClock(positionSecs, "—")} / {formatClock(durationSecs, "—")}
               </Text>
             </View>
           </View>
@@ -654,7 +457,6 @@ export const ShortItem = memo(function ShortItem({
   height,
   isActive,
   isFocused,
-  onReportProgress,
   onEnded,
   onScrubChange,
   onPrev,
@@ -677,7 +479,6 @@ export const ShortItem = memo(function ShortItem({
           item={item}
           isActive={isActive}
           isFocused={isFocused}
-          onReportProgress={onReportProgress}
           onEnded={onEnded ? handleEnded : undefined}
           onScrubChange={onScrubChange}
           onPrev={onPrev}

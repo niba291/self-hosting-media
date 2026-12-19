@@ -1,13 +1,12 @@
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Image } from "expo-image";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import { MediaPlayer } from "@/components/player/media-player";
 import { PlayerStatusScreen } from "@/components/player/player-status-screen";
-import { Icon } from "@/components/ui/icon";
+import { SequenceNavButtons } from "@/components/player/sequence-nav-buttons";
 import { TEXTS } from "@/config/texts";
-import { usePatchWatchState } from "@/hooks/use-watch-state";
-import type { PlayerPageProps, WatchStatePatch, WatchStatus } from "@/interfaces";
+import { useWatchStateEditor } from "@/hooks/use-watch-state";
+import type { PlayerPageProps } from "@/interfaces";
 import { absoluteMediaUrl } from "@/api";
 import { formatYear } from "@/utils/format";
 import { buildWatchState } from "@/utils/player";
@@ -50,38 +49,8 @@ function ActivePlayerPage({
   onScrubChange,
   onRotate,
 }: PlayerPageProps) {
-  const patchMutation = usePatchWatchState(item.id);
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [statusOverride, setStatusOverride] = useState<{ watchStatus: WatchStatus; value: WatchStatus } | null>(
-    null,
-  );
-  const [favoriteOverride, setFavoriteOverride] = useState<{ favorite: boolean; value: boolean } | null>(null);
-  const status =
-    statusOverride && statusOverride.watchStatus === item.watchStatus
-      ? statusOverride.value
-      : item.watchStatus;
-  const baseFavorite = Boolean(item.favorite);
-  const favorite =
-    favoriteOverride && favoriteOverride.favorite === baseFavorite ? favoriteOverride.value : baseFavorite;
-
+  const { status, favorite, pendingAction, isPending, isError, handlePatch } = useWatchStateEditor(item);
   const watchState = buildWatchState(item, status, favorite);
-
-  const handlePatch = (action: string, body: WatchStatePatch) => {
-    setPendingAction(action);
-    if (body.status !== undefined) {
-      setStatusOverride({ watchStatus: item.watchStatus, value: body.status });
-    }
-    if (body.favorite !== undefined) {
-      setFavoriteOverride({ favorite: baseFavorite, value: body.favorite });
-    }
-    patchMutation.mutate(body, {
-      onError: () => {
-        setStatusOverride(null);
-        setFavoriteOverride(null);
-      },
-      onSettled: () => setPendingAction(null),
-    });
-  };
   const metaParts = [item.year !== null ? formatYear(item.year) : null].filter(
     (value): value is string => value !== null,
   );
@@ -130,33 +99,14 @@ function ActivePlayerPage({
                 status={status}
                 favorite={favorite}
                 pendingAction={pendingAction}
-                disabled={patchMutation.isPending}
+                disabled={isPending}
                 layout="horizontal"
                 variant="overlay"
                 onPatch={handlePatch}
               />
-              {sequenceLength > 1 ? (
-                <View className="flex-row items-center gap-2">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={TEXTS.player.previousVideo}
-                    onPress={onPrev}
-                    className="h-10 w-10 items-center justify-center rounded-full"
-                  >
-                    <Icon name="chevron-left" size={22} color="#ffffff" />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={TEXTS.player.nextVideo}
-                    onPress={onNext}
-                    className="h-10 w-10 items-center justify-center rounded-full"
-                  >
-                    <Icon name="chevron-right" size={22} color="#ffffff" />
-                  </Pressable>
-                </View>
-              ) : null}
+              {sequenceLength > 1 ? <SequenceNavButtons onPrev={onPrev} onNext={onNext} /> : null}
             </View>
-            {patchMutation.isError ? (
+            {isError ? (
               <Text className="text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
             ) : null}
           </View>

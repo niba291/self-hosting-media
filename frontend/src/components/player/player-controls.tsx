@@ -1,11 +1,21 @@
 import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { FadeGradient } from "@/components/media/artwork";
 import { Icon } from "@/components/ui/icon";
 import type {
   MediaProgressBarProps,
+  PlayerBottomScrimProps,
   PlayerCenterButtonProps,
   SeekFeedbackProps,
 } from "@/interfaces";
+
+export function PlayerBottomScrim({ width, height }: PlayerBottomScrimProps) {
+  return (
+    <View pointerEvents="none" className="absolute bottom-0 left-0 right-0" style={{ height }}>
+      <FadeGradient start="0" opacity={0.92} width={width} height={height} />
+    </View>
+  );
+}
 
 export const SEEK_SECONDS = 10;
 

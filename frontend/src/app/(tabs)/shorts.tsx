@@ -14,7 +14,7 @@ import { ShortItem } from "@/components/player/short-item";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Loading } from "@/components/ui/loading";
-import { useReportShortProgress, useShorts } from "@/hooks/use-shorts";
+import { useShorts } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { useTabSwipe } from "@/context/tab-swipe";
@@ -53,7 +53,6 @@ export default function ShortsScreen() {
     refetch,
   } = useShorts({ seed: shuffleShorts ? shuffleSeed : undefined });
 
-  const reportProgress = useReportShortProgress();
   const currentIndex = items.length > 0 ? Math.min(activeIndex, items.length - 1) : activeIndex;
 
   useEffect(() => {
@@ -164,7 +163,6 @@ export default function ShortsScreen() {
         height={pageHeight}
         isActive={index === currentIndex}
         isFocused={isFocused}
-        onReportProgress={reportProgress}
         onEnded={handleShortEnded}
         onScrubChange={handleScrubChange}
         onPrev={currentIndex > 0 ? () => goToIndex(currentIndex - 1) : undefined}
@@ -174,7 +172,7 @@ export default function ShortsScreen() {
         sequenceLength={items.length}
       />
     ),
-    [currentIndex, goToIndex, handleScrubChange, handleShortEnded, isFocused, items.length, pageHeight, reportProgress],
+    [currentIndex, goToIndex, handleScrubChange, handleShortEnded, isFocused, items.length, pageHeight],
   );
 
   const keyExtractor = useCallback((item: MediaSummary) => String(item.id), []);

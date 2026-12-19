@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { MediaSummary, WatchState } from "./api";
-import type { ReportShortProgress } from "./hooks";
 
 export interface ShortItemProps {
   item: MediaSummary;
@@ -8,7 +7,6 @@ export interface ShortItemProps {
   height: number;
   isActive: boolean;
   isFocused: boolean;
-  onReportProgress: ReportShortProgress;
   onEnded?: (index: number) => boolean;
   onScrubChange?: (scrubbing: boolean) => void;
   onPrev?: () => void;
@@ -22,7 +20,6 @@ export interface ShortPlayerProps {
   item: MediaSummary;
   isActive: boolean;
   isFocused: boolean;
-  onReportProgress: ReportShortProgress;
   onEnded?: () => boolean;
   onScrubChange?: (scrubbing: boolean) => void;
   onPrev?: () => void;
@@ -30,6 +27,18 @@ export interface ShortPlayerProps {
   canGoPrev?: boolean;
   canGoNext?: boolean;
   sequenceLength?: number;
+}
+
+export interface SequenceNavButtonsProps {
+  canGoPrev?: boolean;
+  canGoNext?: boolean;
+  onPrev?: () => void;
+  onNext?: () => void;
+}
+
+export interface PlayerBottomScrimProps {
+  width: number;
+  height: number;
 }
 
 export type TapZone = "left" | "center" | "right";
