@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { FadeGradient } from "@/components/media/artwork";
 import { Icon } from "@/components/ui/icon";
+import { COLORS } from "@/config/theme";
 import type {
   MediaProgressBarProps,
   PlayerBottomScrimProps,
@@ -32,7 +33,7 @@ export function PlayerCenterButton({ isPlaying, accessibilityLabel, onPress }: P
         className="h-20 w-20 items-center justify-center rounded-full bg-black/45 active:bg-black/65"
       >
         <View style={isPlaying ? undefined : { marginLeft: 3 }}>
-          <Icon name={isPlaying ? "pause" : "play"} size={42} color="#ffffff" />
+          <Icon name={isPlaying ? "pause" : "play"} size={42} color={COLORS.white} />
         </View>
       </Pressable>
     </View>
@@ -53,7 +54,7 @@ export function SeekFeedback({ side }: SeekFeedbackProps) {
         <Icon
           name={side === "left" ? "rotate-ccw" : "rotate-cw"}
           size={30}
-          color="#ffffff"
+          color={COLORS.white}
         />
       </View>
       <Text className="text-xs font-semibold text-white">{SEEK_SECONDS} s</Text>

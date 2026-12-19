@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, View } from "react-native";
+import { COLORS } from "@/config/theme";
 import type { MediaGridProps, MediaSummary } from "@/interfaces";
 
 const keyExtractor = (item: MediaSummary) => String(item.id);
@@ -42,7 +43,7 @@ export function MediaGrid({
 
   const footerComponent = isFetchingNextPage ? (
     <View className="items-center py-4">
-      <ActivityIndicator color="#3b82f6" />
+      <ActivityIndicator color={COLORS.accent} />
     </View>
   ) : undefined;
 
@@ -71,8 +72,8 @@ export function MediaGrid({
           onRefresh={() => {
             void handleRefresh();
           }}
-          tintColor="#3b82f6"
-          colors={["#3b82f6"]}
+          tintColor={COLORS.accent}
+          colors={[COLORS.accent]}
         />
       }
     />

@@ -7,7 +7,7 @@ import { formatYear } from "@/utils/format";
 function episodesLabel(detail: DetailMetadataProps["detail"]): string {
   const count = detail.episodeCount ?? detail.episodes.length;
   return detail.episodes.every((episode) => episode.episodeNumber === null)
-    ? `${count} videos`
+    ? TEXTS.detail.videosCount(count)
     : TEXTS.detail.episodesCount(count);
 }
 
@@ -43,7 +43,7 @@ export function DetailMetadata({ detail, saveError, onOpenParent }: DetailMetada
         <Badge label={episodeLabel} />
         {detail.seasonCount !== null && detail.seasonCount > 1 ? (
           <Badge
-            label={`${detail.seasonCount} ${detail.seasonCount === 1 ? "temporada" : "temporadas"}`}
+            label={TEXTS.detail.seasonsCount(detail.seasonCount)}
           />
         ) : null}
         {!detail.available ? <Badge label={TEXTS.common.unavailable} /> : null}

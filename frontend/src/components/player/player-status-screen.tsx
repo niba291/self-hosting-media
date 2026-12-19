@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
+import { COLORS } from "@/config/theme";
 import type { PlayerStatusScreenProps } from "@/interfaces";
 
 export function PlayerStatusScreen({
@@ -17,7 +18,7 @@ export function PlayerStatusScreen({
   return (
     <View className="flex-1 items-center justify-center gap-3 bg-black px-6">
       <StatusBar hidden />
-      {loading ? <ActivityIndicator size="large" color="#ffffff" /> : null}
+      {loading ? <ActivityIndicator size="large" color={COLORS.white} /> : null}
       <Text className="text-center text-lg font-semibold text-white">{title}</Text>
       {description ? <Text className="text-center text-sm text-neutral-300">{description}</Text> : null}
       {action ? <View className="mt-2">{action}</View> : null}
@@ -28,7 +29,7 @@ export function PlayerStatusScreen({
         className="absolute left-4 h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
         style={{ top: insets.top + 8 }}
       >
-        <Icon name="arrow-left" size={26} color="#ffffff" />
+        <Icon name="arrow-left" size={26} color={COLORS.white} />
       </Pressable>
     </View>
   );

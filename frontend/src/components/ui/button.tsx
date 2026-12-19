@@ -1,4 +1,5 @@
 import { ActivityIndicator, Pressable, Text } from "react-native";
+import { COLORS } from "@/config/theme";
 import type { ButtonProps, ButtonSize, ButtonVariant } from "@/interfaces";
 import { cn } from "@/utils/cn";
 
@@ -54,7 +55,7 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={variant === "primary" ? "#ffffff" : "#737373"} />
+        <ActivityIndicator size="small" color={variant === "primary" ? COLORS.white : COLORS.muted} />
       ) : null}
       {typeof children === "string" ? (
         <Text className={cn("font-semibold", textVariants[variant], textSizes[size])}>{children}</Text>

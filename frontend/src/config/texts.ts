@@ -118,6 +118,8 @@ export const TEXTS = {
     episodeLabel: (num: number) => `Episodio ${num}`,
     episodeFallbackLabel: "Episodio",
     episodesCount: (count: number) => `${count} ${count === 1 ? "episodio" : "episodios"}`,
+    videosCount: (count: number) => `${count} videos`,
+    seasonsCount: (count: number) => `${count} ${count === 1 ? "temporada" : "temporadas"}`,
     continueWatching: "Continuar viendo",
     watch: "Ver",
     unavailableDescription: "Este contenido ya no está disponible en el servidor.",

@@ -5,6 +5,7 @@ import { Appearance, Keyboard, Platform, Pressable, Text, View } from "react-nat
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { TEXTS } from "@/config/texts";
+import { COLORS } from "@/config/theme";
 import { TabSwipeContext } from "@/context/tab-swipe";
 import { Icon } from "@/components/ui/icon";
 import type { FloatingTabBarProps, TabIconProps } from "@/interfaces";
@@ -52,7 +53,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTarget
   }));
 
   const activeColor = isDark ? "#60a5fa" : "#2563eb";
-  const inactiveColor = isDark ? "#a3a3a3" : "#737373";
+  const inactiveColor = isDark ? "#a3a3a3" : COLORS.muted;
 
   return (
     <Animated.View
@@ -145,7 +146,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.home,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="movie" color={typeof color === "string" ? color : "#737373"} />
+            <TabIcon name="movie" color={typeof color === "string" ? color : COLORS.muted} />
           ),
         }}
       />
@@ -154,7 +155,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.favorites,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="heart-outline" color={typeof color === "string" ? color : "#737373"} />
+            <TabIcon name="heart-outline" color={typeof color === "string" ? color : COLORS.muted} />
           ),
         }}
       />
@@ -163,7 +164,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.library,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="library" color={typeof color === "string" ? color : "#737373"} />
+            <TabIcon name="library" color={typeof color === "string" ? color : COLORS.muted} />
           ),
         }}
       />
@@ -172,7 +173,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.shorts,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="shorts" color={typeof color === "string" ? color : "#737373"} />
+            <TabIcon name="shorts" color={typeof color === "string" ? color : COLORS.muted} />
           ),
         }}
       />
@@ -181,7 +182,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.settings,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="settings" color={typeof color === "string" ? color : "#737373"} />
+            <TabIcon name="settings" color={typeof color === "string" ? color : COLORS.muted} />
           ),
         }}
       />

@@ -23,6 +23,7 @@ import {
 import { RetryActions } from "@/components/ui/error-state";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
+import { COLORS } from "@/config/theme";
 import {
   useControlsVisibility,
   useScrubChange,
@@ -387,7 +388,7 @@ export function MediaPlayer({
       />
       {showLoading ? (
         <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center gap-2 bg-neutral-950/40">
-          <ActivityIndicator size="large" color="#ffffff" />
+          <ActivityIndicator size="large" color={COLORS.white} />
           <Text className="text-sm font-medium text-white">{TEXTS.player.loadingVideo}</Text>
         </View>
       ) : null}
@@ -463,7 +464,7 @@ export function MediaPlayer({
                 onPress={onClose}
                 className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
               >
-                <Icon name="arrow-left" size={26} color="#ffffff" />
+                <Icon name="arrow-left" size={26} color={COLORS.white} />
               </Pressable>
             ) : null}
             {title ? (
@@ -488,7 +489,7 @@ export function MediaPlayer({
                 onPress={handleFullscreenPress}
                 className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
               >
-                <Icon name="fullscreen" size={26} color="#ffffff" />
+                <Icon name="fullscreen" size={26} color={COLORS.white} />
               </Pressable>
             ) : (
               <Pressable
@@ -499,7 +500,7 @@ export function MediaPlayer({
                 onPress={handleRotatePress}
                 className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
               >
-                <Icon name="screen-rotation" size={26} color="#ffffff" />
+                <Icon name="screen-rotation" size={26} color={COLORS.white} />
               </Pressable>
             )}
           </View>
@@ -525,7 +526,7 @@ export function MediaPlayer({
             ) : null}
             <MediaProgressBar
               progressPct={playedPct}
-              color="#3b82f6"
+              color={COLORS.accent}
               accessibilityLabel={TEXTS.player.seekBar}
               accessibilityText={`${formatClock(currentTime, "0:00")} de ${formatClock(durationSecs, "0:00")}`}
               onScrubStart={handleScrubStart}

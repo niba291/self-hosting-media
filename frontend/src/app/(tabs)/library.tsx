@@ -6,6 +6,7 @@ import { MediaGrid } from "@/components/media/media-grid";
 import { MediaGridEmpty } from "@/components/media/media-grid-empty";
 import { SeriesCard } from "@/components/media/series-card";
 import { TEXTS } from "@/config/texts";
+import { COLORS } from "@/config/theme";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useLibraryList, useMediaList } from "@/hooks/use-media";
 import { useMediaBrowse } from "@/hooks/use-media-browse";
@@ -72,7 +73,7 @@ export default function LibraryScreen() {
       }
       titleRight={
         mediaQuery.isFetching && !mediaQuery.isFetchingNextPage ? (
-          <ActivityIndicator size="small" color="#3b82f6" />
+          <ActivityIndicator size="small" color={COLORS.accent} />
         ) : null
       }
       searchPlaceholder={TEXTS.library.searchPlaceholder}

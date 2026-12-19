@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Loading } from "@/components/ui/loading";
 import { shortsNavOffset, useShortsFeed } from "@/hooks/use-shorts-feed";
 import { TEXTS } from "@/config/texts";
+import { COLORS } from "@/config/theme";
 import { useAppPreferences } from "@/context/app-preferences";
 import type { MediaSummary } from "@/interfaces";
 
@@ -112,7 +113,7 @@ export default function ShortsScreen() {
       {content}
       {isFetchingNextPage ? (
         <View className="absolute bottom-6 left-0 right-0 items-center" pointerEvents="none">
-          <ActivityIndicator color="#ffffff" />
+          <ActivityIndicator color={COLORS.white} />
         </View>
       ) : null}
       {canRetryNextPage ? (

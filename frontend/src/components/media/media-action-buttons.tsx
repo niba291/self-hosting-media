@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
+import { COLORS } from "@/config/theme";
 import type { ActionButtonConfig, IconName, MediaActionButtonsProps, WatchStatePatch, WatchStatus } from "@/interfaces";
 import { cn } from "@/utils/cn";
 
@@ -22,7 +23,7 @@ const ACTION_DEFS: readonly ActionDef[] = [
     isActive: (status) => status === "watched",
     label: (active) => (active ? TEXTS.detail.unmarkSeen : TEXTS.detail.markSeen),
     icon: () => "check",
-    color: "#737373",
+    color: COLORS.muted,
     activeColor: "#2563eb",
     overlayColor: "#60a5fa",
     activeClassName: "border-blue-600 bg-blue-600/10 backdrop-blur-sm",
@@ -33,7 +34,7 @@ const ACTION_DEFS: readonly ActionDef[] = [
     isActive: (_, favorite) => favorite,
     label: (active) => (active ? TEXTS.detail.favoriteRemove : TEXTS.detail.favoriteAdd),
     icon: (active) => (active ? "heart" : "heart-outline"),
-    color: "#737373",
+    color: COLORS.muted,
     activeColor: "#dc2626",
     overlayColor: "#f87171",
     activeClassName: "border-red-600 bg-red-600/10 backdrop-blur-sm",
@@ -44,7 +45,7 @@ const ACTION_DEFS: readonly ActionDef[] = [
     isActive: (status) => status === "dropped",
     label: (active) => (active ? TEXTS.detail.droppedRemove : TEXTS.detail.droppedAdd),
     icon: (active) => (active ? "eye" : "eye-outline"),
-    color: "#737373",
+    color: COLORS.muted,
     activeColor: "#d97706",
     overlayColor: "#fbbf24",
     activeClassName: "border-amber-600 bg-amber-600/10 backdrop-blur-sm",
@@ -89,12 +90,12 @@ export function MediaActionButtons({
     <View className={layout === "vertical" ? "flex-col items-center gap-2" : "flex-row flex-wrap gap-2"}>
       {actions.map((item) => {
         const isLoading = pendingAction === item.action;
-        const iconColor = isOverlay ? (item.active ? item.overlayColor : "#ffffff") : item.color;
+        const iconColor = isOverlay ? (item.active ? item.overlayColor : COLORS.white) : item.color;
         const loadingColor = isOverlay
           ? iconColor
           : item.active
             ? item.color
-            : "#737373";
+            : COLORS.muted;
         const buttonClassName = isOverlay
           ? cn(OVERLAY_BASE, item.active ? "bg-white/20" : "bg-transparent")
           : cn(DEFAULT_BASE, item.active ? item.activeClassName : DEFAULT_INACTIVE_CLASS);

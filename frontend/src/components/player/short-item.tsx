@@ -22,6 +22,7 @@ import { Icon } from "@/components/ui/icon";
 import { OverlayBadge } from "@/components/ui/overlay-badge";
 import { UnavailableOverlay } from "@/components/ui/unavailable-overlay";
 import { TEXTS } from "@/config/texts";
+import { COLORS } from "@/config/theme";
 import {
   useControlsVisibility,
   useScrubChange,
@@ -59,7 +60,7 @@ function PosterBackground({ item }: { item: MediaSummary }) {
   if (!item.available || failedId === item.id) {
     return (
       <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center bg-neutral-900">
-        <Icon name="play" size={40} color="#737373" />
+        <Icon name="play" size={40} color={COLORS.muted} />
       </View>
     );
   }
@@ -430,7 +431,7 @@ function ShortPlayer({
             <View className="mt-1">
               <MediaProgressBar
                 progressPct={progressPct}
-                color="#3b82f6"
+                color={COLORS.accent}
                 accessibilityLabel={TEXTS.shorts.seekBarA11y}
                 accessibilityText={`${formatClock(positionSecs, "—")} de ${formatClock(durationSecs, "—")}`}
                 onScrubStart={handleScrubStart}

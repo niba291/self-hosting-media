@@ -2,6 +2,7 @@ import { Pressable, View } from "react-native";
 import { DetailBanner } from "@/components/media/detail-banner";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import { Icon } from "@/components/ui/icon";
+import { COLORS } from "@/config/theme";
 import type { DetailHeroProps } from "@/interfaces";
 
 export function DetailHero({
@@ -46,7 +47,7 @@ export function DetailHero({
             className="size-18 items-center justify-center rounded-full bg-blue-600/85 backdrop-blur-sm shadow-lg shadow-black/30 active:opacity-80"
             style={{ paddingLeft: 2 }}
           >
-            <Icon name="play" size={64} color="#ffffff" />
+            <Icon name="play" size={64} color={COLORS.white} />
           </Pressable>
         </View>
       ) : null}
