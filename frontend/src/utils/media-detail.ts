@@ -44,23 +44,10 @@ export function filterEpisodesByTitle(episodes: MediaSummary[], search: string):
 }
 
 export function sortEpisodes(episodes: MediaSummary[], order: SortOrder): MediaSummary[] {
-  const direction = order === "asc" ? 1 : -1;
-  return episodes
-    .map((episode, index) => ({ episode, index, value: episode.episodeNumber }))
-    .sort((a, b) => {
-      if (a.value === null && b.value === null) {
-        return a.index - b.index;
-      }
-      if (a.value === null) {
-        return 1;
-      }
-      if (b.value === null) {
-        return -1;
-      }
-      const diff = a.value - b.value;
-      return diff !== 0 ? diff * direction : a.index - b.index;
-    })
-    .map((entry) => entry.episode);
+  if (order === "asc") {
+    return episodes;
+  }
+  return [...episodes].reverse();
 }
 
 export function splitEpisodes(episodes: MediaSummary[]): EpisodeGroups {
