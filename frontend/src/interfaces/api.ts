@@ -1,7 +1,6 @@
 export type WatchStatus = "none" | "watching" | "watched" | "dropped";
 export type MediaSort = "title" | "added" | "year" | "lastWatched";
 export type SortOrder = "asc" | "desc";
-export type DetailSort = "episode" | "title" | "year";
 
 export interface Tag {
   id: number;

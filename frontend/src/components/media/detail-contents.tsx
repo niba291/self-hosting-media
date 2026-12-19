@@ -5,7 +5,6 @@ import { SeriesCard } from "@/components/media/series-card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs } from "@/components/ui/tabs";
-import { DETAIL_SORT_OPTIONS } from "@/config/sort-options";
 import { TEXTS } from "@/config/texts";
 import type { DetailContentsProps } from "@/interfaces";
 
@@ -17,14 +16,12 @@ export function DetailContents({
   activeContentTab,
   activeGroupEmpty,
   contentSearch,
-  detailSort,
   detailOrder,
   containerRows,
   containerCardWidth,
   childVideos,
   onSelectSeason,
   onChangeSearch,
-  onChangeDetailSort,
   onToggleDetailOrder,
   onChangeTab,
   onPressItem,
@@ -56,10 +53,7 @@ export function DetailContents({
             placeholder={TEXTS.library.searchPlaceholder}
             search={contentSearch}
             onChangeSearch={onChangeSearch}
-            options={DETAIL_SORT_OPTIONS}
-            sort={detailSort}
             order={detailOrder}
-            onChangeSort={onChangeDetailSort}
             onToggleOrder={onToggleDetailOrder}
           />
           {showContentTabs ? (

@@ -6,7 +6,6 @@ import type {
 } from "react-native";
 import type { QueryKey } from "@tanstack/react-query";
 import type {
-  DetailSort,
   MediaSort,
   MediaSummary,
   PaginatedMedia,
@@ -60,21 +59,10 @@ export interface LibraryFilters {
   order?: SortOrder;
 }
 
-export interface UseSortConfig<T extends string> {
-  defaultSort: T;
-  defaultOrder: SortOrder;
-  defaultOrderBySort: Record<T, SortOrder>;
-}
-
-export interface UseSortResult<T extends string = string> {
-  sort: T;
+export interface UseSortOrderResult {
   order: SortOrder;
-  setSort: (sort: T) => void;
   toggleOrder: () => void;
 }
-
-export type UseLibrarySortResult = UseSortResult<MediaSort>;
-export type UseDetailSortResult = UseSortResult<DetailSort>;
 
 export interface UseShortsParams {
   seed?: string;

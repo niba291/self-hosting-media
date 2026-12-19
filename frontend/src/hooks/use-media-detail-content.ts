@@ -4,8 +4,8 @@ import { useCallback, useMemo, useState } from "react";
 import { useWindowDimensions } from "react-native";
 import { TEXTS } from "@/config/texts";
 import type { DetailContentTab, MediaSummary, WatchStatePatch } from "@/interfaces";
-import { useDetailSort } from "@/hooks/use-detail-sort";
 import { useLibraryDetail } from "@/hooks/use-media";
+import { useSortOrder } from "@/hooks/use-sort-order";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
 import { mediaHref } from "@/utils/media";
 import {
@@ -30,8 +30,7 @@ export function useMediaDetailContent(numericId: number | null) {
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
   const [contentSearch, setContentSearch] = useState("");
   const [contentTab, setContentTab] = useState<DetailContentTab>("containers");
-  const { sort: detailSort, order: detailOrder, setSort: setDetailSort, toggleOrder: toggleDetailOrder } =
-    useDetailSort();
+  const { order: detailOrder, toggleOrder: toggleDetailOrder } = useSortOrder("asc");
 
   const detail = detailQuery.data ?? null;
   const seasons = useMemo(() => (detail ? resolveDetailSeasons(detail) : []), [detail]);
@@ -49,8 +48,8 @@ export function useMediaDetailContent(numericId: number | null) {
     [activeEpisodes, contentSearch],
   );
   const sortedEpisodes = useMemo(
-    () => sortEpisodes(filteredEpisodes, detailSort, detailOrder),
-    [filteredEpisodes, detailSort, detailOrder],
+    () => sortEpisodes(filteredEpisodes, detailOrder),
+    [filteredEpisodes, detailOrder],
   );
   const groups = useMemo(() => splitEpisodes(sortedEpisodes), [sortedEpisodes]);
   const showContentTabs = allGroups.containers.length > 0 && allGroups.videos.length > 0;
@@ -113,9 +112,7 @@ export function useMediaDetailContent(numericId: number | null) {
     setSelectedSeason,
     contentSearch,
     setContentSearch,
-    detailSort,
     detailOrder,
-    setDetailSort,
     toggleDetailOrder,
     contentTab,
     setContentTab,

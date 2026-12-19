@@ -2,9 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import type {
   ContinueWatchingItem,
-  DetailSort,
   MediaDetail,
-  MediaSort,
   MediaSummary,
   SeasonSummary,
   SortOrder,
@@ -26,20 +24,12 @@ export interface TagChipsProps {
   onSelect: (name: string | undefined) => void;
 }
 
-export interface SortOption<T extends string = string> {
-  value: T;
-  label: string;
-}
-
-export interface SortControlsConfig<T extends string = string> {
-  options: SortOption<T>[];
-  sort: T;
+export interface SortToggleConfig {
   order: SortOrder;
-  onChangeSort: (sort: T) => void;
   onToggleOrder: () => void;
 }
 
-export interface SearchSortBarProps<T extends string = string> extends SortControlsConfig<T> {
+export interface SearchSortBarProps extends SortToggleConfig {
   placeholder: string;
   search: string;
   onChangeSearch: (value: string) => void;
@@ -50,7 +40,7 @@ export interface MediaBrowseHeaderProps {
   titleAccessory?: ReactNode;
   titleRight?: ReactNode;
   children?: ReactNode;
-  sort?: SortControlsConfig<MediaSort>;
+  sort?: SortToggleConfig;
   searchPlaceholder: string;
   searchText: string;
   onChangeSearchText: (value: string) => void;
@@ -83,14 +73,12 @@ export interface DetailContentsProps {
   activeContentTab: DetailContentTab;
   activeGroupEmpty: boolean;
   contentSearch: string;
-  detailSort: DetailSort;
   detailOrder: SortOrder;
   containerRows: MediaSummary[][];
   containerCardWidth: number;
   childVideos: MediaSummary[];
   onSelectSeason: (seasonNumber: number) => void;
   onChangeSearch: (search: string) => void;
-  onChangeDetailSort: (sort: DetailSort) => void;
   onToggleDetailOrder: () => void;
   onChangeTab: (tab: DetailContentTab) => void;
   onPressItem: (item: MediaSummary) => void;

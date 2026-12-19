@@ -38,18 +38,8 @@ export const TEXTS = {
     emptyDescription: "Escaneá la biblioteca para que aparezcan tus películas y series.",
   },
   sort: {
-    label: "Ordenar por",
-    buttonA11y: "Ordenar resultados",
-    orderAsc: "Ascendente",
-    orderDesc: "Descendente",
-    close: "Listo",
-    fields: {
-      added: "Recientes",
-      title: "Título",
-      year: "Año",
-      lastWatched: "Último visto",
-      episode: "Episodio",
-    },
+    ascA11y: "Orden ascendente",
+    descA11y: "Orden descendente",
   },
   home: {
     title: "Inicio",
