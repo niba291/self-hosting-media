@@ -1,19 +1,15 @@
-import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { useCallback, useMemo } from "react";
+import { ActivityIndicator, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { MediaBrowseHeader } from "@/components/media/media-browse-header";
 import { MediaGrid } from "@/components/media/media-grid";
 import { MediaGridEmpty } from "@/components/media/media-grid-empty";
 import { SeriesCard } from "@/components/media/series-card";
-import { TagChips } from "@/components/media/tag-chips";
-import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useLibraryList, useMediaList } from "@/hooks/use-media";
-import { useSearchQuery } from "@/hooks/use-search-query";
-import { useTags } from "@/hooks/use-tags";
+import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { LibraryFilters, MediaSummary } from "@/interfaces";
-import { mediaHref } from "@/utils/media";
 
 const GRID_GAP = 12;
 const GRID_PADDING = 16;
@@ -25,12 +21,19 @@ export default function LibraryScreen() {
     padding: GRID_PADDING,
     columnsForWidth,
   });
-  const { searchText, setSearchText, query: debouncedQuery, clear: clearSearch } = useSearchQuery();
-  const [tag, setTag] = useState<string | undefined>(undefined);
+  const {
+    tag,
+    setTag,
+    searchText,
+    setSearchText,
+    debouncedQuery,
+    hasQuery,
+    hasActiveFilters,
+    tagsQuery,
+    clearFilters,
+    openMedia,
+  } = useMediaBrowse();
 
-  const router = useRouter();
-
-  const hasQuery = debouncedQuery.length > 0;
   const filters = useMemo<LibraryFilters>(
     () => ({
       tag,
@@ -49,57 +52,37 @@ export default function LibraryScreen() {
     tag !== undefined || hasQuery,
   );
   const mediaQuery = tag !== undefined || hasQuery ? flatQuery : libraryQuery;
-  const tagsQuery = useTags();
 
-  const hasActiveFilters = tag !== undefined || debouncedQuery.length > 0;
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
 
   const handleRefresh = () => Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
-
-  const openMedia = useCallback(
-    (item: MediaSummary) => {
-      router.push(mediaHref(item));
-    },
-    [router],
-  );
 
   const renderItem = useCallback(
     (item: MediaSummary) => <SeriesCard item={item} width={cardWidth} onPress={openMedia} />,
     [cardWidth, openMedia],
   );
 
-  const clearFilters = () => {
-    setTag(undefined);
-    clearSearch();
-  };
-
   const header = (
-    <View className="gap-3 pb-1">
-      <View className="flex-row items-center justify-between gap-2">
-        <View className="flex-row items-center gap-2 pt-4">
-          <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.library.title}</Text>
-          {mediaQuery.total > 0 ? (
-            <Text className="text-xs text-neutral-500 dark:text-neutral-400">{totalLabel}</Text>
-          ) : null}
-        </View>
-        <View className="flex-row items-center gap-3">
-          {mediaQuery.isFetching && !mediaQuery.isFetchingNextPage ? (
-            <ActivityIndicator size="small" color="#3b82f6" />
-          ) : null}
-        </View>
-      </View>
-
-      <Input
-        placeholder={TEXTS.library.searchPlaceholder}
-        value={searchText}
-        onChangeText={setSearchText}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="search"
-      />
-
-      <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
-    </View>
+    <MediaBrowseHeader
+      title={TEXTS.library.title}
+      titleAccessory={
+        mediaQuery.total > 0 ? (
+          <Text className="text-xs text-neutral-500 dark:text-neutral-400">{totalLabel}</Text>
+        ) : null
+      }
+      titleRight={
+        mediaQuery.isFetching && !mediaQuery.isFetchingNextPage ? (
+          <ActivityIndicator size="small" color="#3b82f6" />
+        ) : null
+      }
+      searchPlaceholder={TEXTS.library.searchPlaceholder}
+      searchText={searchText}
+      onChangeSearchText={setSearchText}
+      tags={tagsQuery.items}
+      selectedTag={tag}
+      onSelectTag={setTag}
+      padded={false}
+    />
   );
 
   return (

@@ -23,6 +23,21 @@ export interface TagChipsProps {
   onSelect: (name: string | undefined) => void;
 }
 
+export interface MediaBrowseHeaderProps {
+  title: string;
+  titleAccessory?: ReactNode;
+  titleRight?: ReactNode;
+  children?: ReactNode;
+  searchPlaceholder: string;
+  searchText: string;
+  onChangeSearchText: (value: string) => void;
+  tags: Tag[];
+  selectedTag: string | undefined;
+  onSelectTag: (name: string | undefined) => void;
+  listTitle?: string;
+  padded?: boolean;
+}
+
 export interface DetailStateShellProps {
   onBack: () => void;
   children: ReactNode;

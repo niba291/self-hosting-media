@@ -1,7 +1,7 @@
 import type { GestureResponderEvent } from "react-native";
 import type { QueryKey } from "@tanstack/react-query";
-import type { PaginatedMedia, WatchStatePatch, WatchStatus } from "./api";
-import type { SeekSide } from "./player";
+import type { MediaSummary, PaginatedMedia, Tag, WatchStatePatch, WatchStatus } from "./api";
+import type { PlayerSource, SeekSide } from "./player";
 
 export interface PaginatedMediaQueryOptions {
   queryKey: QueryKey;
@@ -37,6 +37,27 @@ export interface LibraryFilters {
 
 export interface UseShortsParams {
   seed?: string;
+}
+
+export interface UseMediaBrowseOptions {
+  source?: PlayerSource;
+  tagsParams?: UseTagsParams;
+}
+
+export interface UseMediaBrowseResult {
+  tag: string | undefined;
+  setTag: (tag: string | undefined) => void;
+  searchText: string;
+  setSearchText: (value: string) => void;
+  debouncedQuery: string;
+  hasQuery: boolean;
+  hasActiveFilters: boolean;
+  tagsQuery: {
+    items: Tag[];
+    refetch: () => Promise<unknown>;
+  };
+  clearFilters: () => void;
+  openMedia: (item: MediaSummary) => void;
 }
 
 export interface WatchProgressReporterOptions {

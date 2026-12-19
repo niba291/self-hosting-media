@@ -1,20 +1,17 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { useRouter } from "expo-router";
-import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ContinueWatchingRow } from "@/components/media/continue-watching-row";
+import { MediaBrowseHeader } from "@/components/media/media-browse-header";
 import { MediaGrid } from "@/components/media/media-grid";
 import { MediaGridEmpty } from "@/components/media/media-grid-empty";
 import { PosterCard } from "@/components/media/poster-card";
-import { TagChips } from "@/components/media/tag-chips";
-import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useContinueWatching, useMediaList } from "@/hooks/use-media";
-import { useSearchQuery } from "@/hooks/use-search-query";
-import { useTags } from "@/hooks/use-tags";
+import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { MediaSummary } from "@/interfaces";
-import { mediaHref, playerHref } from "@/utils/media";
+import { playerHref } from "@/utils/media";
 
 const GRID_GAP = 0;
 const GRID_PADDING = 0;
@@ -27,32 +24,25 @@ export default function HomeScreen() {
     columnsForWidth,
   });
   const router = useRouter();
-  const [tag, setTag] = useState<string | undefined>(undefined);
-  const { searchText, setSearchText, query: debouncedQuery, clear: clearSearch } = useSearchQuery();
-
-  const hasQuery = debouncedQuery.length > 0;
-  const hasActiveFilters = tag !== undefined || hasQuery;
+  const {
+    tag,
+    setTag,
+    searchText,
+    setSearchText,
+    debouncedQuery,
+    hasQuery,
+    hasActiveFilters,
+    tagsQuery,
+    clearFilters,
+    openMedia,
+  } = useMediaBrowse({ source: "home" });
 
   const mediaQuery = useMediaList({
     tag,
     q: hasQuery ? debouncedQuery : undefined,
     includeContainers: false,
   });
-  const tagsQuery = useTags();
   const continueQuery = useContinueWatching();
-
-  const openMedia = useCallback(
-    (item: MediaSummary) => {
-      router.push(
-        mediaHref(item, {
-          source: "home",
-          tag,
-          q: hasQuery ? debouncedQuery : undefined,
-        }),
-      );
-    },
-    [router, tag, hasQuery, debouncedQuery],
-  );
 
   const openPlayer = useCallback(
     (id: number) => {
@@ -66,33 +56,24 @@ export default function HomeScreen() {
     [cardWidth, openMedia],
   );
 
-  const clearFilters = () => {
-    setTag(undefined);
-    clearSearch();
-  };
-
   const handleRefresh = () =>
     Promise.all([mediaQuery.refetch(), tagsQuery.refetch(), continueQuery.refetch()]);
 
   const header = (
-    <View className="gap-3 px-4 pb-1 pt-4">
-      <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.home.title}</Text>
+    <MediaBrowseHeader
+      title={TEXTS.home.title}
+      searchPlaceholder={TEXTS.home.searchPlaceholder}
+      searchText={searchText}
+      onChangeSearchText={setSearchText}
+      tags={tagsQuery.items}
+      selectedTag={tag}
+      onSelectTag={setTag}
+      listTitle={TEXTS.home.latestTitle}
+    >
       {continueQuery.items.length > 0 ? (
         <ContinueWatchingRow items={continueQuery.items} onPressItem={openPlayer} />
       ) : null}
-      <Input
-        placeholder={TEXTS.home.searchPlaceholder}
-        value={searchText}
-        onChangeText={setSearchText}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="search"
-      />
-      <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
-      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-        {TEXTS.home.latestTitle}
-      </Text>
-    </View>
+    </MediaBrowseHeader>
   );
 
   return (

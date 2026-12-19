@@ -1,20 +1,15 @@
 import { useCallback, useState } from "react";
-import { useRouter } from "expo-router";
-import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { MediaBrowseHeader } from "@/components/media/media-browse-header";
 import { MediaGrid } from "@/components/media/media-grid";
 import { MediaGridEmpty } from "@/components/media/media-grid-empty";
 import { PosterCard } from "@/components/media/poster-card";
-import { TagChips } from "@/components/media/tag-chips";
-import { Input } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
 import { TEXTS } from "@/config/texts";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useMediaList } from "@/hooks/use-media";
-import { useSearchQuery } from "@/hooks/use-search-query";
-import { useTags } from "@/hooks/use-tags";
+import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { MediaSummary } from "@/interfaces";
-import { mediaHref } from "@/utils/media";
 
 const GRID_GAP = 0;
 const GRID_PADDING = 0;
@@ -26,15 +21,25 @@ export default function FavoritesScreen() {
     padding: GRID_PADDING,
     columnsForWidth,
   });
-  const router = useRouter();
   const [tab, setTab] = useState<"videos" | "containers">("videos");
-  const [tag, setTag] = useState<string | undefined>(undefined);
-  const { searchText, setSearchText, query: debouncedQuery, clear: clearSearch } = useSearchQuery();
-
-  const hasQuery = debouncedQuery.length > 0;
-  const hasActiveFilters = tag !== undefined || hasQuery;
-
   const isCollectionsTab = tab === "containers";
+  const {
+    tag,
+    setTag,
+    searchText,
+    setSearchText,
+    debouncedQuery,
+    hasQuery,
+    hasActiveFilters,
+    tagsQuery,
+    clearFilters,
+    openMedia,
+  } = useMediaBrowse({
+    source: "favorites",
+    tagsParams: isCollectionsTab
+      ? { favorite: true, onlyContainers: true }
+      : { favorite: true, includeContainers: false },
+  });
 
   const videosQuery = useMediaList(
     {
@@ -55,24 +60,6 @@ export default function FavoritesScreen() {
     isCollectionsTab,
   );
   const mediaQuery = isCollectionsTab ? collectionsQuery : videosQuery;
-  const tagsQuery = useTags(
-    isCollectionsTab
-      ? { favorite: true, onlyContainers: true }
-      : { favorite: true, includeContainers: false },
-  );
-
-  const openMedia = useCallback(
-    (item: MediaSummary) => {
-      router.push(
-        mediaHref(item, {
-          source: "favorites",
-          tag,
-          q: hasQuery ? debouncedQuery : undefined,
-        }),
-      );
-    },
-    [router, tag, hasQuery, debouncedQuery],
-  );
 
   const renderItem = useCallback(
     (item: MediaSummary) => (
@@ -87,16 +74,21 @@ export default function FavoritesScreen() {
     [cardWidth, isCollectionsTab, openMedia],
   );
 
-  const clearFilters = () => {
-    setTag(undefined);
-    clearSearch();
-  };
-
   const handleRefresh = () => Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
 
   const header = (
-    <View className="gap-3 px-4 pb-1 pt-4">
-      <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.favorites.title}</Text>
+    <MediaBrowseHeader
+      title={TEXTS.favorites.title}
+      searchPlaceholder={TEXTS.favorites.searchPlaceholder}
+      searchText={searchText}
+      onChangeSearchText={setSearchText}
+      tags={tagsQuery.items}
+      selectedTag={tag}
+      onSelectTag={setTag}
+      listTitle={
+        isCollectionsTab ? TEXTS.favorites.collectionsListTitle : TEXTS.favorites.listTitle
+      }
+    >
       <Tabs
         tabs={[
           { value: "videos", label: TEXTS.favorites.tabVideos },
@@ -105,19 +97,7 @@ export default function FavoritesScreen() {
         value={tab}
         onChange={setTab}
       />
-      <Input
-        placeholder={TEXTS.favorites.searchPlaceholder}
-        value={searchText}
-        onChangeText={setSearchText}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="search"
-      />
-      <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
-      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-        {isCollectionsTab ? TEXTS.favorites.collectionsListTitle : TEXTS.favorites.listTitle}
-      </Text>
-    </View>
+    </MediaBrowseHeader>
   );
 
   return (
@@ -144,7 +124,11 @@ export default function FavoritesScreen() {
             onClearFilters={clearFilters}
             columns={columns}
             cardWidth={cardWidth}
-            emptyTitle={isCollectionsTab ? TEXTS.favorites.emptyCollectionsTitle : TEXTS.favorites.emptyTitle}
+            emptyTitle={
+              isCollectionsTab
+                ? TEXTS.favorites.emptyCollectionsTitle
+                : TEXTS.favorites.emptyTitle
+            }
             emptyDescription={
               isCollectionsTab
                 ? TEXTS.favorites.emptyCollectionsDescription
