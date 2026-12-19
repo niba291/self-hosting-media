@@ -1,5 +1,4 @@
 import { useEvent, useEventListener } from "expo";
-import { Image } from "expo-image";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -9,6 +8,7 @@ import {
   View,
   type GestureResponderEvent,
 } from "react-native";
+import { ArtworkImage } from "@/components/media/artwork";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import {
   MediaProgressBar,
@@ -55,27 +55,18 @@ const TEXT_SHADOW = {
 };
 
 function PosterBackground({ item }: { item: MediaSummary }) {
-  const [failedId, setFailedId] = useState<number | null>(null);
-
-  if (!item.available || failedId === item.id) {
-    return (
-      <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center bg-neutral-900">
-        <Icon name="play" size={40} color={COLORS.muted} />
-      </View>
-    );
-  }
-
   return (
-    <View className="absolute bottom-0 left-0 right-0 top-0 bg-neutral-900">
-      <Image
-        source={{ uri: absoluteMediaUrl(item.posterUrl) ?? mediaThumbnailUrl(item.id) }}
-        style={{ width: "100%", height: "100%" }}
-        contentFit="contain"
-        recyclingKey={String(item.id)}
-        onError={() => setFailedId(item.id)}
-        accessibilityLabel={item.title}
-      />
-    </View>
+    <ArtworkImage
+      uri={absoluteMediaUrl(item.posterUrl)}
+      fallbackUri={mediaThumbnailUrl(item.id)}
+      title={item.title}
+      available={item.available}
+      contentFit="contain"
+      recyclingKey={String(item.id)}
+      transition={0}
+      className="absolute bottom-0 left-0 right-0 top-0 bg-neutral-900"
+      fallback={<Icon name="play" size={40} color={COLORS.muted} />}
+    />
   );
 }
 

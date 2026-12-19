@@ -74,7 +74,7 @@ export interface ArtworkImageProps {
   fallbackUri?: string | null;
   title: string;
   available?: boolean;
-  fallback?: string;
+  fallback?: ReactNode;
   fallbackClassName?: string;
   contentFit?: "cover" | "contain";
   recyclingKey?: string;

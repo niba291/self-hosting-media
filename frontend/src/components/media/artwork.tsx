@@ -46,7 +46,11 @@ export function ArtworkImage({
         />
       ) : showFallback ? (
         <View className="h-full w-full items-center justify-center">
-          <Text className={fallbackClassName}>{fallback ?? initialOf(title)}</Text>
+          {fallback === undefined || typeof fallback === "string" ? (
+            <Text className={fallbackClassName}>{fallback ?? initialOf(title)}</Text>
+          ) : (
+            fallback
+          )}
         </View>
       ) : null}
     </View>
