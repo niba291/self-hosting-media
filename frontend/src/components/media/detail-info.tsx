@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { SectionTitle } from "@/components/ui/section-title";
 import { TEXTS } from "@/config/texts";
 import type { DetailInfoProps } from "@/interfaces";
 import { formatYear } from "@/utils/format";
@@ -70,9 +71,7 @@ export function DetailInfo({
 
       {showUnavailable ? (
         <Card className="gap-1">
-          <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-            {TEXTS.common.unavailable}
-          </Text>
+          <SectionTitle>{TEXTS.common.unavailable}</SectionTitle>
           <Text className="text-sm text-neutral-600 dark:text-neutral-400">
             {TEXTS.detail.unavailableDescription}
           </Text>

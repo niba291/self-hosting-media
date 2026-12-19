@@ -19,6 +19,8 @@ import {
 } from "@/components/player/player-controls";
 import { SequenceNavButtons } from "@/components/player/sequence-nav-buttons";
 import { Icon } from "@/components/ui/icon";
+import { OverlayBadge } from "@/components/ui/overlay-badge";
+import { UnavailableOverlay } from "@/components/ui/unavailable-overlay";
 import { TEXTS } from "@/config/texts";
 import {
   useControlsVisibility,
@@ -400,9 +402,7 @@ function ShortPlayer({
             </Text>
             <View className="mt-1.5 flex-row flex-wrap gap-1.5">
               {badges.map((badge) => (
-                <View key={badge} className="rounded-full bg-black/50 px-2 py-0.5">
-                  <Text className="text-[11px] font-semibold text-white">{badge}</Text>
-                </View>
+                <OverlayBadge key={badge} label={badge} shape="pill" size="md" />
               ))}
             </View>
             <View className="mt-3 flex-row items-center gap-2">
@@ -496,23 +496,14 @@ export const ShortItem = memo(function ShortItem({
             </Text>
             <View className="mt-2 flex-row flex-wrap gap-1.5">
               {badges.map((badge) => (
-                <View key={badge} className="rounded-full bg-neutral-950/70 px-2 py-0.5">
-                  <Text className="text-[11px] font-semibold text-white">{badge}</Text>
-                </View>
+                <OverlayBadge key={badge} label={badge} shape="pill" size="md" />
               ))}
             </View>
           </View>
         </>
       )}
       {!item.available ? (
-        <View
-          className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center"
-          pointerEvents="none"
-        >
-          <Text className="rounded-md bg-neutral-950/80 px-3 py-1.5 text-sm font-semibold text-white">
-            {TEXTS.common.unavailable}
-          </Text>
-        </View>
+        <UnavailableOverlay label={TEXTS.common.unavailable} dim={false} size="md" />
       ) : null}
     </View>
   );

@@ -6,23 +6,16 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ContainerVisibilityCard } from "@/components/settings/container-visibility-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { InfoRow } from "@/components/ui/info-row";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
+import { SectionTitle } from "@/components/ui/section-title";
 import { Switch } from "@/components/ui/switch";
 import { DEFAULT_API_URL, normalizeApiUrl } from "@/config/env";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { getHealth } from "@/api";
 import { errorMessage } from "@/utils/errors";
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <View className="flex-row items-start justify-between gap-3">
-      <Text className="text-sm text-neutral-600 dark:text-neutral-400">{label}</Text>
-      <Text className="flex-1 text-right text-sm font-medium text-neutral-900 dark:text-neutral-100">{value}</Text>
-    </View>
-  );
-}
 
 export default function SettingsScreen() {
   const version = Constants.expoConfig?.version ?? "—";
@@ -74,7 +67,7 @@ export default function SettingsScreen() {
       </View>
 
       <Card className="gap-3">
-        <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.serverSection}</Text>
+        <SectionTitle>{TEXTS.settings.serverSection}</SectionTitle>
         <View className="gap-1.5">
           <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
             {TEXTS.settings.backendUrlLabel}
@@ -114,7 +107,7 @@ export default function SettingsScreen() {
       </Card>
 
       <Card className="gap-3">
-        <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.serverStatusSection}</Text>
+        <SectionTitle>{TEXTS.settings.serverStatusSection}</SectionTitle>
         {healthQuery.isPending ? (
           <Loading message={TEXTS.settings.checkingServer} />
         ) : healthQuery.isError ? (
@@ -129,10 +122,10 @@ export default function SettingsScreen() {
         ) : healthQuery.data ? (
           <View className="gap-3">
             <View className="gap-2">
-              <Row label={TEXTS.settings.statusLabel} value={healthQuery.data.status} />
-              <Row label={TEXTS.settings.serverVersionLabel} value={healthQuery.data.version} />
-              <Row label={TEXTS.settings.databaseLabel} value={healthQuery.data.database} />
-              <Row label={TEXTS.settings.mediaRootLabel} value={healthQuery.data.mediaRoot} />
+              <InfoRow label={TEXTS.settings.statusLabel} value={healthQuery.data.status} />
+              <InfoRow label={TEXTS.settings.serverVersionLabel} value={healthQuery.data.version} />
+              <InfoRow label={TEXTS.settings.databaseLabel} value={healthQuery.data.database} />
+              <InfoRow label={TEXTS.settings.mediaRootLabel} value={healthQuery.data.mediaRoot} />
             </View>
             <Button variant="secondary" loading={healthQuery.isFetching} onPress={() => void healthQuery.refetch()}>
               {TEXTS.common.update}
@@ -142,7 +135,7 @@ export default function SettingsScreen() {
       </Card>
 
       <Card className="gap-3">
-        <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.shortsSection}</Text>
+        <SectionTitle>{TEXTS.settings.shortsSection}</SectionTitle>
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-1 gap-1">
             <Text className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{TEXTS.settings.shuffleLabel}</Text>
@@ -161,8 +154,8 @@ export default function SettingsScreen() {
       <ContainerVisibilityCard />
 
       <Card className="gap-2">
-        <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.settings.appSection}</Text>
-        <Row label={TEXTS.settings.appVersionLabel} value={version} />
+        <SectionTitle>{TEXTS.settings.appSection}</SectionTitle>
+        <InfoRow label={TEXTS.settings.appVersionLabel} value={version} />
       </Card>
     </ScrollView>
     </SafeAreaView>

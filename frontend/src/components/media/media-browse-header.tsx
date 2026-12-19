@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import { TagChips } from "@/components/media/tag-chips";
 import { Input } from "@/components/ui/input";
+import { SectionTitle } from "@/components/ui/section-title";
 import type { MediaBrowseHeaderProps } from "@/interfaces";
 import { cn } from "@/utils/cn";
 
@@ -37,11 +38,7 @@ export function MediaBrowseHeader({
         returnKeyType="search"
       />
       <TagChips tags={tags} selected={selectedTag} onSelect={onSelectTag} />
-      {listTitle ? (
-        <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-          {listTitle}
-        </Text>
-      ) : null}
+      {listTitle ? <SectionTitle>{listTitle}</SectionTitle> : null}
     </View>
   );
 }

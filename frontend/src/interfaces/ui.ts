@@ -62,3 +62,54 @@ export interface TabsProps<T extends string = string> {
   onChange: (value: T) => void;
   className?: string;
 }
+
+export interface SectionTitleProps {
+  children: ReactNode;
+  className?: string;
+}
+
+export interface InfoRowProps {
+  label: string;
+  value: string;
+}
+
+export interface RetryActionsProps {
+  onRetry: () => void;
+  retryLoading?: boolean;
+  onBack?: () => void;
+  retryVariant?: ButtonVariant;
+  size?: ButtonSize;
+}
+
+export type ErrorStateVariant = "empty" | "inline";
+
+export interface ErrorStateProps {
+  title: string;
+  description: string;
+  onRetry: () => void;
+  retryLoading?: boolean;
+  onBack?: () => void;
+  variant?: ErrorStateVariant;
+  className?: string;
+}
+
+export type OverlayBadgeTone = "dark" | "blue";
+export type OverlayBadgeShape = "rounded" | "pill";
+export type OverlayBadgeSize = "sm" | "md";
+
+export interface OverlayBadgeProps {
+  label: string;
+  tone?: OverlayBadgeTone;
+  shape?: OverlayBadgeShape;
+  size?: OverlayBadgeSize;
+  className?: string;
+}
+
+export type UnavailableOverlaySize = "sm" | "md";
+
+export interface UnavailableOverlayProps {
+  label: string;
+  dim?: boolean;
+  size?: UnavailableOverlaySize;
+  className?: string;
+}

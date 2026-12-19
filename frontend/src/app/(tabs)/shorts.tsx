@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ShortItem } from "@/components/player/short-item";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { Loading } from "@/components/ui/loading";
 import { useShorts } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
@@ -213,18 +214,12 @@ export default function ShortsScreen() {
   } else if (isError) {
     content = (
       <View className="flex-1 items-center justify-center px-4">
-        <EmptyState
+        <ErrorState
           title={TEXTS.shorts.loadErrorTitle}
           description={errorMessage}
-          action={
-            <Button
-              onPress={() => {
-                void refetch();
-              }}
-            >
-              {TEXTS.common.retry}
-            </Button>
-          }
+          onRetry={() => {
+            void refetch();
+          }}
         />
       </View>
     );

@@ -1,8 +1,8 @@
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DetailBackButton } from "@/components/media/detail-back-button";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { Loading } from "@/components/ui/loading";
 import { TEXTS } from "@/config/texts";
 import type { DetailErrorStateProps, DetailStateShellProps } from "@/interfaces";
@@ -40,19 +40,12 @@ export function DetailLoadingState({ onBack }: { onBack: () => void }) {
 export function DetailErrorState({ error, isFetching, onRetry, onBack }: DetailErrorStateProps) {
   return (
     <DetailStateShell onBack={onBack}>
-      <EmptyState
+      <ErrorState
         title={TEXTS.detail.loadErrorTitle}
         description={errorMessage(error, TEXTS.common.backendUnavailable)}
-        action={
-          <View className="flex-row gap-2">
-            <Button onPress={onRetry} loading={isFetching} disabled={isFetching}>
-              {TEXTS.common.retry}
-            </Button>
-            <Button variant="secondary" onPress={onBack}>
-              {TEXTS.common.back}
-            </Button>
-          </View>
-        }
+        onRetry={onRetry}
+        retryLoading={isFetching}
+        onBack={onBack}
       />
     </DetailStateShell>
   );

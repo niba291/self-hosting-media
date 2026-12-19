@@ -2,6 +2,7 @@ import { memo, useCallback } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { SectionTitle } from "@/components/ui/section-title";
 import { TEXTS } from "@/config/texts";
 import type { ContinueWatchingCardProps, ContinueWatchingItem, ContinueWatchingRowProps } from "@/interfaces";
 import { posterUri } from "@/utils/media";
@@ -23,9 +24,7 @@ export const ContinueWatchingRow = memo(function ContinueWatchingRow({
 
   return (
     <View className="gap-2">
-      <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-        {TEXTS.continueWatching.title}
-      </Text>
+      <SectionTitle>{TEXTS.continueWatching.title}</SectionTitle>
       <FlatList
         horizontal
         data={items}

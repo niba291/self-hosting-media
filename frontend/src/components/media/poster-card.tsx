@@ -1,7 +1,9 @@
 import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
+import { OverlayBadge } from "@/components/ui/overlay-badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { UnavailableOverlay } from "@/components/ui/unavailable-overlay";
 import { TEXTS } from "@/config/texts";
 import type { PosterCardProps } from "@/interfaces";
 import { formatDuration } from "@/utils/format";
@@ -46,27 +48,17 @@ export const PosterCard = memo(function PosterCard({
 
         {watchLabel || favorite ? (
           <View className="absolute right-4 top-4 items-end gap-1">
-            {watchLabel ? (
-              <View className="rounded-md bg-blue-600/90 px-1.5 py-0.5">
-                <Text className="text-[10px] font-semibold text-white">{watchLabel}</Text>
-              </View>
-            ) : null}
+            {watchLabel ? <OverlayBadge label={watchLabel} tone="blue" /> : null}
           </View>
         ) : null}
 
         {bottomChip ? (
-          <View className="absolute left-4 top-4 rounded-md bg-neutral-950/70 px-1.5 py-0.5">
-            <Text className="text-[10px] font-semibold text-white">{bottomChip}</Text>
+          <View className="absolute left-4 top-4">
+            <OverlayBadge label={bottomChip} />
           </View>
         ) : null}
 
-        {!item.available ? (
-          <View className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center bg-neutral-950/60">
-            <Text className="rounded-md bg-neutral-950/80 px-2 py-1 text-xs font-semibold text-white">
-              {TEXTS.common.unavailable}
-            </Text>
-          </View>
-        ) : null}
+        {!item.available ? <UnavailableOverlay label={TEXTS.common.unavailable} /> : null}
 
         {progress > 0 ? (
           <ProgressBar

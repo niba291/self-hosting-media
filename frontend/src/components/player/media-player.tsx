@@ -20,7 +20,7 @@ import {
   SeekFeedback,
   SEEK_SECONDS,
 } from "@/components/player/player-controls";
-import { Button } from "@/components/ui/button";
+import { RetryActions } from "@/components/ui/error-state";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import {
@@ -400,16 +400,12 @@ export function MediaPlayer({
       <Text numberOfLines={3} className="text-center text-sm text-neutral-200">
         {playerError}
       </Text>
-      <View className="flex-row gap-2">
-        <Button size="sm" onPress={() => void handleRetry()} loading={isRetrying} disabled={isRetrying}>
-          {TEXTS.common.retry}
-        </Button>
-        {onClose ? (
-          <Button size="sm" variant="secondary" onPress={onClose}>
-            {TEXTS.common.back}
-          </Button>
-        ) : null}
-      </View>
+      <RetryActions
+        size="sm"
+        onRetry={() => void handleRetry()}
+        retryLoading={isRetrying}
+        onBack={onClose}
+      />
     </View>
   ) : null;
 

@@ -6,7 +6,7 @@ import { Platform, View, useWindowDimensions, type LayoutChangeEvent } from "rea
 import { PlayerPage } from "@/components/player/player-page";
 import { PlayerStatusScreen } from "@/components/player/player-status-screen";
 import { PlayerSequence } from "@/components/player/player-sequence";
-import { Button } from "@/components/ui/button";
+import { RetryActions } from "@/components/ui/error-state";
 import { TEXTS } from "@/config/texts";
 import { usePlayerSequence } from "@/hooks/use-player-sequence";
 import type { PlayerContentProps, PlayerSequenceHandle } from "@/interfaces";
@@ -70,20 +70,13 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
         description={errorMessage(detailQuery.error, TEXTS.common.backendUnavailable)}
         onClose={goBack}
         action={
-          <View className="flex-row gap-2">
-            <Button
-              onPress={() => {
-                void detailQuery.refetch();
-              }}
-              loading={detailQuery.isFetching}
-              disabled={detailQuery.isFetching}
-            >
-              {TEXTS.common.retry}
-            </Button>
-            <Button variant="secondary" onPress={goBack}>
-              {TEXTS.common.back}
-            </Button>
-          </View>
+          <RetryActions
+            onRetry={() => {
+              void detailQuery.refetch();
+            }}
+            retryLoading={detailQuery.isFetching}
+            onBack={goBack}
+          />
         }
       />
     );

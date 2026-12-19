@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Icon } from "@/components/ui/icon";
 import { Loading } from "@/components/ui/loading";
+import { SectionTitle } from "@/components/ui/section-title";
 import { Switch } from "@/components/ui/switch";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
@@ -29,9 +30,7 @@ export function ContainerVisibilityCard() {
         accessibilityState={{ expanded: open }}
         accessibilityLabel={TEXTS.settings.containersToggleA11y(open)}
       >
-        <Text className="flex-1 text-base font-semibold text-neutral-900 dark:text-neutral-100">
-          {TEXTS.settings.containersSection}
-        </Text>
+        <SectionTitle className="flex-1">{TEXTS.settings.containersSection}</SectionTitle>
         <View style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}>
           <Icon name="chevron-right" size={20} color="#a3a3a3" />
         </View>
@@ -44,21 +43,13 @@ export function ContainerVisibilityCard() {
           {containersQuery.isPending ? (
             <Loading message={TEXTS.settings.containersLoading} />
           ) : containersQuery.isError ? (
-            <View className="gap-3">
-              <Text className="text-sm font-medium text-red-600 dark:text-red-400">
-                {TEXTS.settings.containersLoadErrorTitle}
-              </Text>
-              <Text className="text-sm text-red-600 dark:text-red-400">
-                {errorMessage(containersQuery.error)}
-              </Text>
-              <Button
-                variant="secondary"
-                loading={containersQuery.isFetching}
-                onPress={() => void containersQuery.refetch()}
-              >
-                {TEXTS.common.retry}
-              </Button>
-            </View>
+            <ErrorState
+              variant="inline"
+              title={TEXTS.settings.containersLoadErrorTitle}
+              description={errorMessage(containersQuery.error)}
+              onRetry={() => void containersQuery.refetch()}
+              retryLoading={containersQuery.isFetching}
+            />
           ) : containerRows.length === 0 ? (
             <Text className="text-sm text-neutral-600 dark:text-neutral-400">
               {TEXTS.settings.containersEmptyDescription}
