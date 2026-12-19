@@ -6,8 +6,8 @@ import { MediaGrid } from "@/components/media/media-grid";
 import { MediaGridEmpty } from "@/components/media/media-grid-empty";
 import { PosterCard } from "@/components/media/poster-card";
 import { TagChips } from "@/components/media/tag-chips";
-import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
+import { Tabs } from "@/components/ui/tabs";
 import { TEXTS } from "@/config/texts";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useMediaList } from "@/hooks/use-media";
@@ -97,18 +97,14 @@ export default function FavoritesScreen() {
   const header = (
     <View className="gap-3 px-4 pb-1 pt-4">
       <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.favorites.title}</Text>
-      <View className="flex-row gap-2">
-        <Chip
-          label={TEXTS.favorites.tabVideos}
-          selected={!isCollectionsTab}
-          onPress={() => setTab("videos")}
-        />
-        <Chip
-          label={TEXTS.favorites.tabCollections}
-          selected={isCollectionsTab}
-          onPress={() => setTab("containers")}
-        />
-      </View>
+      <Tabs
+        tabs={[
+          { value: "videos", label: TEXTS.favorites.tabVideos },
+          { value: "containers", label: TEXTS.favorites.tabCollections },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
       <Input
         placeholder={TEXTS.favorites.searchPlaceholder}
         value={searchText}

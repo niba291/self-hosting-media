@@ -44,3 +44,15 @@ export interface ChipProps extends Omit<PressableProps, "children"> {
   label: string;
   selected?: boolean;
 }
+
+export interface TabItem<T extends string = string> {
+  value: T;
+  label: string;
+}
+
+export interface TabsProps<T extends string = string> {
+  tabs: TabItem<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  className?: string;
+}

@@ -4,6 +4,7 @@ import { SeriesCard } from "@/components/media/series-card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Tabs } from "@/components/ui/tabs";
 import { TEXTS } from "@/config/texts";
 import type { DetailContentsProps } from "@/interfaces";
 
@@ -54,18 +55,14 @@ export function DetailContents({
             returnKeyType="search"
           />
           {showContentTabs ? (
-            <View className="flex-row gap-2">
-              <Chip
-                label={TEXTS.detail.containersTitle}
-                selected={activeContentTab === "containers"}
-                onPress={() => onChangeTab("containers")}
-              />
-              <Chip
-                label={TEXTS.detail.videosTitle}
-                selected={activeContentTab === "videos"}
-                onPress={() => onChangeTab("videos")}
-              />
-            </View>
+            <Tabs
+              tabs={[
+                { value: "containers", label: TEXTS.detail.containersTitle },
+                { value: "videos", label: TEXTS.detail.videosTitle },
+              ]}
+              value={activeContentTab}
+              onChange={onChangeTab}
+            />
           ) : null}
           {activeGroupEmpty ? (
             <EmptyState
