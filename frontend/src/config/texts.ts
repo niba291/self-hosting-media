@@ -42,7 +42,7 @@ export const TEXTS = {
     buttonA11y: "Ordenar resultados",
     orderAsc: "Ascendente",
     orderDesc: "Descendente",
-    toggleOrderA11y: (next: string) => `Cambiar orden a ${next.toLowerCase()}`,
+    close: "Listo",
     fields: {
       added: "Recientes",
       title: "Título",
