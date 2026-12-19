@@ -1,5 +1,5 @@
 import { TEXTS } from "@/config/texts";
-import { ApiError } from "@/utils/api";
+import { ApiError } from "@/api";
 
 export function errorMessage(error: unknown, fallback: string = TEXTS.common.unexpectedError): string {
   if (error instanceof ApiError && error.message.length > 0) {

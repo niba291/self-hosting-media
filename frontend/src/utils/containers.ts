@@ -1,4 +1,4 @@
-import type { LibraryContainer } from "@/utils/api";
+import type { LibraryContainer } from "@/api";
 
 export interface ContainerRow {
   id: number;

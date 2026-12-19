@@ -28,7 +28,7 @@ import {
   type MediaSummary,
   type WatchStatePatch,
   type WatchStatus,
-} from "@/utils/api";
+} from "@/api";
 
 export interface ShortItemProps {
   item: MediaSummary;

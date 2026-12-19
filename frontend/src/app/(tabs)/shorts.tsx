@@ -18,7 +18,7 @@ import { useReportShortProgress, useShorts } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { useTabSwipe } from "@/context/tab-swipe";
-import { ApiError, type MediaSummary } from "@/utils/api";
+import { ApiError, type MediaSummary } from "@/api";
 
 interface ViewableToken {
   index: number | null | undefined;

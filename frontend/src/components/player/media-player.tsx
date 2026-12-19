@@ -29,7 +29,7 @@ import {
   mediaThumbnailUrl,
   putWatchState,
   type WatchState,
-} from "@/utils/api";
+} from "@/api";
 
 export interface MediaPlayerProps {
   id: number;

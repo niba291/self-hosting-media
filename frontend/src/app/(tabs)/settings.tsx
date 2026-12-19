@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { DEFAULT_API_URL, normalizeApiUrl } from "@/config/env";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
-import { getHealth } from "@/utils/api";
+import { getHealth } from "@/api";
 import { errorMessage } from "@/utils/errors";
 
 function Row({ label, value }: { label: string; value: string }) {

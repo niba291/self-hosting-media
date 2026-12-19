@@ -2,7 +2,7 @@ import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { TEXTS } from "@/config/texts";
-import type { MediaSummary } from "@/utils/api";
+import type { MediaSummary } from "@/api";
 import { formatDuration } from "@/utils/format";
 import { posterUri } from "@/utils/media";
 

@@ -1,41 +1,34 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "expo-router";
-import { Text, View, useWindowDimensions } from "react-native";
+import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ContinueWatchingRow } from "@/components/media/continue-watching-row";
 import { MediaGrid } from "@/components/media/media-grid";
+import { MediaGridEmpty } from "@/components/media/media-grid-empty";
 import { PosterCard } from "@/components/media/poster-card";
-import { PosterGridSkeleton } from "@/components/media/poster-grid-skeleton";
 import { TagChips } from "@/components/media/tag-chips";
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
+import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useContinueWatching, useMediaList } from "@/hooks/use-media";
+import { useSearchQuery } from "@/hooks/use-search-query";
 import { useTags } from "@/hooks/use-tags";
-import type { MediaSummary } from "@/utils/api";
-import { errorMessage } from "@/utils/errors";
+import type { MediaSummary } from "@/api";
 import { mediaHref, playerHref } from "@/utils/media";
 
 const GRID_GAP = 0;
 const GRID_PADDING = 0;
-const SEARCH_DEBOUNCE_MS = 300;
+const columnsForWidth = (width: number) => (width < 500 ? 2 : width < 800 ? 3 : 5);
 
 export default function HomeScreen() {
-  const { width } = useWindowDimensions();
-  const columns = width < 500 ? 2 : width < 800 ? 3 : 5;
-  const cardWidth = Math.max(0, Math.floor((width - GRID_PADDING * 2 - GRID_GAP * (columns - 1)) / columns));
+  const { columns, cardWidth } = useGridLayout({
+    gap: GRID_GAP,
+    padding: GRID_PADDING,
+    columnsForWidth,
+  });
   const router = useRouter();
   const [tag, setTag] = useState<string | undefined>(undefined);
-  const [searchText, setSearchText] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(searchText.trim());
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [searchText]);
+  const { searchText, setSearchText, query: debouncedQuery, clear: clearSearch } = useSearchQuery();
 
   const hasQuery = debouncedQuery.length > 0;
   const hasActiveFilters = tag !== undefined || hasQuery;
@@ -69,22 +62,17 @@ export default function HomeScreen() {
   );
 
   const renderItem = useCallback(
-    (item: MediaSummary) => (
-      <PosterCard item={item} width={cardWidth} onPress={openMedia} />
-    ),
+    (item: MediaSummary) => <PosterCard item={item} width={cardWidth} onPress={openMedia} />,
     [cardWidth, openMedia],
   );
 
   const clearFilters = () => {
     setTag(undefined);
-    setSearchText("");
-    setDebouncedQuery("");
+    clearSearch();
   };
 
   const handleRefresh = () =>
     Promise.all([mediaQuery.refetch(), tagsQuery.refetch(), continueQuery.refetch()]);
-
-  const loadErrorMessage = errorMessage(mediaQuery.error, TEXTS.common.backendUnavailable);
 
   const header = (
     <View className="gap-3 px-4 pb-1 pt-4">
@@ -107,42 +95,6 @@ export default function HomeScreen() {
     </View>
   );
 
-  const emptyComponent = mediaQuery.isLoading ? (
-    <PosterGridSkeleton columns={columns} cardWidth={cardWidth} />
-  ) : mediaQuery.isError ? (
-    <EmptyState
-      className="mx-4"
-      title={TEXTS.library.loadErrorTitle}
-      description={loadErrorMessage}
-      action={
-        <Button
-          onPress={() => {
-            void mediaQuery.refetch();
-          }}
-        >
-          {TEXTS.common.retry}
-        </Button>
-      }
-    />
-  ) : hasActiveFilters ? (
-    <EmptyState
-      className="mx-4"
-      title={TEXTS.library.emptyFilteredTitle}
-      description={TEXTS.library.emptyFilteredDescription}
-      action={
-        <Button variant="secondary" onPress={clearFilters}>
-          {TEXTS.library.clearFilters}
-        </Button>
-      }
-    />
-  ) : (
-    <EmptyState
-      className="mx-4"
-      title={TEXTS.library.emptyTitle}
-      description={TEXTS.library.emptyDescription}
-    />
-  );
-
   return (
     <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
       <MediaGrid
@@ -153,7 +105,23 @@ export default function HomeScreen() {
         paddingHorizontal={GRID_PADDING}
         renderItem={renderItem}
         header={header}
-        empty={emptyComponent}
+        empty={
+          <MediaGridEmpty
+            className="mx-4"
+            isLoading={mediaQuery.isLoading}
+            isError={mediaQuery.isError}
+            error={mediaQuery.error}
+            hasActiveFilters={hasActiveFilters}
+            onRetry={() => {
+              void mediaQuery.refetch();
+            }}
+            onClearFilters={clearFilters}
+            columns={columns}
+            cardWidth={cardWidth}
+            emptyTitle={TEXTS.library.emptyTitle}
+            emptyDescription={TEXTS.library.emptyDescription}
+          />
+        }
         hasNextPage={mediaQuery.hasNextPage}
         isFetchingNextPage={mediaQuery.isFetchingNextPage}
         fetchNextPage={mediaQuery.fetchNextPage}

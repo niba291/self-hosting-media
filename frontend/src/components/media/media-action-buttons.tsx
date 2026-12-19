@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-import type { WatchStatePatch, WatchStatus } from "@/utils/api";
+import type { WatchStatePatch, WatchStatus } from "@/api";
 
 export interface MediaActionButtonsProps {
   status: WatchStatus;

@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactElement } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, View } from "react-native";
-import type { MediaSummary } from "@/utils/api";
+import type { MediaSummary } from "@/api";
 
 interface MediaGridProps {
   items: MediaSummary[];

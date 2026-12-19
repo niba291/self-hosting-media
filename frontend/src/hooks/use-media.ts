@@ -12,7 +12,7 @@ import {
   listLibraryContainers,
   listMedia,
   type ContinueWatchingResponse,
-} from "@/utils/api";
+} from "@/api";
 
 export const MEDIA_PAGE_SIZE = 40;
 export const CONTINUE_WATCHING_LIMIT = 20;

@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useAppPreferences } from "@/context/app-preferences";
 import { usePaginatedMediaQuery } from "@/hooks/use-paginated-media";
-import { listShorts, putWatchState } from "@/utils/api";
+import { listShorts, putWatchState } from "@/api";
 
 export const SHORTS_PAGE_SIZE = 10;
 

@@ -2,7 +2,7 @@ import { memo, useCallback } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
 import { TEXTS } from "@/config/texts";
-import type { ContinueWatchingItem } from "@/utils/api";
+import type { ContinueWatchingItem } from "@/api";
 import { posterUri } from "@/utils/media";
 
 const CARD_WIDTH = 168;

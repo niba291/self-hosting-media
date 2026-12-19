@@ -1,7 +1,7 @@
 import { ScrollView, Text, View } from "react-native";
 import { Chip } from "@/components/ui/chip";
 import { TEXTS } from "@/config/texts";
-import type { Tag } from "@/utils/api";
+import type { Tag } from "@/api";
 
 export interface TagChipsProps {
   tags: Tag[];

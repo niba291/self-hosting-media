@@ -4,7 +4,7 @@ import {
   putWatchState,
   type WatchState,
   type WatchStatePatch,
-} from "@/utils/api";
+} from "@/api";
 
 export interface PutWatchStateVariables {
   positionSecs: number;

@@ -6,7 +6,7 @@ import {
   mediaThumbnailUrl,
   type MediaSummary,
   type SeasonSummary,
-} from "@/utils/api";
+} from "@/api";
 
 export function initialOf(title: string): string {
   const trimmed = title.trim();

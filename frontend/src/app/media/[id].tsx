@@ -1,132 +1,44 @@
-import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { openBrowserAsync } from "expo-web-browser";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { useColorScheme } from "nativewind";
-import { useCallback, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { DetailBanner } from "@/components/media/detail-banner";
-import { EpisodeRow } from "@/components/media/episode-row";
-import { MediaActionButtons } from "@/components/media/media-action-buttons";
-import { SeriesCard } from "@/components/media/series-card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Icon } from "@/components/ui/icon";
-import { Input } from "@/components/ui/input";
-import { Loading } from "@/components/ui/loading";
-import { TEXTS } from "@/config/texts";
-import { useLibraryDetail } from "@/hooks/use-media";
-import { usePatchWatchState } from "@/hooks/use-watch-state";
-import type { MediaSummary, SeasonSummary, WatchStatePatch } from "@/utils/api";
-import { formatYear } from "@/utils/format";
-import { bannerUri, containerHref, groupEpisodesBySeason, mediaHref, parseMediaId, posterUri } from "@/utils/media";
+import { DetailBackButton } from "@/components/media/detail-back-button";
+import { DetailContents } from "@/components/media/detail-contents";
+import { DetailHero } from "@/components/media/detail-hero";
+import { DetailInfo } from "@/components/media/detail-info";
+import { DetailErrorState, DetailInvalidState, DetailLoadingState } from "@/components/media/detail-states";
+import { useMediaDetailContent } from "@/hooks/use-media-detail-content";
+import { bannerUri, mediaHref, parseMediaId, posterUri } from "@/utils/media";
 
 interface MediaDetailContentProps {
   numericId: number | null;
 }
 
 function MediaDetailContent({ numericId }: MediaDetailContentProps) {
-  const detailQuery = useLibraryDetail(numericId);
-  const patchMutation = usePatchWatchState(numericId ?? 0);
-  const insets = useSafeAreaInsets();
+  const content = useMediaDetailContent(numericId);
   const { colorScheme } = useColorScheme();
+  const insets = useSafeAreaInsets();
   const isDark = colorScheme === "dark";
-
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [externalError, setExternalError] = useState<string | null>(null);
-  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
-  const [contentSearch, setContentSearch] = useState("");
-  const [contentTab, setContentTab] = useState<"containers" | "videos">("containers");
-  const { width: windowWidth } = useWindowDimensions();
-
-  const seasons = useMemo<SeasonSummary[]>(() => {
-    const data = detailQuery.data;
-    if (!data) {
-      return [];
-    }
-    return data.seasons.length > 0 ? data.seasons : groupEpisodesBySeason(data.episodes);
-  }, [detailQuery.data]);
-
-  const goBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace("/");
-  };
-
-  const openItem = useCallback(
-    (item: MediaSummary) => {
-      router.push(mediaHref(item));
-    },
-    [router],
-  );
-
-  const header = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={TEXTS.common.back}
-      onPress={goBack}
-      className="h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-white/60 backdrop-blur-sm active:opacity-80 dark:border-white/20 dark:bg-neutral-900/60"
-    >
-      <Icon name="arrow-left" size={20} color={isDark ? "#a3a3a3" : "#737373"} />
-    </Pressable>
-  );
+  const detailQuery = content.detailQuery;
 
   if (numericId === null) {
-    return (
-      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]}>
-        <View className="flex-1 gap-4 p-4">
-          {header}
-          <EmptyState title={TEXTS.detail.invalidLinkTitle} description={TEXTS.detail.invalidLinkDescription} />
-        </View>
-      </SafeAreaView>
-    );
+    return <DetailInvalidState onBack={content.goBack} />;
   }
 
   if (detailQuery.isPending) {
-    return (
-      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]}>
-        <View className="flex-1 gap-4 p-4">
-          {header}
-          <View className="aspect-video w-full rounded-xl bg-neutral-200 dark:bg-neutral-800" />
-          <Loading message={TEXTS.detail.loadingDetail} />
-        </View>
-      </SafeAreaView>
-    );
+    return <DetailLoadingState onBack={content.goBack} />;
   }
 
   if (detailQuery.isError || !detailQuery.data) {
-    const message =
-      detailQuery.error instanceof Error ? detailQuery.error.message : TEXTS.common.backendUnavailable;
     return (
-      <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top", "bottom"]}>
-        <View className="flex-1 gap-4 p-4">
-          {header}
-          <EmptyState
-            title={TEXTS.detail.loadErrorTitle}
-            description={message}
-            action={
-              <View className="flex-row gap-2">
-                <Button
-                  onPress={() => {
-                    void detailQuery.refetch();
-                  }}
-                  loading={detailQuery.isFetching}
-                  disabled={detailQuery.isFetching}
-                >
-                  {TEXTS.common.retry}
-                </Button>
-                <Button variant="secondary" onPress={goBack}>
-                  {TEXTS.common.back}
-                </Button>
-              </View>
-            }
-          />
-        </View>
-      </SafeAreaView>
+      <DetailErrorState
+        error={detailQuery.error}
+        isFetching={detailQuery.isFetching}
+        onRetry={() => {
+          void detailQuery.refetch();
+        }}
+        onBack={content.goBack}
+      />
     );
   }
 
@@ -136,83 +48,6 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
     return <Redirect href={mediaHref(detail)} />;
   }
 
-  const status = detail.watchState.status;
-  const favorite = detail.watchState.favorite;
-  const progress = Math.min(100, Math.max(0, detail.progressPct));
-
-  const watchingSeason =
-    seasons.find((season) => season.episodes.some((episode) => episode.watchStatus === "watching"))?.seasonNumber ??
-    seasons.find((season) => season.seasonNumber !== 0)?.seasonNumber ??
-    seasons[0]?.seasonNumber ??
-    null;
-  const activeSeason =
-    selectedSeason !== null && seasons.some((season) => season.seasonNumber === selectedSeason)
-      ? selectedSeason
-      : watchingSeason;
-  const activeSeasonData = seasons.find((season) => season.seasonNumber === activeSeason) ?? null;
-  const activeEpisodes = activeSeasonData?.episodes ?? detail.episodes;
-  const allChildContainers = activeEpisodes.filter((episode) => episode.isContainer);
-  const allChildVideos = activeEpisodes.filter((episode) => !episode.isContainer);
-  const normalizedContentSearch = contentSearch.trim().toLowerCase();
-  const filteredEpisodes = activeEpisodes.filter(
-    (episode) =>
-      normalizedContentSearch.length === 0 || episode.title.toLowerCase().includes(normalizedContentSearch),
-  );
-  const childContainers = filteredEpisodes.filter((episode) => episode.isContainer);
-  const childVideos = filteredEpisodes.filter((episode) => !episode.isContainer);
-  const showContentTabs = allChildContainers.length > 0 && allChildVideos.length > 0;
-  const activeContentTab =
-    contentTab === "videos" && allChildVideos.length > 0 && showContentTabs
-      ? "videos"
-      : allChildContainers.length > 0
-        ? "containers"
-        : "videos";
-  const activeGroupEmpty =
-    activeContentTab === "containers" ? childContainers.length === 0 : childVideos.length === 0;
-  const containerCardWidth = Math.max(0, Math.floor((windowWidth - 32 - 12) / 2));
-  const containerRows: MediaSummary[][] = [];
-  for (let index = 0; index < childContainers.length; index += 2) {
-    containerRows.push(childContainers.slice(index, index + 2));
-  }
-
-  const resumeEpisode = detail.episodes.find((episode) => episode.watchStatus === "watching" && episode.available);
-  const firstAvailableEpisode = detail.episodes.find((episode) => episode.available) ?? null;
-  const seriesPlayTarget = resumeEpisode ?? firstAvailableEpisode;
-  const seriesPlayLabel = resumeEpisode ? TEXTS.detail.continueWatching : TEXTS.detail.watch;
-
-  const handlePatch = (action: string, body: WatchStatePatch) => {
-    setPendingAction(action);
-    patchMutation.mutate(body, {
-      onSettled: () => setPendingAction(null),
-    });
-  };
-
-  const handleOpenRating = () => {
-    const url = detail.ratingUrl;
-    if (!url) {
-      return;
-    }
-    setExternalError(null);
-    void openBrowserAsync(url).catch(() => {
-      setExternalError(TEXTS.detail.externalOpenError);
-    });
-  };
-
-  const banner = bannerUri(detail);
-  const poster = posterUri(detail);
-  const parentId = detail.parentId;
-  const bannerPlayButton = seriesPlayTarget ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={seriesPlayLabel}
-      onPress={() => openItem(seriesPlayTarget)}
-      className="size-18 items-center justify-center rounded-full bg-blue-600/85 backdrop-blur-sm shadow-lg shadow-black/30 active:opacity-80"
-      style={{ paddingLeft: 2 }}
-    >
-      <Icon name="play" size={64} color="#ffffff" />
-    </Pressable>
-  ) : null;
-
   return (
     <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["bottom"]}>
       <ScrollView
@@ -220,173 +55,50 @@ function MediaDetailContent({ numericId }: MediaDetailContentProps) {
         contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ marginHorizontal: -16, marginTop: -16, position: "relative" }}>
-          <DetailBanner
-            key={`${detail.id}-${banner ?? ""}-${poster ?? ""}`}
-            bannerUri={banner}
-            fallbackUri={poster}
-            title={detail.title}
-            fadeColor={isDark ? "#0a0a0a" : "#fafafa"}
-          />
-          <View style={{ position: "absolute", right: 16, top: insets.top + 8 }}>
-            <MediaActionButtons
-              status={status}
-              favorite={favorite}
-              pendingAction={pendingAction}
-              disabled={patchMutation.isPending}
-              onPatch={handlePatch}
-            />
-          </View>
-          {bannerPlayButton ? (
-            <View style={{ position: "absolute", right: 16, bottom: 16 }}>{bannerPlayButton}</View>
-          ) : null}
-        </View>
+        <DetailHero
+          detail={detail}
+          bannerUri={bannerUri(detail)}
+          posterUri={posterUri(detail)}
+          isDark={isDark}
+          topInset={insets.top}
+          status={detail.watchState.status}
+          favorite={detail.watchState.favorite}
+          pendingAction={content.pendingAction}
+          saving={content.patchMutation.isPending}
+          playTarget={content.seriesPlayTarget}
+          playLabel={content.seriesPlayLabel}
+          onPatch={content.handlePatch}
+          onPlay={content.openItem}
+        />
 
-        <View className="-mt-2 gap-2">
-          <View className="flex-row items-start gap-3">
-            <View className="flex-1 gap-1">
-              {parentId !== null && detail.parentTitle ? (
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={detail.parentTitle}
-                  onPress={() => router.push(containerHref(parentId))}
-                >
-                  <Text className="text-sm font-semibold text-blue-600 dark:text-blue-400">{detail.parentTitle}</Text>
-                </Pressable>
-              ) : null}
-              <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{detail.title}</Text>
-            </View>
-          </View>
-          {patchMutation.isError ? (
-            <Text className="text-xs text-red-600 dark:text-red-400">{TEXTS.detail.saveError}</Text>
-          ) : null}
-          <View className="flex-row flex-wrap gap-1.5">
-            {detail.year !== null ? <Badge label={formatYear(detail.year)} /> : null}
-            <Badge
-              label={
-                detail.episodes.every((episode) => episode.episodeNumber === null)
-                  ? `${detail.episodeCount ?? detail.episodes.length} videos`
-                  : TEXTS.detail.episodesCount(detail.episodeCount ?? detail.episodes.length)
-              }
-            />
-            {detail.seasonCount !== null && detail.seasonCount > 1 ? (
-              <Badge label={`${detail.seasonCount} ${detail.seasonCount === 1 ? "temporada" : "temporadas"}`} />
-            ) : null}
-            {!detail.available ? <Badge label={TEXTS.common.unavailable} /> : null}
-          </View>
-          {progress > 0 ? (
-            <View className="gap-1">
-              <View className="h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-                <View className="h-1.5 bg-blue-500" style={{ width: `${progress}%` }} />
-              </View>
-              <Text className="text-xs text-neutral-500 dark:text-neutral-400">{TEXTS.common.percentSeen(progress)}</Text>
-            </View>
-          ) : null}
-        </View>
+        <DetailInfo
+          detail={detail}
+          saveError={content.patchMutation.isError}
+          showUnavailable={content.seriesPlayTarget === null}
+          externalError={content.externalError}
+          onOpenParent={content.openContainer}
+          onOpenRating={content.handleOpenRating}
+        />
 
-        {!seriesPlayTarget ? (
-          <Card className="gap-1">
-            <Text className="text-base font-semibold text-neutral-900 dark:text-neutral-100">{TEXTS.common.unavailable}</Text>
-            <Text className="text-sm text-neutral-600 dark:text-neutral-400">{TEXTS.detail.unavailableDescription}</Text>
-          </Card>
-        ) : null}
-
-        <View className="gap-1">
-          <Text className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            {TEXTS.detail.synopsisLabel}
-          </Text>
-          <Text className="text-sm leading-5 text-neutral-700 dark:text-neutral-200">
-            {detail.description ?? TEXTS.detail.noDescription}
-          </Text>
-        </View>
-
-        {detail.ratingUrl ? (
-          <View className="gap-2">
-            <View className="flex-row flex-wrap gap-2">
-              <Button variant="secondary" size="sm" onPress={handleOpenRating}>
-                {TEXTS.detail.viewExternalRating}
-              </Button>
-            </View>
-            {externalError ? <Text className="text-xs text-red-600 dark:text-red-400">{externalError}</Text> : null}
-          </View>
-        ) : null}
-
-        {detail.isContainer ? (
-          <View className="gap-3">
-            <Text className="text-lg font-bold text-neutral-900 dark:text-neutral-50">
-              {TEXTS.detail.folderContentsTitle}
-            </Text>
-            {seasons.length === 0 || detail.episodes.length === 0 ? (
-              <EmptyState title={TEXTS.detail.noEpisodesTitle} description={TEXTS.detail.noEpisodesDescription} />
-            ) : (
-              <>
-                {seasons.length > 1 ? (
-                  <View className="flex-row flex-wrap gap-2">
-                    {seasons.map((season) => (
-                      <Chip
-                        key={season.seasonNumber}
-                        label={season.title ?? TEXTS.detail.seasonLabel(season.seasonNumber)}
-                        selected={season.seasonNumber === activeSeason}
-                        onPress={() => setSelectedSeason(season.seasonNumber)}
-                      />
-                    ))}
-                  </View>
-                ) : null}
-                <Input
-                  placeholder={TEXTS.library.searchPlaceholder}
-                  value={contentSearch}
-                  onChangeText={setContentSearch}
-                  autoCapitalize="none"
-                  returnKeyType="search"
-                />
-                {showContentTabs ? (
-                  <View className="flex-row gap-2">
-                    <Chip
-                      label={TEXTS.detail.containersTitle}
-                      selected={activeContentTab === "containers"}
-                      onPress={() => setContentTab("containers")}
-                    />
-                    <Chip
-                      label={TEXTS.detail.videosTitle}
-                      selected={activeContentTab === "videos"}
-                      onPress={() => setContentTab("videos")}
-                    />
-                  </View>
-                ) : null}
-                {activeGroupEmpty ? (
-                  <EmptyState
-                    title={TEXTS.library.emptyFilteredTitle}
-                    description={TEXTS.library.emptyFilteredDescription}
-                  />
-                ) : activeContentTab === "containers" ? (
-                  <View className="gap-3">
-                    {containerRows.map((row) => (
-                      <View key={row[0].id} className="flex-row gap-3">
-                        {row.map((item) => (
-                          <SeriesCard
-                            key={item.id}
-                            item={item}
-                            width={containerCardWidth}
-                            onPress={openItem}
-                          />
-                        ))}
-                      </View>
-                    ))}
-                  </View>
-                ) : (
-                  <View className="gap-3">
-                    {childVideos.map((episode) => (
-                      <EpisodeRow key={episode.id} episode={episode} onPress={openItem} />
-                    ))}
-                  </View>
-                )}
-              </>
-            )}
-          </View>
-        ) : null}
+        <DetailContents
+          seasons={content.seasons}
+          activeSeason={content.activeSeason}
+          episodeCount={detail.episodes.length}
+          showContentTabs={content.showContentTabs}
+          activeContentTab={content.activeContentTab}
+          activeGroupEmpty={content.activeGroupEmpty}
+          contentSearch={content.contentSearch}
+          containerRows={content.containerRows}
+          containerCardWidth={content.containerCardWidth}
+          childVideos={content.childVideos}
+          onSelectSeason={content.setSelectedSeason}
+          onChangeSearch={content.setContentSearch}
+          onChangeTab={content.setContentTab}
+          onPressItem={content.openItem}
+        />
       </ScrollView>
       <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, top: insets.top + 8 }}>
-        {header}
+        <DetailBackButton onPress={content.goBack} />
       </View>
     </SafeAreaView>
   );

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useAppPreferences } from "@/context/app-preferences";
-import { listTags } from "@/utils/api";
+import { listTags } from "@/api";
 
 export interface UseTagsParams {
   favorite?: boolean;
