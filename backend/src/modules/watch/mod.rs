@@ -1,3 +1,5 @@
+mod body;
+mod continue_watching;
 mod models;
 mod routes;
 mod store;
@@ -18,5 +20,5 @@ pub fn router() -> Router<AppState> {
 }
 
 pub fn continue_router() -> Router<AppState> {
-    Router::new().route("/", get(routes::continue_watching))
+    Router::new().route("/", get(continue_watching::continue_watching))
 }

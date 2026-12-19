@@ -1,21 +1,15 @@
-use std::collections::HashSet;
-
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use serde_json::Value;
 
 use crate::core::error::AppError;
 use crate::state::AppState;
 
-use super::models::{ContinueItem, ContinueResponse, WatchStateBody};
+use super::body::{optional_favorite, optional_status, required_number};
+use super::models::WatchStateBody;
 use super::store::{self, WatchRow};
-use crate::modules::media::shared::{
-    MediaRow, bad_request, expand_excluded_container_ids, iso8601_utc, load_tags_for, not_found,
-    parse_excluded_container_ids, parse_id,
-};
+use crate::modules::media::shared::{bad_request, not_found, parse_id};
 
-const DEFAULT_LIMIT: i64 = 20;
-const MAX_LIMIT: i64 = 50;
 const MIN_POSITION_SECS: f64 = 5.0;
 const WATCHED_FRACTION: f64 = 0.95;
 
@@ -128,65 +122,6 @@ pub async fn patch_watch_state(
     Ok(Json(row.to_body()))
 }
 
-pub async fn continue_watching(
-    State(state): State<AppState>,
-    Query(params): Query<Vec<(String, String)>>,
-) -> Result<Json<ContinueResponse>, AppError> {
-    let (limit, requested_exclude_container_ids) = parse_continue_query(&params)?;
-    let pool = state.pool();
-    let exclude_container_ids =
-        expand_excluded_container_ids(pool, &requested_exclude_container_ids).await?;
-
-    let mut candidates = store::fetch_in_progress(pool, false, &exclude_container_ids).await?;
-    let containers = store::fetch_in_progress(pool, true, &exclude_container_ids).await?;
-    for container in &containers {
-        if let Some(child) =
-            store::fetch_latest_child_in_progress(pool, container.id, &exclude_container_ids)
-                .await?
-        {
-            candidates.push(child);
-        }
-    }
-
-    candidates.sort_by(compare_candidates);
-    let mut seen: HashSet<i64> = HashSet::new();
-    candidates.retain(|row| seen.insert(row.id));
-    candidates.truncate(limit.max(0) as usize);
-
-    let ids: Vec<i64> = candidates.iter().map(|row| row.id).collect();
-    let mut tags = load_tags_for(pool, &ids).await?;
-
-    let items: Vec<ContinueItem> = candidates
-        .into_iter()
-        .map(|row| {
-            let media_tags = tags.remove(&row.id).unwrap_or_default();
-            let updated_at = row
-                .watch_updated_at
-                .clone()
-                .map(|value| iso8601_utc(&value))
-                .unwrap_or_default();
-            ContinueItem {
-                media: row.to_summary(media_tags, None),
-                position_secs: row.watch_position_secs.unwrap_or(0.0),
-                duration_secs: row.watch_duration_secs.unwrap_or(0.0),
-                progress_pct: row.progress_pct(),
-                updated_at,
-            }
-        })
-        .collect();
-
-    Ok(Json(ContinueResponse { items }))
-}
-
-fn compare_candidates(left: &MediaRow, right: &MediaRow) -> std::cmp::Ordering {
-    right
-        .watch_updated_at
-        .clone()
-        .unwrap_or_default()
-        .cmp(&left.watch_updated_at.clone().unwrap_or_default())
-        .then_with(|| right.id.cmp(&left.id))
-}
-
 fn derive_put_status(
     position_secs: f64,
     duration_secs: f64,
@@ -201,61 +136,11 @@ fn derive_put_status(
     }
 }
 
-fn parse_continue_query(params: &[(String, String)]) -> Result<(i64, Vec<i64>), AppError> {
-    let mut limit = DEFAULT_LIMIT;
-
-    for (key, value) in params {
-        if key == "limit" {
-            let parsed = value
-                .trim()
-                .parse::<i64>()
-                .map_err(|_| bad_request(format!("invalid number for limit: {value:?}")))?;
-            if !(1..=MAX_LIMIT).contains(&parsed) {
-                return Err(bad_request(format!(
-                    "limit must be between 1 and {MAX_LIMIT}"
-                )));
-            }
-            limit = parsed;
-        }
-    }
-
-    Ok((limit, parse_excluded_container_ids(params)?))
-}
-
-fn required_number(object: &serde_json::Map<String, Value>, name: &str) -> Result<f64, AppError> {
-    match object.get(name) {
-        Some(Value::Number(number)) => number
-            .as_f64()
-            .filter(|value| value.is_finite())
-            .ok_or_else(|| bad_request(format!("{name} must be a finite number"))),
-        Some(_) => Err(bad_request(format!("{name} must be a number"))),
-        None => Err(bad_request(format!("{name} is required"))),
-    }
-}
-
-fn optional_status(object: &serde_json::Map<String, Value>) -> Result<Option<String>, AppError> {
-    match object.get("status") {
-        None => Ok(None),
-        Some(Value::String(value)) => match value.trim() {
-            "none" | "watching" | "watched" | "dropped" => Ok(Some(value.trim().to_string())),
-            other => Err(bad_request(format!("invalid status {other:?}"))),
-        },
-        Some(_) => Err(bad_request("status must be a string")),
-    }
-}
-
-fn optional_favorite(object: &serde_json::Map<String, Value>) -> Result<Option<bool>, AppError> {
-    match object.get("favorite") {
-        None => Ok(None),
-        Some(Value::Bool(value)) => Ok(Some(*value)),
-        Some(_) => Err(bad_request("favorite must be a boolean")),
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::modules::watch::store::WatchRow;
+
+    use super::derive_put_status;
 
     fn existing(status: &str) -> WatchRow {
         WatchRow {
