@@ -145,12 +145,16 @@ export interface ActionButtonConfig {
   body: WatchStatePatch;
 }
 
-export interface MediaGridProps {
-  items: MediaSummary[];
+export interface MediaGridLayout {
   columns: number;
   cardWidth: number;
   gap: number;
   paddingHorizontal: number;
+}
+
+export interface MediaGridProps {
+  items: MediaSummary[];
+  layout: MediaGridLayout;
   renderItem: (item: MediaSummary) => ReactElement;
   header?: ReactElement | null;
   empty?: ReactElement | null;
@@ -223,8 +227,7 @@ export interface MediaGridEmptyProps {
   hasActiveFilters: boolean;
   onRetry: () => void;
   onClearFilters: () => void;
-  columns: number;
-  cardWidth: number;
+  layout: MediaGridLayout;
   emptyTitle: string;
   emptyDescription: string;
   className?: string;

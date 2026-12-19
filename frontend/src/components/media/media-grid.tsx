@@ -7,10 +7,7 @@ const keyExtractor = (item: MediaSummary) => String(item.id);
 
 export function MediaGrid({
   items,
-  columns,
-  cardWidth,
-  gap,
-  paddingHorizontal,
+  layout,
   renderItem,
   header = undefined,
   empty = undefined,
@@ -19,6 +16,7 @@ export function MediaGrid({
   fetchNextPage,
   onRefresh,
 }: MediaGridProps) {
+  const { columns, gap, paddingHorizontal } = layout;
   const [refreshing, setRefreshing] = useState(false);
 
   const handleRefresh = async () => {

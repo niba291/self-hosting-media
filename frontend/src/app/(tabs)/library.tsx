@@ -17,7 +17,7 @@ const GRID_PADDING = 16;
 const columnsForWidth = (width: number) => (width < 768 ? 2 : 3);
 
 export default function LibraryScreen() {
-  const { columns, cardWidth } = useGridLayout({
+  const { layout } = useGridLayout({
     gap: GRID_GAP,
     padding: GRID_PADDING,
     columnsForWidth,
@@ -59,8 +59,8 @@ export default function LibraryScreen() {
   const handleRefresh = () => Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
 
   const renderItem = useCallback(
-    (item: MediaSummary) => <SeriesCard item={item} width={cardWidth} onPress={openMedia} />,
-    [cardWidth, openMedia],
+    (item: MediaSummary) => <SeriesCard item={item} width={layout.cardWidth} onPress={openMedia} />,
+    [layout.cardWidth, openMedia],
   );
 
   const header = (
@@ -90,10 +90,7 @@ export default function LibraryScreen() {
     <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
       <MediaGrid
         items={mediaQuery.items}
-        columns={columns}
-        cardWidth={cardWidth}
-        gap={GRID_GAP}
-        paddingHorizontal={GRID_PADDING}
+        layout={layout}
         renderItem={renderItem}
         header={header}
         empty={
@@ -106,8 +103,7 @@ export default function LibraryScreen() {
               void mediaQuery.refetch();
             }}
             onClearFilters={clearFilters}
-            columns={columns}
-            cardWidth={cardWidth}
+            layout={layout}
             emptyTitle={TEXTS.library.emptyTitle}
             emptyDescription={TEXTS.library.emptyDescription}
           />

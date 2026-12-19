@@ -16,7 +16,7 @@ const GRID_PADDING = 0;
 const columnsForWidth = (width: number) => (width < 500 ? 2 : width < 800 ? 3 : 5);
 
 export default function FavoritesScreen() {
-  const { columns, cardWidth } = useGridLayout({
+  const { layout } = useGridLayout({
     gap: GRID_GAP,
     padding: GRID_PADDING,
     columnsForWidth,
@@ -65,13 +65,13 @@ export default function FavoritesScreen() {
     (item: MediaSummary) => (
       <PosterCard
         item={item}
-        width={cardWidth}
+        width={layout.cardWidth}
         favorite
         showEpisodeCount={isCollectionsTab}
         onPress={openMedia}
       />
     ),
-    [cardWidth, isCollectionsTab, openMedia],
+    [layout.cardWidth, isCollectionsTab, openMedia],
   );
 
   const handleRefresh = () => Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
@@ -105,10 +105,7 @@ export default function FavoritesScreen() {
       <MediaGrid
         key={tab}
         items={mediaQuery.items}
-        columns={columns}
-        cardWidth={cardWidth}
-        gap={GRID_GAP}
-        paddingHorizontal={GRID_PADDING}
+        layout={layout}
         renderItem={renderItem}
         header={header}
         empty={
@@ -122,8 +119,7 @@ export default function FavoritesScreen() {
               void mediaQuery.refetch();
             }}
             onClearFilters={clearFilters}
-            columns={columns}
-            cardWidth={cardWidth}
+            layout={layout}
             emptyTitle={
               isCollectionsTab
                 ? TEXTS.favorites.emptyCollectionsTitle

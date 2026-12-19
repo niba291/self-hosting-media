@@ -6,6 +6,7 @@ import type {
 } from "react-native";
 import type { QueryKey } from "@tanstack/react-query";
 import type { MediaSummary, PaginatedMedia, Tag, WatchStatePatch, WatchStatus } from "./api";
+import type { MediaGridLayout } from "./media";
 import type { ViewableToken } from "./app";
 import type { PlayerSource, SeekSide } from "./player";
 
@@ -19,6 +20,11 @@ export interface GridLayoutOptions {
   gap: number;
   padding: number;
   columnsForWidth: (width: number) => number;
+}
+
+export interface UseGridLayoutResult {
+  width: number;
+  layout: MediaGridLayout;
 }
 
 export interface UseTagsParams {

@@ -12,14 +12,13 @@ export function MediaGridEmpty({
   hasActiveFilters,
   onRetry,
   onClearFilters,
-  columns,
-  cardWidth,
+  layout,
   emptyTitle,
   emptyDescription,
   className,
 }: MediaGridEmptyProps) {
   if (isLoading) {
-    return <PosterGridSkeleton columns={columns} cardWidth={cardWidth} />;
+    return <PosterGridSkeleton columns={layout.columns} cardWidth={layout.cardWidth} />;
   }
 
   if (isError) {
