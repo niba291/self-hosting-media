@@ -1,6 +1,7 @@
 import { memo, useCallback } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { TEXTS } from "@/config/texts";
 import type { ContinueWatchingCardProps, ContinueWatchingItem, ContinueWatchingRowProps } from "@/interfaces";
 import { posterUri } from "@/utils/media";
@@ -45,8 +46,6 @@ const ContinueWatchingCard = memo(function ContinueWatchingCard({
   item,
   onPress,
 }: ContinueWatchingCardProps) {
-  const progress = Math.min(100, Math.max(0, item.progressPct));
-
   return (
     <Pressable
       accessibilityRole="button"
@@ -70,9 +69,10 @@ const ContinueWatchingCard = memo(function ContinueWatchingCard({
         <Text numberOfLines={2} className="absolute bottom-4 left-4 right-4 text-xs font-semibold text-white">
           {item.media.title}
         </Text>
-        <View className="absolute bottom-0 left-0 right-0 h-1 bg-neutral-950/50">
-          <View className="h-1 bg-blue-500" style={{ width: `${progress}%` }} />
-        </View>
+        <ProgressBar
+          progressPct={item.progressPct}
+          trackClassName="absolute bottom-0 left-0 right-0 h-1 bg-neutral-950/50"
+        />
       </View>
     </Pressable>
   );

@@ -2,13 +2,14 @@ import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage } from "@/components/media/artwork";
 import { Icon } from "@/components/ui/icon";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { TEXTS } from "@/config/texts";
 import type { EpisodeRowProps } from "@/interfaces";
 import { formatDuration } from "@/utils/format";
-import { episodeLabel, posterUri } from "@/utils/media";
+import { clampProgress, episodeLabel, posterUri } from "@/utils/media";
 
 export const EpisodeRow = memo(function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
-  const progress = Math.min(100, Math.max(0, episode.progressPct));
+  const progress = clampProgress(episode.progressPct);
   const numberLabel = episodeLabel(episode);
 
   return (
@@ -53,9 +54,10 @@ export const EpisodeRow = memo(function EpisodeRow({ episode, onPress }: Episode
           ) : null}
         </View>
         {progress > 0 ? (
-          <View className="h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-            <View className="h-1 bg-blue-500" style={{ width: `${progress}%` }} />
-          </View>
+          <ProgressBar
+            progressPct={progress}
+            trackClassName="h-1 rounded-full bg-neutral-200 dark:bg-neutral-800"
+          />
         ) : null}
       </View>
       <Icon name="chevron-right" size={20} color="#a3a3a3" />

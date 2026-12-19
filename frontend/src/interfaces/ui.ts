@@ -33,6 +33,12 @@ export interface ButtonProps extends Omit<PressableProps, "children"> {
 
 export type CardProps = ViewProps;
 
+export interface ProgressBarProps {
+  progressPct: number;
+  trackClassName: string;
+  fillClassName?: string;
+}
+
 export interface EmptyStateProps {
   title: string;
   description?: string;

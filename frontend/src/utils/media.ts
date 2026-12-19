@@ -3,6 +3,13 @@ import { absoluteMediaUrl, mediaBannerUrl, mediaThumbnailUrl } from "@/api";
 import { TEXTS } from "@/config/texts";
 import type { MediaSummary, PlayerContext, SeasonSummary } from "@/interfaces";
 
+export function clampProgress(pct: number): number {
+  if (!Number.isFinite(pct)) {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, pct));
+}
+
 export function initialOf(title: string): string {
   const trimmed = title.trim();
   return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : "?";

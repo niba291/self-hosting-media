@@ -1,10 +1,11 @@
 import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { TEXTS } from "@/config/texts";
 import type { PosterCardProps } from "@/interfaces";
 import { formatDuration } from "@/utils/format";
-import { posterUri } from "@/utils/media";
+import { clampProgress, posterUri } from "@/utils/media";
 
 export const PosterCard = memo(function PosterCard({
   item,
@@ -13,7 +14,7 @@ export const PosterCard = memo(function PosterCard({
   showEpisodeCount = false,
   favorite = item.favorite,
 }: PosterCardProps) {
-  const progress = Math.min(100, Math.max(0, item.progressPct));
+  const progress = clampProgress(item.progressPct);
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
   const bottomChip =
     showEpisodeCount && item.isContainer && item.episodeCount !== null
@@ -68,9 +69,10 @@ export const PosterCard = memo(function PosterCard({
         ) : null}
 
         {progress > 0 ? (
-          <View className="absolute bottom-0 left-0 right-0 h-1 bg-neutral-950/50">
-            <View className="h-1 bg-blue-500" style={{ width: `${progress}%` }} />
-          </View>
+          <ProgressBar
+            progressPct={progress}
+            trackClassName="absolute bottom-0 left-0 right-0 h-1 bg-neutral-950/50"
+          />
         ) : null}
       </View>
     </Pressable>

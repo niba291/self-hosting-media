@@ -1,13 +1,14 @@
 import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ArtworkImage, FadeGradient } from "@/components/media/artwork";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { TEXTS } from "@/config/texts";
 import type { SeriesCardProps } from "@/interfaces";
 import { formatDuration, formatYear } from "@/utils/format";
-import { bannerUri, posterUri } from "@/utils/media";
+import { bannerUri, clampProgress, posterUri } from "@/utils/media";
 
 export const SeriesCard = memo(function SeriesCard({ item, width, onPress }: SeriesCardProps) {
-  const progress = Math.min(100, Math.max(0, item.progressPct));
+  const progress = clampProgress(item.progressPct);
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
 
   return (
@@ -40,9 +41,10 @@ export const SeriesCard = memo(function SeriesCard({ item, width, onPress }: Ser
           </View>
         ) : null}
         {progress > 0 ? (
-          <View className="absolute bottom-0 left-0 right-0 h-1 bg-neutral-950/50">
-            <View className="h-1 bg-blue-500" style={{ width: `${progress}%` }} />
-          </View>
+          <ProgressBar
+            progressPct={progress}
+            trackClassName="absolute bottom-0 left-0 right-0 h-1 bg-neutral-950/50"
+          />
         ) : null}
       </View>
       <View className="flex-row gap-2.5 p-3" style={{ marginTop: -36 }}>

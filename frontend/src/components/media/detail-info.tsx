@@ -2,9 +2,11 @@ import { Pressable, Text, View } from "react-native";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { TEXTS } from "@/config/texts";
 import type { DetailInfoProps } from "@/interfaces";
 import { formatYear } from "@/utils/format";
+import { clampProgress } from "@/utils/media";
 
 export function DetailInfo({
   detail,
@@ -14,7 +16,7 @@ export function DetailInfo({
   onOpenParent,
   onOpenRating,
 }: DetailInfoProps) {
-  const progress = Math.min(100, Math.max(0, detail.progressPct));
+  const progress = clampProgress(detail.progressPct);
   const parentId = detail.parentId;
   const episodeLabel =
     detail.episodes.every((episode) => episode.episodeNumber === null)
@@ -55,9 +57,10 @@ export function DetailInfo({
         </View>
         {progress > 0 ? (
           <View className="gap-1">
-            <View className="h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-              <View className="h-1.5 bg-blue-500" style={{ width: `${progress}%` }} />
-            </View>
+            <ProgressBar
+              progressPct={progress}
+              trackClassName="h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-800"
+            />
             <Text className="text-xs text-neutral-500 dark:text-neutral-400">
               {TEXTS.common.percentSeen(progress)}
             </Text>
