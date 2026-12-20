@@ -1,9 +1,8 @@
-import { useColorScheme } from "nativewind";
 import { Pressable, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { TEXTS } from "@/config/texts";
-import { COLORS } from "@/config/theme";
+import { useTheme } from "@/hooks/use-theme";
 import type { SearchSortBarProps } from "@/interfaces";
 
 export function SearchSortBar({
@@ -13,8 +12,7 @@ export function SearchSortBar({
   order,
   onToggleOrder,
 }: SearchSortBarProps) {
-  const { colorScheme } = useColorScheme();
-  const iconColor = colorScheme === "dark" ? "#a3a3a3" : COLORS.muted;
+  const { muted } = useTheme();
 
   return (
     <View className="flex-row items-center gap-2">
@@ -35,7 +33,7 @@ export function SearchSortBar({
         onPress={onToggleOrder}
         className="h-10 w-10 items-center justify-center rounded-md border border-neutral-300 bg-white active:opacity-80 dark:border-neutral-700 dark:bg-neutral-900"
       >
-        <Icon name={order === "asc" ? "arrow-up" : "arrow-down"} size={20} color={iconColor} />
+        <Icon name={order === "asc" ? "arrow-up" : "arrow-down"} size={20} color={muted} />
       </Pressable>
     </View>
   );

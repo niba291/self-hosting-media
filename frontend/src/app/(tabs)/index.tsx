@@ -95,6 +95,7 @@ export default function HomeScreen() {
             }}
             onClearFilters={clearFilters}
             layout={layout}
+            errorTitle={TEXTS.home.loadErrorTitle}
             emptyTitle={TEXTS.library.emptyTitle}
             emptyDescription={TEXTS.library.emptyDescription}
           />

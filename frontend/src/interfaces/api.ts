@@ -63,9 +63,6 @@ export interface PaginatedMedia {
   hasMore: boolean;
 }
 
-export type MediaList = PaginatedMedia;
-export type ShortsList = PaginatedMedia;
-
 export interface ContinueWatchingItem {
   media: MediaSummary;
   positionSecs: number;

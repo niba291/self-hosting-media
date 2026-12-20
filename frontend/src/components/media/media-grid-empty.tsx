@@ -13,6 +13,7 @@ export function MediaGridEmpty({
   onRetry,
   onClearFilters,
   layout,
+  errorTitle = TEXTS.library.loadErrorTitle,
   emptyTitle,
   emptyDescription,
   className,
@@ -25,7 +26,7 @@ export function MediaGridEmpty({
     return (
       <EmptyState
         className={className}
-        title={TEXTS.library.loadErrorTitle}
+        title={errorTitle}
         description={errorMessage(error, TEXTS.common.backendUnavailable)}
         action={<Button onPress={onRetry}>{TEXTS.common.retry}</Button>}
       />

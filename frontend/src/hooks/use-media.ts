@@ -7,7 +7,6 @@ import {
   ApiError,
   continueWatching,
   getLibrary,
-  getMedia,
   listLibrary,
   listLibraryContainers,
   listMedia,
@@ -79,20 +78,6 @@ export function useContinueWatching(enabled = true) {
   const items = useMemo(() => query.data?.items ?? [], [query.data]);
 
   return { ...query, items };
-}
-
-export function useMediaDetail(id: number | null) {
-  const { serverUrl } = useAppPreferences();
-  return useQuery({
-    queryKey: ["media", "detail", serverUrl, id],
-    queryFn: () => {
-      if (id === null) {
-        throw new ApiError(TEXTS.api.invalidMediaId, "invalid_id", 0);
-      }
-      return getMedia(id);
-    },
-    enabled: id !== null,
-  });
 }
 
 export function useLibraryDetail(id: number | null) {

@@ -49,23 +49,6 @@ export function playerHref(id: number, context?: PlayerContext): Href {
   return { pathname: "/player/[id]", params };
 }
 
-export function isWithinPlayerWindow(
-  index: number,
-  activeIndex: number,
-  total: number,
-  radius = 1,
-): boolean {
-  if (total <= 0 || radius < 0) {
-    return false;
-  }
-  if (index < 0 || index >= total || activeIndex < 0 || activeIndex >= total) {
-    return false;
-  }
-  const raw = Math.abs(index - activeIndex);
-  const distance = Math.min(raw, total - raw);
-  return distance <= radius;
-}
-
 export function containerHref(id: number): Href {
   return { pathname: "/media/[id]", params: { id: String(id) } };
 }

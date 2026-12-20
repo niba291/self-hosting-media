@@ -1,5 +1,4 @@
 import { Redirect } from "expo-router";
-import { useColorScheme } from "nativewind";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { DetailBackButton } from "@/components/media/detail-back-button";
@@ -18,9 +17,7 @@ export function MediaDetailScreen({
   containerHref,
 }: MediaDetailScreenProps) {
   const content = useMediaDetailContent(numericId, containerHref);
-  const { colorScheme } = useColorScheme();
   const insets = useSafeAreaInsets();
-  const isDark = colorScheme === "dark";
   const detailQuery = content.detailQuery;
   const handleBack = onBack ?? content.goBack;
 
@@ -62,7 +59,6 @@ export function MediaDetailScreen({
           detail={detail}
           bannerUri={bannerUri(detail)}
           posterUri={posterUri(detail)}
-          isDark={isDark}
           topInset={insets.top}
           status={detail.watchState.status}
           favorite={detail.watchState.favorite}

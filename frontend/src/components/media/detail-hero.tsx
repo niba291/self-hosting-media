@@ -2,6 +2,7 @@ import { Pressable, View } from "react-native";
 import { DetailBanner } from "@/components/media/detail-banner";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import { Icon } from "@/components/ui/icon";
+import { useTheme } from "@/hooks/use-theme";
 import { COLORS } from "@/config/theme";
 import type { DetailHeroProps } from "@/interfaces";
 
@@ -9,7 +10,6 @@ export function DetailHero({
   detail,
   bannerUri,
   posterUri,
-  isDark,
   topInset,
   status,
   favorite,
@@ -20,6 +20,8 @@ export function DetailHero({
   onPatch,
   onPlay,
 }: DetailHeroProps) {
+  const { background } = useTheme();
+
   return (
     <View style={{ marginHorizontal: -16, marginTop: -16, position: "relative" }}>
       <DetailBanner
@@ -27,7 +29,7 @@ export function DetailHero({
         bannerUri={bannerUri}
         fallbackUri={posterUri}
         title={detail.title}
-        fadeColor={isDark ? "#0a0a0a" : "#fafafa"}
+        fadeColor={background}
       />
       <View style={{ position: "absolute", right: 16, top: topInset + 8 }}>
         <MediaActionButtons

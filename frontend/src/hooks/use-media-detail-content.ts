@@ -9,6 +9,7 @@ import { useLibraryDetail } from "@/hooks/use-media";
 import { useSortOrder } from "@/hooks/use-sort-order";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
 import { containerHref as mediaContainerHref, mediaHref } from "@/utils/media";
+import { goBackOr } from "@/utils/navigation";
 import {
   chunkItems,
   filterEpisodesByTitle,
@@ -71,13 +72,7 @@ export function useMediaDetailContent(
     [detail?.episodes],
   );
 
-  const goBack = useCallback(() => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace("/");
-  }, []);
+  const goBack = useCallback(() => goBackOr("/"), []);
 
   const openItem = useCallback(
     (item: MediaSummary) => {

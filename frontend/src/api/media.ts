@@ -27,10 +27,6 @@ export function listMedia(params: ListMediaParams = {}, options?: RequestOptions
   return request<PaginatedMedia>(`/api/media${query}`, options);
 }
 
-export function getMedia(id: number, options?: RequestOptions): Promise<MediaDetail> {
-  return request<MediaDetail>(`/api/media/${id}`, options);
-}
-
 export function listLibrary(params: ListLibraryParams = {}, options?: RequestOptions): Promise<PaginatedMedia> {
   const query = buildQuery({
     tag: params.tag,

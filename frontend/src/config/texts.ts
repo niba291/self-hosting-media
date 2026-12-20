@@ -13,7 +13,6 @@ export const TEXTS = {
   common: {
     retry: "Reintentar",
     back: "Volver",
-    cancel: "Cancelar",
     update: "Actualizar",
     backendUnavailable: "Revisá que el backend esté disponible e intentá de nuevo.",
     unexpectedError: "Ocurrió un error inesperado.",
@@ -32,7 +31,6 @@ export const TEXTS = {
   library: {
     title: "Biblioteca",
     searchPlaceholder: "Buscar títulos...",
-    refreshA11y: "Actualizar biblioteca",
     titlesCount: (count: number) => (count === 1 ? "1 título" : `${count} títulos`),
     loadErrorTitle: "No se pudo cargar la biblioteca",
     emptyFilteredTitle: "Sin resultados",
@@ -49,6 +47,7 @@ export const TEXTS = {
     title: "Inicio",
     latestTitle: "Últimos agregados",
     searchPlaceholder: "Buscar videos...",
+    loadErrorTitle: "No se pudo cargar el inicio",
   },
   favorites: {
     title: "Favoritos",
@@ -57,6 +56,7 @@ export const TEXTS = {
     listTitle: "Tus favoritos",
     collectionsListTitle: "Tus colecciones",
     searchPlaceholder: "Buscar favoritos...",
+    loadErrorTitle: "No se pudo cargar favoritos",
     emptyTitle: "Todavía no tenés favoritos",
     emptyDescription: "Marcá videos con el corazón para verlos acá.",
     emptyCollectionsTitle: "Todavía no tenés colecciones favoritas",
@@ -79,7 +79,6 @@ export const TEXTS = {
     playError: "No se pudo reproducir este short",
     holdToPauseA11y: "Mantener presionado para pausar. Doble toque a los lados para adelantar o retroceder",
     seekBarA11y: "Buscar en el video",
-    showControls: "Mostrar controles",
     play: "Reproducir",
     pause: "Pausar",
   },
@@ -142,7 +141,6 @@ export const TEXTS = {
     saveError: "No se pudo guardar el cambio. Intentá de nuevo.",
     viewExternalRating: "Ver calificación externa",
     externalOpenError: "No se pudo abrir el enlace externo.",
-    episodesTitle: "Episodios",
     folderContentsTitle: "En esta carpeta",
     containersTitle: "Colecciones",
     videosTitle: "Videos",

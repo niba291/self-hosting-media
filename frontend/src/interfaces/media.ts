@@ -38,10 +38,7 @@ export interface SearchSortBarProps extends SortToggleConfig {
 
 export interface MediaBrowseHeaderProps {
   title: string;
-  titleAccessory?: ReactNode;
-  titleRight?: ReactNode;
   children?: ReactNode;
-  sort?: SortToggleConfig;
   searchPlaceholder: string;
   searchText: string;
   onChangeSearchText: (value: string) => void;
@@ -49,7 +46,6 @@ export interface MediaBrowseHeaderProps {
   selectedTag: string | undefined;
   onSelectTag: (name: string | undefined) => void;
   listTitle?: string;
-  padded?: boolean;
 }
 
 export interface DetailStateShellProps {
@@ -216,7 +212,6 @@ export interface DetailHeroProps {
   detail: MediaDetail;
   bannerUri: string | null;
   posterUri: string | null;
-  isDark: boolean;
   topInset: number;
   status: WatchStatus;
   favorite: boolean;
@@ -251,6 +246,7 @@ export interface MediaGridEmptyProps {
   onRetry: () => void;
   onClearFilters: () => void;
   layout: MediaGridLayout;
+  errorTitle?: string;
   emptyTitle: string;
   emptyDescription: string;
   className?: string;

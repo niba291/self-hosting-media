@@ -1,6 +1,5 @@
 import { useCallback, useMemo } from "react";
 import { useRouter } from "expo-router";
-import { useColorScheme } from "nativewind";
 import { ActivityIndicator, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DetailBanner } from "@/components/media/detail-banner";
@@ -15,6 +14,7 @@ import { COLORS } from "@/config/theme";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useLibraryList, useMediaList } from "@/hooks/use-media";
 import { useSortOrder } from "@/hooks/use-sort-order";
+import { useTheme } from "@/hooks/use-theme";
 import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { LibraryFilters, MediaSummary } from "@/interfaces";
 import { bannerUri, libraryDetailHref, posterUri } from "@/utils/media";
@@ -42,8 +42,7 @@ export default function LibraryScreen() {
     openMedia,
   } = useMediaBrowse();
   const router = useRouter();
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === "dark";
+  const { background } = useTheme();
   const { order, toggleOrder } = useSortOrder("desc");
 
   const filters = useMemo<LibraryFilters>(
@@ -99,7 +98,7 @@ export default function LibraryScreen() {
           bannerUri={featured ? bannerUri(featured) : null}
           fallbackUri={featured ? posterUri(featured) : null}
           title={TEXTS.library.title}
-          fadeColor={isDark ? "#0a0a0a" : "#fafafa"}
+          fadeColor={background}
         />
       </View>
 

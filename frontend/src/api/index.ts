@@ -2,7 +2,6 @@ export { ApiError, buildQuery, request } from "@/api/client";
 export { getHealth } from "@/api/health";
 export {
   getLibrary,
-  getMedia,
   listLibrary,
   listLibraryContainers,
   listMedia,

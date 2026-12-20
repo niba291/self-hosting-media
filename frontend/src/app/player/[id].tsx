@@ -1,4 +1,4 @@
-import { Redirect, Stack, router, useLocalSearchParams, useIsFocused } from "expo-router";
+import { Redirect, Stack, useLocalSearchParams, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -14,14 +14,11 @@ import { usePlayerSequence } from "@/hooks/use-player-sequence";
 import { usePlayerViewport } from "@/hooks/use-player-viewport";
 import type { PlayerContentProps, PlayerSequenceHandle } from "@/interfaces";
 import { containerHref } from "@/utils/media";
+import { goBackOr } from "@/utils/navigation";
 import { parsePlayerParams } from "@/utils/player";
 
 function goBack() {
-  if (router.canGoBack()) {
-    router.back();
-    return;
-  }
-  router.replace("/");
+  goBackOr("/");
 }
 
 function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {

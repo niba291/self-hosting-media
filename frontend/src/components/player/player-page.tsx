@@ -2,7 +2,7 @@ import { Text, View } from "react-native";
 import { Image } from "expo-image";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import { MediaPlayer } from "@/components/player/media-player";
-import { PlayerStatusScreen } from "@/components/player/player-status-screen";
+import { PlayerUnavailableScreen } from "@/components/player/player-status-screens";
 import { SequenceNavButtons } from "@/components/player/sequence-nav-buttons";
 import { TEXTS } from "@/config/texts";
 import { useWatchStateEditor } from "@/hooks/use-watch-state";
@@ -56,13 +56,7 @@ function ActivePlayerPage({
   );
 
   if (!item.available) {
-    return (
-      <PlayerStatusScreen
-        title={TEXTS.common.unavailable}
-        description={TEXTS.common.unavailableFor(item.title)}
-        onClose={onClose}
-      />
-    );
+    return <PlayerUnavailableScreen title={item.title} onClose={onClose} />;
   }
 
   return (

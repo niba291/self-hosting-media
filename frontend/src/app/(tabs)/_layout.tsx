@@ -1,29 +1,18 @@
 import { TopTabs } from "expo-router/js-top-tabs";
 import { BlurTargetView, BlurView } from "expo-blur";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Appearance, Keyboard, Platform, Pressable, Text, View } from "react-native";
+import { Keyboard, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { TEXTS } from "@/config/texts";
-import { COLORS } from "@/config/theme";
+import { COLORS, SURFACE } from "@/config/theme";
 import { TabSwipeContext } from "@/context/tab-swipe";
 import { Icon } from "@/components/ui/icon";
+import { useSystemDark } from "@/hooks/use-system-dark";
 import type { FloatingTabBarProps, TabIconProps } from "@/interfaces";
 
 function TabIcon({ name, color }: TabIconProps) {
   return <Icon name={name} size={24} color={color} />;
-}
-
-
-function useSystemDark() {
-  const [isDark, setIsDark] = useState(() => Platform.OS !== "web" && Appearance.getColorScheme() === "dark");
-  useEffect(() => {
-    const apply = (scheme: string | null | undefined) => setIsDark(scheme === "dark");
-    apply(Appearance.getColorScheme());
-    const subscription = Appearance.addChangeListener(({ colorScheme: scheme }) => apply(scheme));
-    return () => subscription.remove();
-  }, []);
-  return isDark;
 }
 
 function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTargetRef }: FloatingTabBarProps) {
@@ -52,8 +41,9 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTarget
     transform: [{ translateY: translateY.value }],
   }));
 
-  const activeColor = isDark ? "#60a5fa" : "#2563eb";
-  const inactiveColor = isDark ? "#a3a3a3" : COLORS.muted;
+  const surface = SURFACE[isDark ? "dark" : "light"];
+  const activeColor = surface.active;
+  const inactiveColor = surface.muted;
 
   return (
     <Animated.View
@@ -124,6 +114,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTarget
 
 export default function TabsLayout() {
   const isDark = useSystemDark();
+  const background = SURFACE[isDark ? "dark" : "light"].background;
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
   const [shortsScrubbing, setShortsScrubbing] = useState(false);
   const tabSwipeValue = useMemo(() => ({ setShortsScrubbing }), []);
@@ -137,7 +128,7 @@ export default function TabsLayout() {
       screenOptions={({ route }) => ({
         swipeEnabled: !(route.name === "shorts" && shortsScrubbing),
         sceneStyle: {
-          backgroundColor: isDark ? "#0a0a0a" : "#fafafa",
+          backgroundColor: background,
         },
       })}
     >

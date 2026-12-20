@@ -120,6 +120,7 @@ export default function FavoritesScreen() {
             }}
             onClearFilters={clearFilters}
             layout={layout}
+            errorTitle={TEXTS.favorites.loadErrorTitle}
             emptyTitle={
               isCollectionsTab
                 ? TEXTS.favorites.emptyCollectionsTitle
