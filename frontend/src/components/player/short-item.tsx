@@ -424,7 +424,10 @@ function ShortPlayer({
                 progressPct={progressPct}
                 color={COLORS.accent}
                 accessibilityLabel={TEXTS.shorts.seekBarA11y}
-                accessibilityText={`${formatClock(positionSecs, "—")} de ${formatClock(durationSecs, "—")}`}
+                accessibilityText={TEXTS.common.timeOfTotal(
+                  formatClock(positionSecs, "—"),
+                  formatClock(durationSecs, "—"),
+                )}
                 onScrubStart={handleScrubStart}
                 onScrubMove={handleScrubMove}
                 onScrubEnd={handleScrubEnd}

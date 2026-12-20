@@ -3,10 +3,6 @@ import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import type { View } from "react-native";
 import type { IconName } from "./ui";
 
-export interface MediaDetailContentProps {
-  numericId: number | null;
-}
-
 export interface PlayerContentProps {
   numericId: number | null;
   source?: string;

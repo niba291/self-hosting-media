@@ -70,6 +70,10 @@ export function containerHref(id: number): Href {
   return { pathname: "/media/[id]", params: { id: String(id) } };
 }
 
+export function libraryDetailHref(id: number): Href {
+  return { pathname: "/library/[id]", params: { id: String(id) } } as Href;
+}
+
 export function mediaHref(
   item: Pick<MediaSummary, "id" | "isContainer">,
   context?: PlayerContext,

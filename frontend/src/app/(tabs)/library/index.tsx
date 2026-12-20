@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { useRouter } from "expo-router";
 import { ActivityIndicator, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MediaBrowseHeader } from "@/components/media/media-browse-header";
@@ -12,6 +13,7 @@ import { useLibraryList, useMediaList } from "@/hooks/use-media";
 import { useSortOrder } from "@/hooks/use-sort-order";
 import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { LibraryFilters, MediaSummary } from "@/interfaces";
+import { libraryDetailHref } from "@/utils/media";
 
 const GRID_GAP = 12;
 const GRID_PADDING = 16;
@@ -35,6 +37,7 @@ export default function LibraryScreen() {
     clearFilters,
     openMedia,
   } = useMediaBrowse();
+  const router = useRouter();
   const { order, toggleOrder } = useSortOrder("desc");
 
   const filters = useMemo<LibraryFilters>(
@@ -64,9 +67,20 @@ export default function LibraryScreen() {
 
   const handleRefresh = () => Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
 
+  const openItem = useCallback(
+    (item: MediaSummary) => {
+      if (item.isContainer) {
+        router.push(libraryDetailHref(item.id));
+        return;
+      }
+      openMedia(item);
+    },
+    [openMedia, router],
+  );
+
   const renderItem = useCallback(
-    (item: MediaSummary) => <SeriesCard item={item} width={layout.cardWidth} onPress={openMedia} />,
-    [layout.cardWidth, openMedia],
+    (item: MediaSummary) => <SeriesCard item={item} width={layout.cardWidth} onPress={openItem} />,
+    [layout.cardWidth, openItem],
   );
 
   const header = (

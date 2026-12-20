@@ -1,5 +1,7 @@
 import type { WatchStatus } from "@/interfaces";
 
+const UNAVAILABLE_DESCRIPTION = "Este contenido ya no está disponible en el servidor.";
+
 export const TEXTS = {
   tabs: {
     home: "Inicio",
@@ -16,6 +18,8 @@ export const TEXTS = {
     backendUnavailable: "Revisá que el backend esté disponible e intentá de nuevo.",
     unexpectedError: "Ocurrió un error inesperado.",
     unavailable: "No disponible",
+    unavailableFor: (title: string) => `${title}. ${UNAVAILABLE_DESCRIPTION}`,
+    timeOfTotal: (current: string, total: string) => `${current} de ${total}`,
     tagsLabel: "Etiquetas",
     percentSeen: (pct: number) => `${Math.round(pct)}% visto`,
   },
@@ -126,7 +130,7 @@ export const TEXTS = {
     seasonsCount: (count: number) => `${count} ${count === 1 ? "temporada" : "temporadas"}`,
     continueWatching: "Continuar viendo",
     watch: "Ver",
-    unavailableDescription: "Este contenido ya no está disponible en el servidor.",
+    unavailableDescription: UNAVAILABLE_DESCRIPTION,
     synopsisLabel: "Sinopsis",
     noDescription: "Sin descripción.",
     markSeen: "Marcar visto",
@@ -164,6 +168,7 @@ export const TEXTS = {
     fullscreen: "Pantalla completa",
     nextVideo: "Siguiente",
     previousVideo: "Anterior",
+    seekSeconds: (seconds: number) => `${seconds} s`,
   },
   api: {
     httpError: (status: number) => `Error ${status} al contactar la API.`,

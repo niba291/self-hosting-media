@@ -48,7 +48,7 @@ export function PlayerUnavailableScreen({ title, onClose }: PlayerUnavailableScr
   return (
     <PlayerStatusScreen
       title={TEXTS.common.unavailable}
-      description={`${title}. ${TEXTS.detail.unavailableDescription}`}
+      description={TEXTS.common.unavailableFor(title)}
       onClose={onClose}
     />
   );

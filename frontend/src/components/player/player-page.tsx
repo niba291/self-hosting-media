@@ -59,7 +59,7 @@ function ActivePlayerPage({
     return (
       <PlayerStatusScreen
         title={TEXTS.common.unavailable}
-        description={`${item.title}. ${TEXTS.detail.unavailableDescription}`}
+        description={TEXTS.common.unavailableFor(item.title)}
         onClose={onClose}
       />
     );

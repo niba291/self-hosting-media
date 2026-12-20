@@ -1,3 +1,4 @@
+import type { Href } from "expo-router";
 import { router } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { useCallback, useMemo, useState } from "react";
@@ -7,7 +8,7 @@ import type { DetailContentTab, MediaSummary, WatchStatePatch } from "@/interfac
 import { useLibraryDetail } from "@/hooks/use-media";
 import { useSortOrder } from "@/hooks/use-sort-order";
 import { usePatchWatchState } from "@/hooks/use-watch-state";
-import { mediaHref } from "@/utils/media";
+import { containerHref as mediaContainerHref, mediaHref } from "@/utils/media";
 import {
   chunkItems,
   filterEpisodesByTitle,
@@ -20,7 +21,10 @@ import {
   splitEpisodes,
 } from "@/utils/media-detail";
 
-export function useMediaDetailContent(numericId: number | null) {
+export function useMediaDetailContent(
+  numericId: number | null,
+  containerHref: (id: number) => Href = mediaContainerHref,
+) {
   const detailQuery = useLibraryDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
   const { width: windowWidth } = useWindowDimensions();
@@ -75,13 +79,19 @@ export function useMediaDetailContent(numericId: number | null) {
     router.replace("/");
   }, []);
 
-  const openItem = useCallback((item: MediaSummary) => {
-    router.push(mediaHref(item));
-  }, []);
+  const openItem = useCallback(
+    (item: MediaSummary) => {
+      router.push(item.isContainer ? containerHref(item.id) : mediaHref(item));
+    },
+    [containerHref],
+  );
 
-  const openContainer = useCallback((id: number) => {
-    router.push(mediaHref({ id, isContainer: true }));
-  }, []);
+  const openContainer = useCallback(
+    (id: number) => {
+      router.push(containerHref(id));
+    },
+    [containerHref],
+  );
 
   const handlePatch = useCallback(
     (action: string, body: WatchStatePatch) => {

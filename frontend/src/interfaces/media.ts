@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
+import type { Href } from "expo-router";
 import type { StyleProp, ViewStyle } from "react-native";
 import type {
   ContinueWatchingItem,
@@ -54,6 +55,13 @@ export interface MediaBrowseHeaderProps {
 export interface DetailStateShellProps {
   onBack: () => void;
   children: ReactNode;
+}
+
+export interface MediaDetailScreenProps {
+  numericId: number | null;
+  contentPaddingBottom?: number;
+  onBack?: () => void;
+  containerHref?: (id: number) => Href;
 }
 
 export interface DetailErrorStateProps {

@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { FadeGradient } from "@/components/media/artwork";
 import { Icon } from "@/components/ui/icon";
 import { COLORS } from "@/config/theme";
+import { TEXTS } from "@/config/texts";
 import type {
   MediaProgressBarProps,
   PlayerBottomScrimProps,
@@ -57,7 +58,7 @@ export function SeekFeedback({ side }: SeekFeedbackProps) {
           color={COLORS.white}
         />
       </View>
-      <Text className="text-xs font-semibold text-white">{SEEK_SECONDS} s</Text>
+      <Text className="text-xs font-semibold text-white">{TEXTS.player.seekSeconds(SEEK_SECONDS)}</Text>
     </View>
   );
 }

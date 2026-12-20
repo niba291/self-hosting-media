@@ -528,7 +528,10 @@ export function MediaPlayer({
               progressPct={playedPct}
               color={COLORS.accent}
               accessibilityLabel={TEXTS.player.seekBar}
-              accessibilityText={`${formatClock(currentTime, "0:00")} de ${formatClock(durationSecs, "0:00")}`}
+              accessibilityText={TEXTS.common.timeOfTotal(
+                formatClock(currentTime, "0:00"),
+                formatClock(durationSecs, "0:00"),
+              )}
               onScrubStart={handleScrubStart}
               onScrubMove={seekToFraction}
               onScrubEnd={handleScrubEnd}
