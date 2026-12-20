@@ -1,11 +1,15 @@
 import { useCallback, useMemo } from "react";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Text } from "react-native";
+import { useColorScheme } from "nativewind";
+import { ActivityIndicator, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MediaBrowseHeader } from "@/components/media/media-browse-header";
+import { DetailBanner } from "@/components/media/detail-banner";
 import { MediaGrid } from "@/components/media/media-grid";
 import { MediaGridEmpty } from "@/components/media/media-grid-empty";
+import { SearchSortBar } from "@/components/media/search-sort-bar";
 import { SeriesCard } from "@/components/media/series-card";
+import { TagChips } from "@/components/media/tag-chips";
+import { Badge } from "@/components/ui/badge";
 import { TEXTS } from "@/config/texts";
 import { COLORS } from "@/config/theme";
 import { useGridLayout } from "@/hooks/use-grid-layout";
@@ -13,7 +17,7 @@ import { useLibraryList, useMediaList } from "@/hooks/use-media";
 import { useSortOrder } from "@/hooks/use-sort-order";
 import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { LibraryFilters, MediaSummary } from "@/interfaces";
-import { libraryDetailHref } from "@/utils/media";
+import { bannerUri, libraryDetailHref, posterUri } from "@/utils/media";
 
 const GRID_GAP = 12;
 const GRID_PADDING = 16;
@@ -38,6 +42,8 @@ export default function LibraryScreen() {
     openMedia,
   } = useMediaBrowse();
   const router = useRouter();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
   const { order, toggleOrder } = useSortOrder("desc");
 
   const filters = useMemo<LibraryFilters>(
@@ -64,6 +70,8 @@ export default function LibraryScreen() {
   const mediaQuery = tag !== undefined || hasQuery ? flatQuery : libraryQuery;
 
   const totalLabel = TEXTS.library.titlesCount(mediaQuery.total);
+  const featured = mediaQuery.items[0];
+  const isRefreshing = mediaQuery.isFetching && !mediaQuery.isFetchingNextPage;
 
   const handleRefresh = () => Promise.all([mediaQuery.refetch(), tagsQuery.refetch()]);
 
@@ -84,31 +92,46 @@ export default function LibraryScreen() {
   );
 
   const header = (
-    <MediaBrowseHeader
-      title={TEXTS.library.title}
-      titleAccessory={
-        mediaQuery.total > 0 ? (
-          <Text className="text-xs text-neutral-500 dark:text-neutral-400">{totalLabel}</Text>
-        ) : null
-      }
-      titleRight={
-        mediaQuery.isFetching && !mediaQuery.isFetchingNextPage ? (
-          <ActivityIndicator size="small" color={COLORS.accent} />
-        ) : null
-      }
-      sort={{ order, onToggleOrder: toggleOrder }}
-      searchPlaceholder={TEXTS.library.searchPlaceholder}
-      searchText={searchText}
-      onChangeSearchText={setSearchText}
-      tags={tagsQuery.items}
-      selectedTag={tag}
-      onSelectTag={setTag}
-      padded={false}
-    />
+    <View>
+      <View style={{ marginHorizontal: -GRID_PADDING }}>
+        <DetailBanner
+          key={featured?.id ?? "empty"}
+          bannerUri={featured ? bannerUri(featured) : null}
+          fallbackUri={featured ? posterUri(featured) : null}
+          title={TEXTS.library.title}
+          fadeColor={isDark ? "#0a0a0a" : "#fafafa"}
+        />
+      </View>
+
+      <View className="gap-2 pt-3">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">
+            {TEXTS.library.title}
+          </Text>
+          {isRefreshing ? <ActivityIndicator size="small" color={COLORS.accent} /> : null}
+        </View>
+        {mediaQuery.total > 0 ? (
+          <View className="flex-row flex-wrap gap-1.5">
+            <Badge label={totalLabel} />
+          </View>
+        ) : null}
+      </View>
+
+      <View className="gap-3 pt-4">
+        <SearchSortBar
+          placeholder={TEXTS.library.searchPlaceholder}
+          search={searchText}
+          onChangeSearch={setSearchText}
+          order={order}
+          onToggleOrder={toggleOrder}
+        />
+        <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
+      </View>
+    </View>
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
+    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["bottom"]}>
       <MediaGrid
         items={mediaQuery.items}
         layout={layout}
