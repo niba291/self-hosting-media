@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { FadeGradient } from "@/components/media/artwork";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-import { COLORS, TEXT_SHADOW } from "@/config/theme";
+import { useTheme } from "@/hooks/use-theme";
 import type { PlayerTopBarProps } from "@/interfaces";
 
 export function PlayerTopBar({
@@ -18,6 +18,8 @@ export function PlayerTopBar({
   onRotatePress,
   onFullscreenPress,
 }: PlayerTopBarProps) {
+  const { white, textShadow } = useTheme();
+
   return (
     <>
       <View
@@ -42,11 +44,11 @@ export function PlayerTopBar({
             onPress={onClose}
             className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
           >
-            <Icon name="arrow-left" size={26} color={COLORS.white} />
+            <Icon name="arrow-left" size={26} color={white} />
           </Pressable>
         ) : null}
         {title ? (
-          <Text numberOfLines={1} className="flex-1 text-base font-medium text-white" style={TEXT_SHADOW}>
+          <Text numberOfLines={1} className="flex-1 text-base font-medium text-white" style={textShadow}>
             {title}
           </Text>
         ) : (
@@ -59,7 +61,7 @@ export function PlayerTopBar({
             onPress={onFullscreenPress}
             className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
           >
-            <Icon name="fullscreen" size={26} color={COLORS.white} />
+            <Icon name="fullscreen" size={26} color={white} />
           </Pressable>
         ) : (
           <Pressable
@@ -70,7 +72,7 @@ export function PlayerTopBar({
             onPress={onRotatePress}
             className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
           >
-            <Icon name="screen-rotation" size={26} color={COLORS.white} />
+            <Icon name="screen-rotation" size={26} color={white} />
           </Pressable>
         )}
       </View>

@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { FadeGradient } from "@/components/media/artwork";
 import { Icon } from "@/components/ui/icon";
-import { COLORS } from "@/config/theme";
 import { TEXTS } from "@/config/texts";
+import { useTheme } from "@/hooks/use-theme";
 import type {
   MediaProgressBarProps,
   PlayerBottomScrimProps,
@@ -22,6 +22,8 @@ export function PlayerBottomScrim({ width, height }: PlayerBottomScrimProps) {
 export const SEEK_SECONDS = 10;
 
 export function PlayerCenterButton({ isPlaying, accessibilityLabel, onPress }: PlayerCenterButtonProps) {
+  const { white } = useTheme();
+
   return (
     <View
       pointerEvents="box-none"
@@ -34,7 +36,7 @@ export function PlayerCenterButton({ isPlaying, accessibilityLabel, onPress }: P
         className="h-20 w-20 items-center justify-center rounded-full bg-black/45 active:bg-black/65"
       >
         <View style={isPlaying ? undefined : { marginLeft: 3 }}>
-          <Icon name={isPlaying ? "pause" : "play"} size={42} color={COLORS.white} />
+          <Icon name={isPlaying ? "pause" : "play"} size={42} color={white} />
         </View>
       </Pressable>
     </View>
@@ -43,6 +45,8 @@ export function PlayerCenterButton({ isPlaying, accessibilityLabel, onPress }: P
 
 
 export function SeekFeedback({ side }: SeekFeedbackProps) {
+  const { white } = useTheme();
+
   return (
     <View
       pointerEvents="none"
@@ -55,7 +59,7 @@ export function SeekFeedback({ side }: SeekFeedbackProps) {
         <Icon
           name={side === "left" ? "rotate-ccw" : "rotate-cw"}
           size={30}
-          color={COLORS.white}
+          color={white}
         />
       </View>
       <Text className="text-xs font-semibold text-white">{TEXTS.player.seekSeconds(SEEK_SECONDS)}</Text>

@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { Platform, Text, View } from "react-native";
+import { useTheme } from "@/hooks/use-theme";
 import type { ArtworkImageProps, FadeGradientProps, FadePreset } from "@/interfaces";
 import { initialOf } from "@/utils/media";
 
@@ -72,44 +73,58 @@ const PRESETS: Record<FadePreset, { start: string; opacity: number }> = {
   },
 };
 
-function withAlpha(color: string, alpha: number): string {
+function parseChannels(color: string): [number, number, number] | null {
   const hex = color.trim();
-  if (hex.startsWith("#")) {
-    let r: number;
-    let g: number;
-    let b: number;
-    if (hex.length === 4) {
-      r = parseInt(hex[1] + hex[1], 16);
-      g = parseInt(hex[2] + hex[2], 16);
-      b = parseInt(hex[3] + hex[3], 16);
-    } else if (hex.length === 7) {
-      r = parseInt(hex.slice(1, 3), 16);
-      g = parseInt(hex.slice(3, 5), 16);
-      b = parseInt(hex.slice(5, 7), 16);
-    } else {
-      return `rgba(0, 0, 0, ${alpha})`;
-    }
-    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
-      return `rgba(0, 0, 0, ${alpha})`;
-    }
-    return `rgba(${r}, ${g}, ${b}, ${Math.min(1, Math.max(0, alpha))})`;
+  if (!hex.startsWith("#")) {
+    return null;
   }
-  return `rgba(0, 0, 0, ${alpha})`;
+  let r: number;
+  let g: number;
+  let b: number;
+  if (hex.length === 4) {
+    r = parseInt(hex[1] + hex[1], 16);
+    g = parseInt(hex[2] + hex[2], 16);
+    b = parseInt(hex[3] + hex[3], 16);
+  } else if (hex.length === 7) {
+    r = parseInt(hex.slice(1, 3), 16);
+    g = parseInt(hex.slice(3, 5), 16);
+    b = parseInt(hex.slice(5, 7), 16);
+  } else {
+    return null;
+  }
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+    return null;
+  }
+  return [r, g, b];
+}
+
+function withAlpha(color: string, alpha: number, fallback: string): string {
+  const channels = parseChannels(color) ?? parseChannels(fallback);
+  if (!channels) {
+    return fallback;
+  }
+  const [r, g, b] = channels;
+  return `rgba(${r}, ${g}, ${b}, ${Math.min(1, Math.max(0, alpha))})`;
 }
 
 export function FadeGradient({
   preset = "poster",
   start,
   opacity,
-  color = "#000000",
+  color,
   direction = "down",
   width,
   height,
 }: FadeGradientProps) {
+  const { black } = useTheme();
+  const baseColor = color ?? black;
   const presetValues = PRESETS[preset];
   const startOffset = Math.min(0.999, Math.max(0, Number(start ?? presetValues.start) || 0));
   const endOpacity = opacity ?? presetValues.opacity;
-  const colors = [withAlpha(color, 0), withAlpha(color, endOpacity)] as const;
+  const colors = [
+    withAlpha(baseColor, 0, black),
+    withAlpha(baseColor, endOpacity, black),
+  ] as const;
   const locations = [startOffset, 1] as const;
   const startPoint = direction === "up" ? { x: 0.5, y: 1 } : { x: 0.5, y: 0 };
   const endPoint = direction === "up" ? { x: 0.5, y: 0 } : { x: 0.5, y: 1 };

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, View } from "react-native";
-import { COLORS } from "@/config/theme";
+import { useTheme } from "@/hooks/use-theme";
 import type { MediaGridProps, MediaSummary } from "@/interfaces";
 
 const keyExtractor = (item: MediaSummary) => String(item.id);
@@ -16,6 +16,7 @@ export function MediaGrid({
   fetchNextPage,
   onRefresh,
 }: MediaGridProps) {
+  const { accent } = useTheme();
   const { columns, gap, paddingHorizontal } = layout;
   const [refreshing, setRefreshing] = useState(false);
 
@@ -41,7 +42,7 @@ export function MediaGrid({
 
   const footerComponent = isFetchingNextPage ? (
     <View className="items-center py-4">
-      <ActivityIndicator color={COLORS.accent} />
+      <ActivityIndicator color={accent} />
     </View>
   ) : undefined;
 
@@ -70,8 +71,8 @@ export function MediaGrid({
           onRefresh={() => {
             void handleRefresh();
           }}
-          tintColor={COLORS.accent}
-          colors={[COLORS.accent]}
+          tintColor={accent}
+          colors={[accent]}
         />
       }
     />

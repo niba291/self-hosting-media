@@ -3,27 +3,55 @@
 @tailwind utilities;
 
 :root {
-  --background: 0 0% 100%;
-  --foreground: 0 0% 3.9%;
-  --primary: 221.2 83.2% 53.3%;
-  --primary-foreground: 0 0% 98%;
-  --input: 0 0% 89.8%;
-  --ring: 221.2 83.2% 53.3%;
-  --border: 0 0% 89.8%;
-  --muted-foreground: 0 0% 45.1%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 0 0% 98%;
+  --background: #fafafa;
+  --foreground: #0a0a0a;
+  --primary: #2563eb;
+  --primary-foreground: #fafafa;
+  --input: #e5e5e5;
+  --ring: #2563eb;
+  --border: #e5e5e5;
+  --muted: #737373;
+  --muted-foreground: #737373;
+  --muted-icon: #a3a3a3;
+  --icon: #171717;
+  --accent: #3b82f6;
+  --active: #2563eb;
+  --destructive: #ef4444;
+  --destructive-foreground: #fafafa;
+  --white: #ffffff;
+  --black: #000000;
+  --media-disabled: #ffffff59;
+  --text-shadow-color: #00000099;
+  --short-text-shadow-color: #000000a6;
+  --tab-border: #00000014;
+  --watched: #2563eb;
+  --watched-overlay: #60a5fa;
+  --favorite: #dc2626;
+  --favorite-overlay: #f87171;
+  --dropped: #d97706;
+  --dropped-overlay: #fbbf24;
 }
 
-.dark {
-  --background: 0 0% 3.9%;
-  --foreground: 0 0% 98%;
-  --primary: 221.2 83.2% 53.3%;
-  --primary-foreground: 0 0% 98%;
-  --input: 0 0% 14.9%;
-  --ring: 221.2 83.2% 53.3%;
-  --border: 0 0% 14.9%;
-  --muted-foreground: 0 0% 63.9%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 0 0% 98%;
+.dark:root {
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+  --primary: #2563eb;
+  --primary-foreground: #fafafa;
+  --input: #262626;
+  --ring: #2563eb;
+  --border: #262626;
+  --muted-foreground: #a3a3a3;
+  --active: #60a5fa;
+  --destructive: #991b1b;
+  --destructive-foreground: #fafafa;
+  --tab-border: #ffffff24;
+}
+
+.theme-vars {
+  --theme-vars: var(--background) var(--foreground) var(--primary) var(--primary-foreground)
+    var(--input) var(--ring) var(--border) var(--muted) var(--muted-foreground) var(--muted-icon)
+    var(--icon) var(--accent) var(--active) var(--destructive) var(--destructive-foreground)
+    var(--white) var(--black) var(--media-disabled) var(--text-shadow-color)
+    var(--short-text-shadow-color) var(--tab-border) var(--watched) var(--watched-overlay)
+    var(--favorite) var(--favorite-overlay) var(--dropped) var(--dropped-overlay);
 }

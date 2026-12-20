@@ -5,6 +5,7 @@ import { MediaPlayer } from "@/components/player/media-player";
 import { PlayerUnavailableScreen } from "@/components/player/player-status-screens";
 import { SequenceNavButtons } from "@/components/player/sequence-nav-buttons";
 import { TEXTS } from "@/config/texts";
+import { useTheme } from "@/hooks/use-theme";
 import { useWatchStateEditor } from "@/hooks/use-watch-state";
 import type { PlayerPageProps } from "@/interfaces";
 import { absoluteMediaUrl } from "@/api";
@@ -49,6 +50,7 @@ function ActivePlayerPage({
   onScrubChange,
   onRotate,
 }: PlayerPageProps) {
+  const { textShadow } = useTheme();
   const { status, favorite, pendingAction, isPending, isError, handlePatch } = useWatchStateEditor(item);
   const watchState = buildWatchState(item, status, favorite);
   const metaParts = [item.year !== null ? formatYear(item.year) : null].filter(
@@ -77,14 +79,7 @@ function ActivePlayerPage({
         overlay={
           <View className="gap-2">
             {metaParts.length > 0 ? (
-              <Text
-                className="text-xs font-medium text-white/85"
-                style={{
-                  textShadowColor: "rgba(0,0,0,0.6)",
-                  textShadowOffset: { width: 0, height: 1 },
-                  textShadowRadius: 4,
-                }}
-              >
+              <Text className="text-xs font-medium text-white/85" style={textShadow}>
                 {metaParts.join(" · ")}
               </Text>
             ) : null}

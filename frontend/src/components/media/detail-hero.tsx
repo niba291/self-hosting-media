@@ -3,7 +3,6 @@ import { DetailBanner } from "@/components/media/detail-banner";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
 import { Icon } from "@/components/ui/icon";
 import { useTheme } from "@/hooks/use-theme";
-import { COLORS } from "@/config/theme";
 import type { DetailHeroProps } from "@/interfaces";
 
 export function DetailHero({
@@ -20,7 +19,7 @@ export function DetailHero({
   onPatch,
   onPlay,
 }: DetailHeroProps) {
-  const { background } = useTheme();
+  const { background, white } = useTheme();
 
   return (
     <View style={{ marginHorizontal: -16, marginTop: -16, position: "relative" }}>
@@ -49,7 +48,7 @@ export function DetailHero({
             className="size-18 items-center justify-center rounded-full bg-blue-600/85 backdrop-blur-sm shadow-lg shadow-black/30 active:opacity-80"
             style={{ paddingLeft: 2 }}
           >
-            <Icon name="play" size={64} color={COLORS.white} />
+            <Icon name="play" size={64} color={white} />
           </Pressable>
         </View>
       ) : null}

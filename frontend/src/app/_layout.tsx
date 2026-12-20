@@ -6,6 +6,7 @@ import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 
 import { AppPreferencesProvider } from "@/context/app-preferences";
+import { AppThemeProvider } from "@/context/app-theme";
 import { useImportEvents } from "@/hooks/use-import-events";
 import { colorScheme } from "nativewind";
 import { useEffect, useState } from "react";
@@ -57,11 +58,13 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppPreferencesProvider>
-        <ImportEventsWatcher />
-        <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false }} />
-      </AppPreferencesProvider>
+      <AppThemeProvider>
+        <AppPreferencesProvider>
+          <ImportEventsWatcher />
+          <StatusBar style="auto" />
+          <Stack screenOptions={{ headerShown: false }} />
+        </AppPreferencesProvider>
+      </AppThemeProvider>
     </QueryClientProvider>
   );
 }

@@ -9,7 +9,6 @@ import { TagChips } from "@/components/media/tag-chips";
 import { Badge } from "@/components/ui/badge";
 import { LIBRARY_GRID } from "@/config/grid";
 import { TEXTS } from "@/config/texts";
-import { COLORS } from "@/config/theme";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useLibraryList, useMediaList } from "@/hooks/use-media";
 import { useSortOrder } from "@/hooks/use-sort-order";
@@ -33,7 +32,7 @@ export default function LibraryScreen() {
     openMedia,
   } = useMediaBrowse();
   const router = useRouter();
-  const { background } = useTheme();
+  const { background, accent } = useTheme();
   const { order, toggleOrder } = useSortOrder("desc");
 
   const filters = useMemo<LibraryFilters>(
@@ -98,7 +97,7 @@ export default function LibraryScreen() {
           <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">
             {TEXTS.library.title}
           </Text>
-          {isRefreshing ? <ActivityIndicator size="small" color={COLORS.accent} /> : null}
+          {isRefreshing ? <ActivityIndicator size="small" color={accent} /> : null}
         </View>
         {mediaQuery.total > 0 ? (
           <View className="flex-row flex-wrap gap-1.5">

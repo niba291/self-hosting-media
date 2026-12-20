@@ -5,7 +5,7 @@ import { ShortPosterBackground } from "@/components/player/short-poster";
 import { OverlayBadge } from "@/components/ui/overlay-badge";
 import { UnavailableOverlay } from "@/components/ui/unavailable-overlay";
 import { TEXTS } from "@/config/texts";
-import { SHORT_TEXT_SHADOW } from "@/config/theme";
+import { useTheme } from "@/hooks/use-theme";
 import type { ShortItemProps } from "@/interfaces";
 import { buildShortBadges } from "@/utils/shorts";
 
@@ -23,6 +23,7 @@ export const ShortItem = memo(function ShortItem({
   canGoNext,
   sequenceLength,
 }: ShortItemProps) {
+  const { shortTextShadow } = useTheme();
   const showPlayer = isActive && item.available;
   const badges = buildShortBadges(item, item.watchStatus);
   const handleEnded = useCallback(
@@ -49,7 +50,7 @@ export const ShortItem = memo(function ShortItem({
         <>
           <ShortPosterBackground item={item} />
           <View pointerEvents="none" className="absolute bottom-0 left-0 right-0 px-4 pb-7">
-            <Text numberOfLines={2} className="text-lg font-bold text-white" style={SHORT_TEXT_SHADOW}>
+            <Text numberOfLines={2} className="text-lg font-bold text-white" style={shortTextShadow}>
               {item.title}
             </Text>
             <View className="mt-2 flex-row flex-wrap gap-1.5">

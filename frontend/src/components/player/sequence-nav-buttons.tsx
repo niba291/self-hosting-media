@@ -1,7 +1,7 @@
 import { Pressable, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
-import { COLORS } from "@/config/theme";
+import { useTheme } from "@/hooks/use-theme";
 import type { SequenceNavButtonsProps } from "@/interfaces";
 
 export function SequenceNavButtons({
@@ -10,6 +10,8 @@ export function SequenceNavButtons({
   onPrev,
   onNext,
 }: SequenceNavButtonsProps) {
+  const { white, mediaDisabled } = useTheme();
+
   return (
     <View className="flex-row items-center gap-2">
       <Pressable
@@ -22,7 +24,7 @@ export function SequenceNavButtons({
         <Icon
           name="chevron-left"
           size={22}
-          color={canGoPrev ? COLORS.white : "rgba(255,255,255,0.35)"}
+          color={canGoPrev ? white : mediaDisabled}
         />
       </Pressable>
       <Pressable
@@ -35,7 +37,7 @@ export function SequenceNavButtons({
         <Icon
           name="chevron-right"
           size={22}
-          color={canGoNext ? COLORS.white : "rgba(255,255,255,0.35)"}
+          color={canGoNext ? white : mediaDisabled}
         />
       </Pressable>
     </View>

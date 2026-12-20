@@ -5,10 +5,9 @@ import { Keyboard, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { TEXTS } from "@/config/texts";
-import { COLORS, SURFACE } from "@/config/theme";
 import { TabSwipeContext } from "@/context/tab-swipe";
 import { Icon } from "@/components/ui/icon";
-import { useSystemDark } from "@/hooks/use-system-dark";
+import { useTheme } from "@/hooks/use-theme";
 import type { FloatingTabBarProps, TabIconProps } from "@/interfaces";
 
 function TabIcon({ name, color }: TabIconProps) {
@@ -17,7 +16,7 @@ function TabIcon({ name, color }: TabIconProps) {
 
 function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTargetRef }: FloatingTabBarProps) {
   const insets = useSafeAreaInsets();
-  const isDark = useSystemDark();
+  const { isDark, active: activeColor, muted: inactiveColor, tabBorder, black } = useTheme();
   const translateY = useSharedValue(0);
 
   useEffect(() => {
@@ -41,10 +40,6 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTarget
     transform: [{ translateY: translateY.value }],
   }));
 
-  const surface = SURFACE[isDark ? "dark" : "light"];
-  const activeColor = surface.active;
-  const inactiveColor = surface.muted;
-
   return (
     <Animated.View
       style={[
@@ -56,8 +51,8 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTarget
           height: 60,
           borderRadius: 30,
           borderWidth: 1,
-          borderColor: isDark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)",
-          shadowColor: "#000000",
+          borderColor: tabBorder,
+          shadowColor: black,
           shadowOpacity: 0.12,
           shadowRadius: 12,
           shadowOffset: { width: 0, height: 4 },
@@ -113,8 +108,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, blurTarget
 }
 
 export default function TabsLayout() {
-  const isDark = useSystemDark();
-  const background = SURFACE[isDark ? "dark" : "light"].background;
+  const { background, mutedIcon } = useTheme();
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
   const [shortsScrubbing, setShortsScrubbing] = useState(false);
   const tabSwipeValue = useMemo(() => ({ setShortsScrubbing }), []);
@@ -137,7 +131,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.home,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="movie" color={typeof color === "string" ? color : COLORS.muted} />
+            <TabIcon name="movie" color={typeof color === "string" ? color : mutedIcon} />
           ),
         }}
       />
@@ -146,7 +140,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.favorites,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="heart-outline" color={typeof color === "string" ? color : COLORS.muted} />
+            <TabIcon name="heart-outline" color={typeof color === "string" ? color : mutedIcon} />
           ),
         }}
       />
@@ -155,7 +149,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.library,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="library" color={typeof color === "string" ? color : COLORS.muted} />
+            <TabIcon name="library" color={typeof color === "string" ? color : mutedIcon} />
           ),
         }}
       />
@@ -164,7 +158,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.shorts,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="shorts" color={typeof color === "string" ? color : COLORS.muted} />
+            <TabIcon name="shorts" color={typeof color === "string" ? color : mutedIcon} />
           ),
         }}
       />
@@ -173,7 +167,7 @@ export default function TabsLayout() {
         options={{
           title: TEXTS.tabs.settings,
           tabBarIcon: ({ color }) => (
-            <TabIcon name="settings" color={typeof color === "string" ? color : COLORS.muted} />
+            <TabIcon name="settings" color={typeof color === "string" ? color : mutedIcon} />
           ),
         }}
       />

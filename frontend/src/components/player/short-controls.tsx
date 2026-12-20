@@ -8,7 +8,7 @@ import {
 import { SequenceNavButtons } from "@/components/player/sequence-nav-buttons";
 import { OverlayBadge } from "@/components/ui/overlay-badge";
 import { TEXTS } from "@/config/texts";
-import { COLORS, SHORT_TEXT_SHADOW } from "@/config/theme";
+import { useTheme } from "@/hooks/use-theme";
 import type { ShortControlsProps } from "@/interfaces";
 import { formatClock } from "@/utils/format";
 
@@ -39,6 +39,8 @@ export function ShortControls({
   onScrubEnd,
   onSeekBy,
 }: ShortControlsProps) {
+  const { accent, shortTextShadow } = useTheme();
+
   return (
     <View pointerEvents="box-none" className="absolute bottom-0 left-0 right-0 top-0">
       <PlayerCenterButton
@@ -52,7 +54,7 @@ export function ShortControls({
         className="absolute bottom-0 left-0 right-0 px-4"
         style={{ paddingBottom: 6 }}
       >
-        <Text numberOfLines={2} className="text-base font-bold text-white" style={SHORT_TEXT_SHADOW}>
+        <Text numberOfLines={2} className="text-base font-bold text-white" style={shortTextShadow}>
           {item.title}
         </Text>
         <View className="mt-1.5 flex-row flex-wrap gap-1.5">
@@ -85,7 +87,7 @@ export function ShortControls({
         <View className="mt-1">
           <MediaProgressBar
             progressPct={progressPct}
-            color={COLORS.accent}
+            color={accent}
             accessibilityLabel={TEXTS.shorts.seekBarA11y}
             accessibilityText={TEXTS.common.timeOfTotal(
               formatClock(positionSecs, "—"),
@@ -98,7 +100,7 @@ export function ShortControls({
           />
         </View>
         <View className="flex-row items-center">
-          <Text className="text-xs font-medium text-white" style={SHORT_TEXT_SHADOW}>
+          <Text className="text-xs font-medium text-white" style={shortTextShadow}>
             {formatClock(positionSecs, "—")} / {formatClock(durationSecs, "—")}
           </Text>
         </View>

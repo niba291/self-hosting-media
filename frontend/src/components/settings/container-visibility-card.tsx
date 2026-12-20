@@ -9,10 +9,12 @@ import { Switch } from "@/components/ui/switch";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { useLibraryContainers } from "@/hooks/use-media";
+import { useTheme } from "@/hooks/use-theme";
 import { buildContainerRows } from "@/utils/containers";
 import { errorMessage } from "@/utils/errors";
 
 export function ContainerVisibilityCard() {
+  const { chevron } = useTheme();
   const { excludedContainerIds, setContainerVisible } = useAppPreferences();
   const containersQuery = useLibraryContainers();
   const [open, setOpen] = useState(false);
@@ -32,7 +34,7 @@ export function ContainerVisibilityCard() {
       >
         <SectionTitle className="flex-1">{TEXTS.settings.containersSection}</SectionTitle>
         <View style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}>
-          <Icon name="chevron-right" size={20} color="#a3a3a3" />
+          <Icon name="chevron-right" size={20} color={chevron} />
         </View>
       </Pressable>
       {open ? (

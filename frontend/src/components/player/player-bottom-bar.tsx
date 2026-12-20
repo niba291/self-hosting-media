@@ -1,7 +1,7 @@
 import { Text, View } from "react-native";
 import { MediaProgressBar, PlayerBottomScrim } from "@/components/player/player-controls";
-import { COLORS, TEXT_SHADOW } from "@/config/theme";
 import { TEXTS } from "@/config/texts";
+import { useTheme } from "@/hooks/use-theme";
 import type { PlayerBottomBarProps } from "@/interfaces";
 import { formatClock } from "@/utils/format";
 
@@ -22,6 +22,8 @@ export function PlayerBottomBar({
   onScrubEnd,
   onSeekBy,
 }: PlayerBottomBarProps) {
+  const { accent, textShadow } = useTheme();
+
   return (
     <>
       <PlayerBottomScrim width={width} height={scrimHeight} />
@@ -37,7 +39,7 @@ export function PlayerBottomBar({
         ) : null}
         <MediaProgressBar
           progressPct={progressPct}
-          color={COLORS.accent}
+          color={accent}
           accessibilityLabel={accessibilityLabel}
           accessibilityText={TEXTS.common.timeOfTotal(
             formatClock(currentTime, "0:00"),
@@ -49,7 +51,7 @@ export function PlayerBottomBar({
           onSeekBy={onSeekBy}
         />
         <View className="mt-0.5 flex-row items-center">
-          <Text className="text-xs font-medium text-white" style={TEXT_SHADOW}>
+          <Text className="text-xs font-medium text-white" style={textShadow}>
             {formatClock(currentTime, "0:00")} / {formatClock(durationSecs, "0:00")}
           </Text>
         </View>

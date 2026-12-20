@@ -4,11 +4,13 @@ import { ArtworkImage } from "@/components/media/artwork";
 import { Icon } from "@/components/ui/icon";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { TEXTS } from "@/config/texts";
+import { useTheme } from "@/hooks/use-theme";
 import type { EpisodeRowProps } from "@/interfaces";
 import { formatDuration } from "@/utils/format";
 import { clampProgress, episodeLabel, posterUri } from "@/utils/media";
 
 export const EpisodeRow = memo(function EpisodeRow({ episode, onPress }: EpisodeRowProps) {
+  const { chevron } = useTheme();
   const progress = clampProgress(episode.progressPct);
   const numberLabel = episodeLabel(episode);
 
@@ -60,7 +62,7 @@ export const EpisodeRow = memo(function EpisodeRow({ episode, onPress }: Episode
           />
         ) : null}
       </View>
-      <Icon name="chevron-right" size={20} color="#a3a3a3" />
+      <Icon name="chevron-right" size={20} color={chevron} />
     </Pressable>
   );
 });
