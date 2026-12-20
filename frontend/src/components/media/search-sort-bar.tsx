@@ -35,7 +35,7 @@ export function SearchSortBar({
         onPress={onToggleOrder}
         className="h-10 w-10 items-center justify-center rounded-md border border-neutral-300 bg-white active:opacity-80 dark:border-neutral-700 dark:bg-neutral-900"
       >
-        <Icon name="sort" size={20} color={iconColor} />
+        <Icon name={order === "asc" ? "arrow-up" : "arrow-down"} size={20} color={iconColor} />
       </Pressable>
     </View>
   );
