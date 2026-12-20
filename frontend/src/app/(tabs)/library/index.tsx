@@ -1,14 +1,13 @@
 import { useCallback, useMemo } from "react";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { DetailBanner } from "@/components/media/detail-banner";
-import { MediaGrid } from "@/components/media/media-grid";
-import { MediaGridEmpty } from "@/components/media/media-grid-empty";
+import { MediaQueryGrid } from "@/components/media/media-query-grid";
 import { SearchSortBar } from "@/components/media/search-sort-bar";
 import { SeriesCard } from "@/components/media/series-card";
 import { TagChips } from "@/components/media/tag-chips";
 import { Badge } from "@/components/ui/badge";
+import { LIBRARY_GRID } from "@/config/grid";
 import { TEXTS } from "@/config/texts";
 import { COLORS } from "@/config/theme";
 import { useGridLayout } from "@/hooks/use-grid-layout";
@@ -19,16 +18,8 @@ import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { LibraryFilters, MediaSummary } from "@/interfaces";
 import { bannerUri, libraryDetailHref, posterUri } from "@/utils/media";
 
-const GRID_GAP = 12;
-const GRID_PADDING = 16;
-const columnsForWidth = (width: number) => (width < 768 ? 2 : 3);
-
 export default function LibraryScreen() {
-  const { layout } = useGridLayout({
-    gap: GRID_GAP,
-    padding: GRID_PADDING,
-    columnsForWidth,
-  });
+  const { layout } = useGridLayout(LIBRARY_GRID);
   const {
     tag,
     setTag,
@@ -92,7 +83,7 @@ export default function LibraryScreen() {
 
   const header = (
     <View>
-      <View style={{ marginHorizontal: -GRID_PADDING }}>
+      <View style={{ marginHorizontal: -LIBRARY_GRID.padding }}>
         <DetailBanner
           key={featured?.id ?? "empty"}
           bannerUri={featured ? bannerUri(featured) : null}
@@ -130,32 +121,17 @@ export default function LibraryScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["bottom"]}>
-      <MediaGrid
-        items={mediaQuery.items}
-        layout={layout}
-        renderItem={renderItem}
-        header={header}
-        empty={
-          <MediaGridEmpty
-            isLoading={mediaQuery.isLoading}
-            isError={mediaQuery.isError}
-            error={mediaQuery.error}
-            hasActiveFilters={hasActiveFilters}
-            onRetry={() => {
-              void mediaQuery.refetch();
-            }}
-            onClearFilters={clearFilters}
-            layout={layout}
-            emptyTitle={TEXTS.library.emptyTitle}
-            emptyDescription={TEXTS.library.emptyDescription}
-          />
-        }
-        hasNextPage={mediaQuery.hasNextPage}
-        isFetchingNextPage={mediaQuery.isFetchingNextPage}
-        fetchNextPage={mediaQuery.fetchNextPage}
-        onRefresh={handleRefresh}
-      />
-    </SafeAreaView>
+    <MediaQueryGrid
+      query={mediaQuery}
+      layout={layout}
+      renderItem={renderItem}
+      header={header}
+      emptyTitle={TEXTS.library.emptyTitle}
+      emptyDescription={TEXTS.library.emptyDescription}
+      hasActiveFilters={hasActiveFilters}
+      onClearFilters={clearFilters}
+      onRefresh={handleRefresh}
+      edges={["bottom"]}
+    />
   );
 }

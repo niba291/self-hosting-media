@@ -1,11 +1,10 @@
 import { useCallback } from "react";
 import { useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { ContinueWatchingRow } from "@/components/media/continue-watching-row";
 import { MediaBrowseHeader } from "@/components/media/media-browse-header";
-import { MediaGrid } from "@/components/media/media-grid";
-import { MediaGridEmpty } from "@/components/media/media-grid-empty";
+import { MediaQueryGrid } from "@/components/media/media-query-grid";
 import { PosterCard } from "@/components/media/poster-card";
+import { POSTER_GRID } from "@/config/grid";
 import { TEXTS } from "@/config/texts";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useContinueWatching, useMediaList } from "@/hooks/use-media";
@@ -13,16 +12,8 @@ import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { MediaSummary } from "@/interfaces";
 import { playerHref } from "@/utils/media";
 
-const GRID_GAP = 0;
-const GRID_PADDING = 0;
-const columnsForWidth = (width: number) => (width < 500 ? 2 : width < 800 ? 3 : 5);
-
 export default function HomeScreen() {
-  const { layout } = useGridLayout({
-    gap: GRID_GAP,
-    padding: GRID_PADDING,
-    columnsForWidth,
-  });
+  const { layout } = useGridLayout(POSTER_GRID);
   const router = useRouter();
   const {
     tag,
@@ -77,34 +68,18 @@ export default function HomeScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
-      <MediaGrid
-        items={mediaQuery.items}
-        layout={layout}
-        renderItem={renderItem}
-        header={header}
-        empty={
-          <MediaGridEmpty
-            className="mx-4"
-            isLoading={mediaQuery.isLoading}
-            isError={mediaQuery.isError}
-            error={mediaQuery.error}
-            hasActiveFilters={hasActiveFilters}
-            onRetry={() => {
-              void mediaQuery.refetch();
-            }}
-            onClearFilters={clearFilters}
-            layout={layout}
-            errorTitle={TEXTS.home.loadErrorTitle}
-            emptyTitle={TEXTS.library.emptyTitle}
-            emptyDescription={TEXTS.library.emptyDescription}
-          />
-        }
-        hasNextPage={mediaQuery.hasNextPage}
-        isFetchingNextPage={mediaQuery.isFetchingNextPage}
-        fetchNextPage={mediaQuery.fetchNextPage}
-        onRefresh={handleRefresh}
-      />
-    </SafeAreaView>
+    <MediaQueryGrid
+      query={mediaQuery}
+      layout={layout}
+      renderItem={renderItem}
+      header={header}
+      emptyClassName="mx-4"
+      errorTitle={TEXTS.home.loadErrorTitle}
+      emptyTitle={TEXTS.library.emptyTitle}
+      emptyDescription={TEXTS.library.emptyDescription}
+      hasActiveFilters={hasActiveFilters}
+      onClearFilters={clearFilters}
+      onRefresh={handleRefresh}
+    />
   );
 }

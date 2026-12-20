@@ -1,26 +1,17 @@
 import { useCallback, useState } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { MediaBrowseHeader } from "@/components/media/media-browse-header";
-import { MediaGrid } from "@/components/media/media-grid";
-import { MediaGridEmpty } from "@/components/media/media-grid-empty";
+import { MediaQueryGrid } from "@/components/media/media-query-grid";
 import { PosterCard } from "@/components/media/poster-card";
 import { Tabs } from "@/components/ui/tabs";
+import { POSTER_GRID } from "@/config/grid";
 import { TEXTS } from "@/config/texts";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useMediaList } from "@/hooks/use-media";
 import { useMediaBrowse } from "@/hooks/use-media-browse";
 import type { MediaSummary } from "@/interfaces";
 
-const GRID_GAP = 0;
-const GRID_PADDING = 0;
-const columnsForWidth = (width: number) => (width < 500 ? 2 : width < 800 ? 3 : 5);
-
 export default function FavoritesScreen() {
-  const { layout } = useGridLayout({
-    gap: GRID_GAP,
-    padding: GRID_PADDING,
-    columnsForWidth,
-  });
+  const { layout } = useGridLayout(POSTER_GRID);
   const [tab, setTab] = useState<"videos" | "containers">("videos");
   const isCollectionsTab = tab === "containers";
   const {
@@ -101,43 +92,25 @@ export default function FavoritesScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
-      <MediaGrid
-        key={tab}
-        items={mediaQuery.items}
-        layout={layout}
-        renderItem={renderItem}
-        header={header}
-        empty={
-          <MediaGridEmpty
-            className="mx-4"
-            isLoading={mediaQuery.isLoading}
-            isError={mediaQuery.isError}
-            error={mediaQuery.error}
-            hasActiveFilters={hasActiveFilters}
-            onRetry={() => {
-              void mediaQuery.refetch();
-            }}
-            onClearFilters={clearFilters}
-            layout={layout}
-            errorTitle={TEXTS.favorites.loadErrorTitle}
-            emptyTitle={
-              isCollectionsTab
-                ? TEXTS.favorites.emptyCollectionsTitle
-                : TEXTS.favorites.emptyTitle
-            }
-            emptyDescription={
-              isCollectionsTab
-                ? TEXTS.favorites.emptyCollectionsDescription
-                : TEXTS.favorites.emptyDescription
-            }
-          />
-        }
-        hasNextPage={mediaQuery.hasNextPage}
-        isFetchingNextPage={mediaQuery.isFetchingNextPage}
-        fetchNextPage={mediaQuery.fetchNextPage}
-        onRefresh={handleRefresh}
-      />
-    </SafeAreaView>
+    <MediaQueryGrid
+      query={mediaQuery}
+      layout={layout}
+      renderItem={renderItem}
+      header={header}
+      gridKey={tab}
+      emptyClassName="mx-4"
+      errorTitle={TEXTS.favorites.loadErrorTitle}
+      emptyTitle={
+        isCollectionsTab ? TEXTS.favorites.emptyCollectionsTitle : TEXTS.favorites.emptyTitle
+      }
+      emptyDescription={
+        isCollectionsTab
+          ? TEXTS.favorites.emptyCollectionsDescription
+          : TEXTS.favorites.emptyDescription
+      }
+      hasActiveFilters={hasActiveFilters}
+      onClearFilters={clearFilters}
+      onRefresh={handleRefresh}
+    />
   );
 }

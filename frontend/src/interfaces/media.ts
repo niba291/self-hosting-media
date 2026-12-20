@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import type { Href } from "expo-router";
 import type { StyleProp, ViewStyle } from "react-native";
+import type { Edge } from "react-native-safe-area-context";
 import type {
   ContinueWatchingItem,
   MediaDetail,
@@ -181,6 +182,33 @@ export interface MediaGridProps {
   isFetchingNextPage: boolean;
   fetchNextPage: () => unknown;
   onRefresh: () => Promise<unknown>;
+}
+
+export interface MediaQuerySummary {
+  items: MediaSummary[];
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+  hasNextPage: boolean | undefined;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => unknown;
+  refetch: () => unknown;
+}
+
+export interface MediaQueryGridProps {
+  query: MediaQuerySummary;
+  layout: MediaGridLayout;
+  renderItem: (item: MediaSummary) => ReactElement;
+  header?: ReactElement | null;
+  errorTitle?: string;
+  emptyTitle: string;
+  emptyDescription: string;
+  emptyClassName?: string;
+  gridKey?: string;
+  hasActiveFilters: boolean;
+  onClearFilters: () => void;
+  onRefresh: () => Promise<unknown>;
+  edges?: Edge[];
 }
 
 export interface PosterCardProps {
