@@ -16,3 +16,15 @@ export const SURFACE = {
     active: "#60a5fa",
   },
 } as const;
+
+export const TEXT_SHADOW = {
+  textShadowColor: "rgba(0,0,0,0.6)",
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 4,
+} as const;
+
+export const SHORT_TEXT_SHADOW = {
+  textShadowColor: "rgba(0, 0, 0, 0.65)",
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 4,
+} as const;

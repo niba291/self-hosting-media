@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { MediaSummary, WatchState } from "./api";
+import type { MediaSummary, WatchState, WatchStatePatch, WatchStatus } from "./api";
 
 export interface ShortItemProps {
   item: MediaSummary;
@@ -105,6 +105,83 @@ export interface PlayerCenterButtonProps {
   isPlaying: boolean;
   accessibilityLabel: string;
   onPress: () => void;
+}
+
+export interface PlayerPosterOverlayProps {
+  id: number;
+  title?: string;
+  showLoading: boolean;
+}
+
+export interface PlayerErrorOverlayProps {
+  playerError: string;
+  isRetrying: boolean;
+  onRetry: () => void;
+  onClose?: () => void;
+}
+
+export interface PlayerTopBarProps {
+  title?: string;
+  isLandscape: boolean;
+  isDesktop: boolean;
+  topInset: number;
+  leftInset: number;
+  rightInset: number;
+  scrimHeight: number;
+  playerWidth: number;
+  onClose?: () => void;
+  onRotatePress: () => void;
+  onFullscreenPress: () => void;
+}
+
+export interface PlayerBottomBarProps {
+  overlay?: ReactNode;
+  width: number;
+  scrimHeight: number;
+  paddingBottom: number;
+  paddingLeft: number;
+  paddingRight: number;
+  progressPct: number;
+  currentTime: number;
+  durationSecs: number;
+  accessibilityLabel: string;
+  onShowControls: () => void;
+  onScrubStart: (fraction: number) => void;
+  onScrubMove: (fraction: number) => void;
+  onScrubEnd: () => void;
+  onSeekBy: (deltaSecs: number) => void;
+}
+
+export interface ShortPosterBackgroundProps {
+  item: MediaSummary;
+}
+
+export interface ShortControlsProps {
+  item: MediaSummary;
+  badges: string[];
+  isPlaying: boolean;
+  status: WatchStatus;
+  favorite: boolean;
+  pendingAction: string | null;
+  isPending: boolean;
+  isError: boolean;
+  progressPct: number;
+  positionSecs: number;
+  durationSecs: number;
+  scrimWidth: number;
+  scrimHeight: number;
+  sequenceLength?: number;
+  canGoPrev?: boolean;
+  canGoNext?: boolean;
+  onTogglePlayback: () => void;
+  onPatch: (action: string, body: WatchStatePatch) => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  onShowControls: () => void;
+  onScrubStart: (fraction: number) => void;
+  onScrubMove: (fraction: number) => void;
+  onScrubEnd: () => void;
+  onSeekBy: (deltaSecs: number) => void;
 }
 
 export interface SeekFeedbackProps {

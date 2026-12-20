@@ -1,0 +1,79 @@
+import { Pressable, Text, View } from "react-native";
+import { FadeGradient } from "@/components/media/artwork";
+import { Icon } from "@/components/ui/icon";
+import { TEXTS } from "@/config/texts";
+import { COLORS, TEXT_SHADOW } from "@/config/theme";
+import type { PlayerTopBarProps } from "@/interfaces";
+
+export function PlayerTopBar({
+  title,
+  isLandscape,
+  isDesktop,
+  topInset,
+  leftInset,
+  rightInset,
+  scrimHeight,
+  playerWidth,
+  onClose,
+  onRotatePress,
+  onFullscreenPress,
+}: PlayerTopBarProps) {
+  return (
+    <>
+      <View
+        pointerEvents="none"
+        className="absolute left-0 right-0 top-0"
+        style={{ height: scrimHeight }}
+      >
+        <FadeGradient direction="up" start="0" opacity={0.6} width={playerWidth} height={scrimHeight} />
+      </View>
+      <View
+        className="absolute left-0 right-0 top-0 flex-row items-center gap-1"
+        style={{
+          paddingTop: topInset + 4,
+          paddingLeft: Math.max(4, leftInset),
+          paddingRight: Math.max(16, rightInset),
+        }}
+      >
+        {onClose ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={TEXTS.player.exitFullscreen}
+            onPress={onClose}
+            className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
+          >
+            <Icon name="arrow-left" size={26} color={COLORS.white} />
+          </Pressable>
+        ) : null}
+        {title ? (
+          <Text numberOfLines={1} className="flex-1 text-base font-medium text-white" style={TEXT_SHADOW}>
+            {title}
+          </Text>
+        ) : (
+          <View className="flex-1" />
+        )}
+        {isDesktop ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={TEXTS.player.fullscreen}
+            onPress={onFullscreenPress}
+            className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
+          >
+            <Icon name="fullscreen" size={26} color={COLORS.white} />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              isLandscape ? TEXTS.player.rotateToPortrait : TEXTS.player.rotateToLandscape
+            }
+            onPress={onRotatePress}
+            className="h-12 w-12 items-center justify-center rounded-full active:bg-white/15"
+          >
+            <Icon name="screen-rotation" size={26} color={COLORS.white} />
+          </Pressable>
+        )}
+      </View>
+    </>
+  );
+}

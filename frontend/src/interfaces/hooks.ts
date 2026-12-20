@@ -1,3 +1,4 @@
+import type { VideoPlayer, VideoPlayerStatus } from "expo-video";
 import type { RefObject } from "react";
 import type {
   FlatList,
@@ -11,6 +12,7 @@ import type {
   PaginatedMedia,
   SortOrder,
   Tag,
+  WatchState,
   WatchStatePatch,
   WatchStatus,
 } from "./api";
@@ -192,6 +194,40 @@ export interface UseTapControlsResult {
 export interface UseScrubChangeResult {
   isScrubbingRef: { current: boolean };
   setScrubbing: (scrubbing: boolean) => void;
+}
+
+export interface UseMediaPlayerOptions {
+  id: number;
+  watchState: WatchState;
+  knownDurationSecs?: number | null;
+  autoPlay?: boolean;
+  muted?: boolean;
+  playerWidth: number;
+  onEnded?: () => boolean;
+  onScrubChange?: (scrubbing: boolean) => void;
+}
+
+export interface UseMediaPlayerResult {
+  player: VideoPlayer;
+  playerStatus: VideoPlayerStatus;
+  playerError: string | null;
+  firstFrameRendered: boolean;
+  handleFirstFrameRendered: () => void;
+  isRetrying: boolean;
+  isPlaying: boolean;
+  currentTime: number;
+  durationSecs: number;
+  controlsVisible: boolean;
+  seekFeedback: SeekFeedbackState | null;
+  showControls: () => void;
+  togglePlayback: () => void;
+  seekBy: (seconds: number, side: SeekSide) => void;
+  handleSeek: (side: SeekSide) => void;
+  handleSurfacePress: (event: GestureResponderEvent) => void;
+  seekToFraction: (fraction: number) => void;
+  handleScrubStart: (fraction: number) => void;
+  handleScrubEnd: () => void;
+  handleRetry: () => Promise<void>;
 }
 
 export interface PlayerSequenceParams {

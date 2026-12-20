@@ -8,7 +8,10 @@ module.exports = defineConfig([
     ignores: ['dist/*'],
   },
   {
-    files: ['src/components/player/media-player.tsx', 'src/components/player/short-item.tsx'],
+    files: [
+      'src/components/player/short-player.tsx',
+      'src/hooks/use-media-player.ts',
+    ],
     rules: {
       'react-hooks/immutability': 'off',
     },
