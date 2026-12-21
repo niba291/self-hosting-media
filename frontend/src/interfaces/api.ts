@@ -1,5 +1,5 @@
 export type WatchStatus = "none" | "watching" | "watched" | "dropped";
-export type MediaSort = "title" | "added" | "year" | "lastWatched";
+export type MediaSort = "title" | "added" | "year" | "lastWatched" | "favorited";
 export type SortOrder = "asc" | "desc";
 
 export interface Tag {

@@ -14,7 +14,14 @@ export function usePlayerSequence({ numericId, source, tag, q }: PlayerSequenceP
   const isSourceActive = isFavoritesSource || isHomeSource || isContinueSource;
 
   const favoritesQuery = useMediaList(
-    { tag, q, favorite: true, includeContainers: false },
+    {
+      tag,
+      q,
+      favorite: true,
+      includeContainers: false,
+      sort: "favorited",
+      order: "desc",
+    },
     isFavoritesSource,
   );
   const homeQuery = useMediaList({ tag, q, includeContainers: false }, isHomeSource);

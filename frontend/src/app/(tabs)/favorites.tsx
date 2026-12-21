@@ -38,6 +38,8 @@ export default function FavoritesScreen() {
       q: hasQuery ? debouncedQuery : undefined,
       favorite: true,
       includeContainers: false,
+      sort: "favorited",
+      order: "desc",
     },
     !isCollectionsTab,
   );
@@ -47,6 +49,8 @@ export default function FavoritesScreen() {
       q: hasQuery ? debouncedQuery : undefined,
       favorite: true,
       onlyContainers: true,
+      sort: "favorited",
+      order: "desc",
     },
     isCollectionsTab,
   );
