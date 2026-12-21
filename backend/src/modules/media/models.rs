@@ -41,6 +41,14 @@ pub struct TagsResponse {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MediaMetadataBody {
+    pub id: i64,
+    pub description: Option<String>,
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LibraryContainerItem {
     pub id: i64,
     pub title: String,

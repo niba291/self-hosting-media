@@ -115,6 +115,103 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
 }
 
 #[tokio::test]
+async fn reimport_preserves_manual_description_and_tags() {
+    let env = TestEnv::new().await;
+    create_sample_media(&env);
+    let (status, body) = env.post("/api/import").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let clip_id = env.media_id("folders/overwatch/kiriko/clip-01.mp4").await;
+    let collection_id = env.media_id("folders/overwatch/kiriko").await;
+
+    let (status, body) = env
+        .request(
+            Method::PATCH,
+            &format!("/api/media/{clip_id}"),
+            Some(json!({
+                "description": "Nota manual del clip",
+                "tags": ["manual-clip", "kiriko"]
+            })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["tags"],
+        json!(["folders", "kiriko", "manual-clip", "overwatch"])
+    );
+
+    let (status, body) = env
+        .request(
+            Method::PATCH,
+            &format!("/api/library/{collection_id}"),
+            Some(json!({
+                "description": "Sinopsis manual de la colección",
+                "tags": ["clasico"]
+            })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let (status, body) = env.post("/api/import").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["updated"], 13);
+
+    let clip_description: Option<String> =
+        sqlx::query_scalar("SELECT description FROM media WHERE id = ?")
+            .bind(clip_id)
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+    assert_eq!(clip_description.as_deref(), Some("Nota manual del clip"));
+    assert_eq!(
+        env.tags_of(clip_id).await,
+        vec![
+            "folders".to_string(),
+            "kiriko".to_string(),
+            "manual-clip".to_string(),
+            "overwatch".to_string()
+        ]
+    );
+    let clip_sources: Vec<(String, String)> = sqlx::query_as(
+        "SELECT t.name, mt.source FROM media_tags mt JOIN tags t ON t.id = mt.tag_id \
+         WHERE mt.media_id = ? ORDER BY t.name",
+    )
+    .bind(clip_id)
+    .fetch_all(&env.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        clip_sources,
+        vec![
+            ("folders".to_string(), "scan".to_string()),
+            ("kiriko".to_string(), "manual".to_string()),
+            ("manual-clip".to_string(), "manual".to_string()),
+            ("overwatch".to_string(), "scan".to_string())
+        ]
+    );
+
+    let collection_description: Option<String> =
+        sqlx::query_scalar("SELECT description FROM media WHERE id = ?")
+            .bind(collection_id)
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        collection_description.as_deref(),
+        Some("Sinopsis manual de la colección")
+    );
+    assert_eq!(
+        env.tags_of(collection_id).await,
+        vec![
+            "clasico".to_string(),
+            "folders".to_string(),
+            "kiriko".to_string(),
+            "overwatch".to_string()
+        ]
+    );
+}
+
+#[tokio::test]
 async fn second_import_preserves_ids_created_at_and_watch_state() {
     let env = TestEnv::new().await;
     create_sample_media(&env);
@@ -375,11 +472,11 @@ async fn import_status_and_removed_endpoints() {
         .request(
             Method::PATCH,
             &format!("/api/media/{movie_id}"),
-            Some(json!({ "title": "Changed" })),
+            Some(json!({ "description": "Changed synopsis" })),
         )
         .await;
-    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
-    assert_eq!(body["error"], "method_not_allowed");
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["description"], "Changed synopsis");
 
     let (status, body) = env
         .request(Method::DELETE, &format!("/api/media/{movie_id}"), None)
@@ -390,4 +487,5 @@ async fn import_status_and_removed_endpoints() {
     let (status, body) = env.get(&format!("/api/media/{movie_id}")).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["title"], "Dune 2021");
+    assert_eq!(body["description"], "Changed synopsis");
 }

@@ -1,18 +1,19 @@
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use sqlx::QueryBuilder;
+use serde_json::Value;
+use sqlx::{QueryBuilder, Sqlite, Transaction};
 
 use crate::core::error::AppError;
 use crate::state::AppState;
 
 use super::models::{
-    LibraryContainerItem, LibraryContainersResponse, MediaDetail, MediaListResponse, MediaSummary,
-    SeasonSummary, TagItem, TagsResponse,
+    LibraryContainerItem, LibraryContainersResponse, MediaDetail, MediaListResponse,
+    MediaMetadataBody, MediaSummary, SeasonSummary, TagItem, TagsResponse,
 };
 use super::query;
 use super::shared::{
-    apply_exclude_container_ids, expand_excluded_container_ids, parse_excluded_container_ids,
-    parse_id,
+    apply_exclude_container_ids, bad_request, expand_excluded_container_ids, not_found,
+    parse_excluded_container_ids, parse_id,
 };
 use super::store;
 
@@ -125,6 +126,137 @@ pub async fn library_detail(
 ) -> Result<Json<MediaDetail>, AppError> {
     let id = parse_id(&raw_id)?;
     Ok(Json(store::load_media_detail(state.pool(), id).await?))
+}
+
+struct MetadataPatch {
+    description: Option<Option<String>>,
+    tags: Vec<String>,
+}
+
+fn parse_metadata_patch(
+    object: &serde_json::Map<String, Value>,
+) -> Result<MetadataPatch, AppError> {
+    if let Some(key) = object
+        .keys()
+        .find(|key| !matches!(key.as_str(), "description" | "tags"))
+    {
+        return Err(bad_request(format!("unsupported field: {key}")));
+    }
+
+    let description = match object.get("description") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(Value::String(value)) => {
+            let trimmed = value.trim();
+            Some((!trimmed.is_empty()).then(|| trimmed.to_string()))
+        }
+        Some(_) => {
+            return Err(bad_request("description must be a string or null"));
+        }
+    };
+
+    let tags = match object.get("tags") {
+        None => Vec::new(),
+        Some(Value::Array(items)) => parse_tags(items)?,
+        Some(_) => return Err(bad_request("tags must be an array of strings")),
+    };
+
+    Ok(MetadataPatch { description, tags })
+}
+
+fn parse_tags(items: &[Value]) -> Result<Vec<String>, AppError> {
+    let mut tags = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for item in items {
+        let Value::String(raw) = item else {
+            return Err(bad_request("tags must be an array of strings"));
+        };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Err(bad_request("tags must not contain empty strings"));
+        }
+        let normalized = trimmed.split_whitespace().collect::<Vec<_>>().join(" ");
+        if seen.insert(normalized.to_lowercase()) {
+            tags.push(normalized);
+        }
+    }
+    Ok(tags)
+}
+
+async fn ensure_tag_id(
+    transaction: &mut Transaction<'_, Sqlite>,
+    name: &str,
+) -> Result<i64, sqlx::Error> {
+    if let Some(id) =
+        sqlx::query_scalar::<_, i64>("SELECT id FROM tags WHERE name = ? COLLATE NOCASE LIMIT 1")
+            .bind(name)
+            .fetch_optional(&mut **transaction)
+            .await?
+    {
+        return Ok(id);
+    }
+    let result = sqlx::query("INSERT INTO tags (name) VALUES (?)")
+        .bind(name)
+        .execute(&mut **transaction)
+        .await?;
+    Ok(result.last_insert_rowid())
+}
+
+pub async fn patch_metadata(
+    State(state): State<AppState>,
+    Path(raw_id): Path<String>,
+    Json(body): Json<Value>,
+) -> Result<Json<MediaMetadataBody>, AppError> {
+    let id = parse_id(&raw_id)?;
+    let object = body
+        .as_object()
+        .ok_or_else(|| bad_request("body must be a JSON object"))?;
+    let patch = parse_metadata_patch(object)?;
+    let pool = state.pool();
+    let mut transaction = pool.begin().await?;
+
+    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM media WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *transaction)
+        .await?;
+    if exists.is_none() {
+        return Err(not_found(id));
+    }
+
+    if let Some(description) = &patch.description {
+        sqlx::query("UPDATE media SET description = ? WHERE id = ?")
+            .bind(description)
+            .bind(id)
+            .execute(&mut *transaction)
+            .await?;
+    }
+
+    for tag in &patch.tags {
+        let tag_id = ensure_tag_id(&mut transaction, tag).await?;
+        sqlx::query(
+            "INSERT INTO media_tags (media_id, tag_id, source) VALUES (?, ?, 'manual') \
+             ON CONFLICT(media_id, tag_id) DO UPDATE SET source = 'manual'",
+        )
+        .bind(id)
+        .bind(tag_id)
+        .execute(&mut *transaction)
+        .await?;
+    }
+
+    transaction.commit().await?;
+
+    let description =
+        sqlx::query_scalar::<_, Option<String>>("SELECT description FROM media WHERE id = ?")
+            .bind(id)
+            .fetch_one(pool)
+            .await?;
+    let tags = super::shared::load_tags(pool, id).await?;
+
+    Ok(Json(MediaMetadataBody {
+        id,
+        description,
+        tags,
+    }))
 }
 
 pub async fn library_seasons(

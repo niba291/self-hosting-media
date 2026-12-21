@@ -84,6 +84,10 @@ impl TestApp {
     async fn get(&self, uri: &str) -> (StatusCode, Value) {
         self.request(Method::GET, uri, None).await
     }
+
+    async fn patch(&self, uri: &str, body: Value) -> (StatusCode, Value) {
+        self.request(Method::PATCH, uri, Some(body)).await
+    }
 }
 
 fn temp_base() -> PathBuf {
@@ -301,4 +305,5 @@ fn sorted_ids(value: &Value) -> Vec<i64> {
 mod containers;
 mod detail;
 mod list;
+mod metadata;
 mod tags;

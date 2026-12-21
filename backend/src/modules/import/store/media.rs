@@ -45,7 +45,7 @@ async fn upsert_item(
     let item = &prepared_item.item;
     if let Some(existing_id) = existing_id {
         sqlx::query(
-            "UPDATE media SET title = ?, description = NULL, rating_url = NULL, \
+            "UPDATE media SET title = ?, rating_url = NULL, \
              thumbnail_path = NULL, banner_path = NULL, duration_secs = ?, size_bytes = ?, \
              mtime = ?, year = NULL, episode_number = NULL, season_number = NULL, \
              parent_id = ?, is_container = ?, available = ?, updated_at = datetime('now') \
@@ -155,7 +155,7 @@ async fn replace_tags(
     media_id: i64,
     tags: &[String],
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM media_tags WHERE media_id = ?")
+    sqlx::query("DELETE FROM media_tags WHERE media_id = ? AND source = 'scan'")
         .bind(media_id)
         .execute(&mut **transaction)
         .await?;
@@ -174,11 +174,13 @@ async fn replace_tags(
                 .bind(name)
                 .fetch_one(&mut **transaction)
                 .await?;
-        sqlx::query("INSERT OR IGNORE INTO media_tags (media_id, tag_id) VALUES (?, ?)")
-            .bind(media_id)
-            .bind(tag_id)
-            .execute(&mut **transaction)
-            .await?;
+        sqlx::query(
+            "INSERT OR IGNORE INTO media_tags (media_id, tag_id, source) VALUES (?, ?, 'scan')",
+        )
+        .bind(media_id)
+        .bind(tag_id)
+        .execute(&mut **transaction)
+        .await?;
     }
 
     Ok(())
