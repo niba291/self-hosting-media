@@ -22,6 +22,7 @@ import {
   resolvePlayTarget,
   sortEpisodes,
   splitEpisodes,
+  visibleCollectionTags,
 } from "@/utils/media-detail";
 
 export function useMediaDetailContent(
@@ -52,6 +53,10 @@ export function useMediaDetailContent(
   );
   const allGroups = useMemo(() => splitEpisodes(activeEpisodes), [activeEpisodes]);
   const availableTags = useMemo(() => collectEpisodeTags(activeEpisodes), [activeEpisodes]);
+  const tags = useMemo(
+    () => (detail ? visibleCollectionTags(availableTags, detail.title) : []),
+    [availableTags, detail],
+  );
   const taggedEpisodes = useMemo(
     () => filterEpisodesByTag(activeEpisodes, selectedTag),
     [activeEpisodes, selectedTag],
@@ -130,7 +135,7 @@ export function useMediaDetailContent(
     setSelectedSeason: handleSelectSeason,
     selectedTag,
     setSelectedTag,
-    tags: availableTags,
+    tags,
     contentSearch,
     setContentSearch,
     detailOrder,

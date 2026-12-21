@@ -79,6 +79,21 @@ export function collectEpisodeTags(episodes: MediaSummary[]): Tag[] {
     .map(([name, count], index) => ({ id: index + 1, name, count }));
 }
 
+function normalizeTagName(value: string): string {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function isCollectionNameTag(tag: string, collectionTitle: string): boolean {
+  return normalizeTagName(tag) === normalizeTagName(collectionTitle);
+}
+
+export function visibleCollectionTags<T extends { name: string }>(
+  tags: T[],
+  collectionTitle: string,
+): T[] {
+  return tags.filter((tag) => !isCollectionNameTag(tag.name, collectionTitle));
+}
+
 export function sortEpisodes(episodes: MediaSummary[], order: SortOrder): MediaSummary[] {
   if (order === "asc") {
     return episodes;

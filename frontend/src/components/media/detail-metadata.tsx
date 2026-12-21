@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { TEXTS } from "@/config/texts";
 import type { DetailMetadataProps } from "@/interfaces";
 import { formatYear } from "@/utils/format";
+import { isCollectionNameTag } from "@/utils/media-detail";
 
 function episodesLabel(detail: DetailMetadataProps["detail"]): string {
   const count = detail.episodeCount ?? detail.episodes.length;
@@ -14,6 +15,9 @@ function episodesLabel(detail: DetailMetadataProps["detail"]): string {
 export function DetailMetadata({ detail, saveError, onOpenParent }: DetailMetadataProps) {
   const parentId = detail.parentId;
   const episodeLabel = episodesLabel(detail);
+  const visibleTags = detail.isContainer
+    ? detail.tags.filter((tag) => !isCollectionNameTag(tag, detail.title))
+    : [];
 
   return (
     <>
@@ -48,6 +52,18 @@ export function DetailMetadata({ detail, saveError, onOpenParent }: DetailMetada
         ) : null}
         {!detail.available ? <Badge label={TEXTS.common.unavailable} /> : null}
       </View>
+      {visibleTags.length > 0 ? (
+        <View className="gap-1.5">
+          <Text className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+            {TEXTS.common.tagsLabel}
+          </Text>
+          <View className="flex-row flex-wrap gap-1.5">
+            {visibleTags.map((tag) => (
+              <Badge key={tag} label={tag} />
+            ))}
+          </View>
+        </View>
+      ) : null}
     </>
   );
 }
