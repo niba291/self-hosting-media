@@ -1,11 +1,11 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Text, View } from "react-native";
 import { DetailBanner } from "@/components/media/detail-banner";
 import { MediaQueryGrid } from "@/components/media/media-query-grid";
 import { SearchSortBar } from "@/components/media/search-sort-bar";
 import { SeriesCard } from "@/components/media/series-card";
-import { TagChips } from "@/components/media/tag-chips";
+import { TagFilterDialog } from "@/components/media/tag-filter-dialog";
 import { Badge } from "@/components/ui/badge";
 import { LIBRARY_GRID } from "@/config/grid";
 import { TEXTS } from "@/config/texts";
@@ -34,6 +34,7 @@ export default function LibraryScreen() {
   const router = useRouter();
   const { background, accent } = useTheme();
   const { order, toggleOrder } = useSortOrder("desc");
+  const [tagsDialogVisible, setTagsDialogVisible] = useState(false);
 
   const filters = useMemo<LibraryFilters>(
     () => ({
@@ -113,24 +114,37 @@ export default function LibraryScreen() {
           onChangeSearch={setSearchText}
           order={order}
           onToggleOrder={toggleOrder}
+          tagsActive={tag !== undefined}
+          onOpenTags={() => setTagsDialogVisible(true)}
+          tagsA11yLabel={
+            tag !== undefined ? TEXTS.library.tagsFilterActiveA11y(tag) : undefined
+          }
         />
-        <TagChips tags={tagsQuery.items} selected={tag} onSelect={setTag} />
       </View>
     </View>
   );
 
   return (
-    <MediaQueryGrid
-      query={mediaQuery}
-      layout={layout}
-      renderItem={renderItem}
-      header={header}
-      emptyTitle={TEXTS.library.emptyTitle}
-      emptyDescription={TEXTS.library.emptyDescription}
-      hasActiveFilters={hasActiveFilters}
-      onClearFilters={clearFilters}
-      onRefresh={handleRefresh}
-      edges={["bottom"]}
-    />
+    <>
+      <MediaQueryGrid
+        query={mediaQuery}
+        layout={layout}
+        renderItem={renderItem}
+        header={header}
+        emptyTitle={TEXTS.library.emptyTitle}
+        emptyDescription={TEXTS.library.emptyDescription}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={clearFilters}
+        onRefresh={handleRefresh}
+        edges={["bottom"]}
+      />
+      <TagFilterDialog
+        visible={tagsDialogVisible}
+        tags={tagsQuery.items}
+        selected={tag}
+        onSelect={setTag}
+        onClose={() => setTagsDialogVisible(false)}
+      />
+    </>
   );
 }

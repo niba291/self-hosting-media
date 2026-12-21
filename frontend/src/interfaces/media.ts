@@ -35,6 +35,17 @@ export interface SearchSortBarProps extends SortToggleConfig {
   placeholder: string;
   search: string;
   onChangeSearch: (value: string) => void;
+  tagsActive?: boolean;
+  onOpenTags?: () => void;
+  tagsA11yLabel?: string;
+}
+
+export interface TagFilterDialogProps {
+  visible: boolean;
+  tags: Tag[];
+  selected: string | undefined;
+  onSelect: (name: string | undefined) => void;
+  onClose: () => void;
 }
 
 export interface MediaBrowseHeaderProps {
