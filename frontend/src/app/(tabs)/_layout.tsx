@@ -1,10 +1,12 @@
 import { TopTabs } from "expo-router/js-top-tabs";
 import { BlurTargetView, BlurView } from "expo-blur";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Keyboard, Platform, Pressable, Text, View } from "react-native";
+import { Keyboard, Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { WebSidebar } from "@/components/navigation/web-sidebar";
 import { TEXTS } from "@/config/texts";
+import { SIDEBAR_COMPACT_BREAKPOINT, SidebarLayoutProvider, sidebarWidthFor } from "@/context/sidebar-layout";
 import { TabSwipeContext } from "@/context/tab-swipe";
 import { Icon } from "@/components/ui/icon";
 import { useTheme } from "@/hooks/use-theme";
@@ -112,17 +114,30 @@ export default function TabsLayout() {
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
   const [shortsScrubbing, setShortsScrubbing] = useState(false);
   const tabSwipeValue = useMemo(() => ({ setShortsScrubbing }), []);
+  const isWeb = Platform.OS === "web";
+  const { width: windowWidth } = useWindowDimensions();
+  const sidebarWidth = sidebarWidthFor(windowWidth);
+  const compactSidebar = windowWidth < SIDEBAR_COMPACT_BREAKPOINT;
 
   return (
     <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
     <TabSwipeContext.Provider value={tabSwipeValue}>
+    <SidebarLayoutProvider>
     <TopTabs
       tabBarPosition="bottom"
-      tabBar={(props) => <FloatingTabBar {...props} blurTargetRef={blurTargetRef} />}
+      tabBar={(props) =>
+        isWeb ? (
+          <WebSidebar {...props} width={sidebarWidth} compact={compactSidebar} />
+        ) : (
+          <FloatingTabBar {...props} blurTargetRef={blurTargetRef} />
+        )
+      }
       screenOptions={({ route }) => ({
-        swipeEnabled: !(route.name === "shorts" && shortsScrubbing),
+        animationEnabled: !isWeb,
+        swipeEnabled: isWeb ? false : !(route.name === "shorts" && shortsScrubbing),
         sceneStyle: {
           backgroundColor: background,
+          ...(isWeb ? { paddingLeft: sidebarWidth } : null),
         },
       })}
     >
@@ -172,6 +187,7 @@ export default function TabsLayout() {
         }}
       />
     </TopTabs>
+    </SidebarLayoutProvider>
     </TabSwipeContext.Provider>
     </BlurTargetView>
   );

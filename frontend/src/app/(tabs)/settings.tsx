@@ -12,6 +12,7 @@ import { Loading } from "@/components/ui/loading";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Switch } from "@/components/ui/switch";
 import { DEFAULT_API_URL, normalizeApiUrl } from "@/config/env";
+import { TAB_BAR_CLEARANCE } from "@/config/layout";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
 import { getHealth } from "@/api";
@@ -58,7 +59,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-950" edges={["top"]}>
-    <ScrollView contentContainerClassName="gap-4 p-4" contentContainerStyle={{ paddingBottom: 120 }}>
+    <ScrollView contentContainerClassName="gap-4 p-4" contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }}>
       <View className="gap-1">
         <Text className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{TEXTS.settings.title}</Text>
         <Text className="text-sm text-neutral-600 dark:text-neutral-400">

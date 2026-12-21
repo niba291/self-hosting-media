@@ -2,7 +2,7 @@ import type { Href } from "expo-router";
 import { router } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { useCallback, useMemo, useState } from "react";
-import { useWindowDimensions } from "react-native";
+import { useContentWidth } from "@/hooks/use-content-width";
 import { TEXTS } from "@/config/texts";
 import type { DetailContentTab, MediaSummary, WatchStatePatch } from "@/interfaces";
 import { useLibraryDetail } from "@/hooks/use-media";
@@ -28,7 +28,7 @@ export function useMediaDetailContent(
 ) {
   const detailQuery = useLibraryDetail(numericId);
   const patchMutation = usePatchWatchState(numericId ?? 0);
-  const { width: windowWidth } = useWindowDimensions();
+  const windowWidth = useContentWidth();
 
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [externalError, setExternalError] = useState<string | null>(null);

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, View } from "react-native";
+import { TAB_BAR_CLEARANCE } from "@/config/layout";
 import { useTheme } from "@/hooks/use-theme";
 import type { MediaGridProps, MediaSummary } from "@/interfaces";
 
@@ -57,7 +58,7 @@ export function MediaGrid({
       maxToRenderPerBatch={columns * 2}
       windowSize={5}
       columnWrapperStyle={{ gap }}
-      contentContainerStyle={{ paddingHorizontal, paddingBottom: 120, gap }}
+      contentContainerStyle={{ paddingHorizontal, paddingBottom: TAB_BAR_CLEARANCE, gap }}
       ListHeaderComponent={header ?? undefined}
       ListEmptyComponent={empty ?? undefined}
       ListFooterComponent={footerComponent}

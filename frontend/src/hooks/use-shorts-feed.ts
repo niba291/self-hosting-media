@@ -1,6 +1,6 @@
 import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { FlatList, Platform, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useShorts } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
@@ -17,6 +17,9 @@ import type {
 const SHORTS_NAV_OFFSET = 84;
 
 export function shortsNavOffset(bottomInset: number): number {
+  if (Platform.OS === "web") {
+    return 0;
+  }
   return SHORTS_NAV_OFFSET + bottomInset;
 }
 

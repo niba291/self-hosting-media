@@ -8,6 +8,7 @@ import {
   View,
   type GestureResponderEvent,
 } from "react-native";
+import { useContentWidth } from "@/hooks/use-content-width";
 import { SeekFeedback, SEEK_SECONDS } from "@/components/player/player-controls";
 import { ShortControls } from "@/components/player/short-controls";
 import { ShortPosterBackground } from "@/components/player/short-poster";
@@ -36,7 +37,8 @@ export function ShortPlayer({
   sequenceLength,
 }: ShortPlayerProps) {
   const shouldPlay = isActive && isFocused;
-  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const { height: windowHeight } = useWindowDimensions();
+  const windowWidth = useContentWidth();
   const bottomScrimHeight = Math.min(420, Math.max(220, windowHeight * 0.5));
   const [holdPaused, setHoldPaused] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
