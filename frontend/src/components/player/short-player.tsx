@@ -342,7 +342,6 @@ export function ShortPlayer({
           progressPct={progressPct}
           positionSecs={positionSecs}
           durationSecs={durationSecs}
-          scrimWidth={windowWidth}
           scrimHeight={bottomScrimHeight}
           sequenceLength={sequenceLength}
           canGoPrev={canGoPrev}

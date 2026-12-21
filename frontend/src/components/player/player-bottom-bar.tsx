@@ -7,7 +7,6 @@ import { formatClock } from "@/utils/format";
 
 export function PlayerBottomBar({
   overlay,
-  width,
   scrimHeight,
   paddingBottom,
   paddingLeft,
@@ -26,7 +25,7 @@ export function PlayerBottomBar({
 
   return (
     <>
-      <PlayerBottomScrim width={width} height={scrimHeight} />
+      <PlayerBottomScrim height={scrimHeight} />
       <View
         onTouchStart={() => onShowControls()}
         className="absolute bottom-0 left-0 right-0"

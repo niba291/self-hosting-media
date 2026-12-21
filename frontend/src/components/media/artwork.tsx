@@ -113,8 +113,6 @@ export function FadeGradient({
   opacity,
   color,
   direction = "down",
-  width,
-  height,
 }: FadeGradientProps) {
   const { black } = useTheme();
   const baseColor = color ?? black;
@@ -128,10 +126,6 @@ export function FadeGradient({
   const locations = [startOffset, 1] as const;
   const startPoint = direction === "up" ? { x: 0.5, y: 1 } : { x: 0.5, y: 0 };
   const endPoint = direction === "up" ? { x: 0.5, y: 0 } : { x: 0.5, y: 1 };
-  const sizeStyle =
-    width !== undefined && height !== undefined
-      ? { width, height }
-      : { left: 0, right: 0, top: 0, bottom: 0 };
 
   return (
     <LinearGradient
@@ -140,7 +134,7 @@ export function FadeGradient({
       start={startPoint}
       end={endPoint}
       dither={false}
-      style={[{ position: "absolute", top: 0, left: 0 }, sizeStyle]}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
       pointerEvents="none"
     />
   );

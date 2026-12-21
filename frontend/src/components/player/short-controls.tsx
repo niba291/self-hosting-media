@@ -24,7 +24,6 @@ export function ShortControls({
   progressPct,
   positionSecs,
   durationSecs,
-  scrimWidth,
   scrimHeight,
   sequenceLength,
   canGoPrev,
@@ -48,7 +47,7 @@ export function ShortControls({
         accessibilityLabel={isPlaying ? TEXTS.shorts.pause : TEXTS.shorts.play}
         onPress={onTogglePlayback}
       />
-      <PlayerBottomScrim width={scrimWidth} height={scrimHeight} />
+      <PlayerBottomScrim height={scrimHeight} />
       <View
         onTouchStart={() => onShowControls()}
         className="absolute bottom-0 left-0 right-0 px-4"

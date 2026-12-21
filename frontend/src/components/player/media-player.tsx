@@ -19,8 +19,6 @@ export function MediaPlayer({
   autoPlay = false,
   muted = false,
   isLandscape = false,
-  viewportWidth,
-  viewportHeight,
   onRotate,
   onClose,
   overlay,
@@ -28,9 +26,7 @@ export function MediaPlayer({
   onScrubChange,
 }: MediaPlayerProps) {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const playerWidth = viewportWidth ?? windowWidth;
-  const playerHeight = viewportHeight ?? windowHeight;
+  const { height: playerHeight, width: playerWidth } = useWindowDimensions();
   const isDesktop = Platform.OS === "web";
   const bottomScrimHeight = Math.min(420, Math.max(220, playerHeight * 0.5));
   const topScrimHeight = insets.top + 76;
@@ -115,7 +111,6 @@ export function MediaPlayer({
             leftInset={insets.left}
             rightInset={insets.right}
             scrimHeight={topScrimHeight}
-            playerWidth={playerWidth}
             onClose={onClose}
             onRotatePress={handleRotatePress}
             onFullscreenPress={handleFullscreenPress}
@@ -127,7 +122,6 @@ export function MediaPlayer({
           />
           <PlayerBottomBar
             overlay={overlay}
-            width={playerWidth}
             scrimHeight={bottomScrimHeight}
             paddingBottom={insets.bottom + 10}
             paddingLeft={Math.max(16, insets.left)}

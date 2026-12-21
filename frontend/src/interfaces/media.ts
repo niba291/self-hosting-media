@@ -112,8 +112,6 @@ export interface FadeGradientProps {
   opacity?: number;
   color?: string;
   direction?: "down" | "up";
-  width?: number;
-  height?: number;
 }
 
 export interface DetailInfoProps {

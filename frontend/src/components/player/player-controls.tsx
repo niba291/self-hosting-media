@@ -11,10 +11,10 @@ import type {
   SeekFeedbackProps,
 } from "@/interfaces";
 
-export function PlayerBottomScrim({ width, height }: PlayerBottomScrimProps) {
+export function PlayerBottomScrim({ height }: PlayerBottomScrimProps) {
   return (
     <View pointerEvents="none" className="absolute bottom-0 left-0 right-0" style={{ height }}>
-      <FadeGradient start="0" opacity={0.92} width={width} height={height} />
+      <FadeGradient start="0" opacity={0.92} />
     </View>
   );
 }

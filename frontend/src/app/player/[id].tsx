@@ -23,8 +23,7 @@ function goBack() {
 
 function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   const isFocused = useIsFocused();
-  const { viewportWidth, viewportHeight, isLandscape, handleLayout, handleManualRotate } =
-    usePlayerViewport();
+  const { isLandscape, handleManualRotate } = usePlayerViewport();
   const { detailQuery, detail, parentQuery, sequence, initialIndex } = usePlayerSequence({
     numericId,
     source,
@@ -93,7 +92,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
   };
 
   return (
-    <View className="flex-1 bg-black" onLayout={handleLayout}>
+    <View className="flex-1 bg-black">
       <StatusBar hidden />
       <PlayerSequence
         ref={sequenceRef}
@@ -114,8 +113,6 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
               showPoster={Math.abs(index - activeIndex) <= 1}
               isFocused={isFocused}
               isLandscape={isLandscape}
-              viewportWidth={viewportWidth}
-              viewportHeight={viewportHeight}
               sequenceLength={sequence.length}
               onEnded={() => handleEnded(index)}
               onPrev={() => goToIndex(index - 1)}

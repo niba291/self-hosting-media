@@ -37,7 +37,6 @@ export interface SequenceNavButtonsProps {
 }
 
 export interface PlayerBottomScrimProps {
-  width: number;
   height: number;
 }
 
@@ -92,8 +91,6 @@ export interface MediaPlayerProps {
   autoPlay?: boolean;
   muted?: boolean;
   isLandscape?: boolean;
-  viewportWidth?: number;
-  viewportHeight?: number;
   onRotate?: () => void;
   onClose?: () => void;
   overlay?: ReactNode;
@@ -128,7 +125,6 @@ export interface PlayerTopBarProps {
   leftInset: number;
   rightInset: number;
   scrimHeight: number;
-  playerWidth: number;
   onClose?: () => void;
   onRotatePress: () => void;
   onFullscreenPress: () => void;
@@ -136,7 +132,6 @@ export interface PlayerTopBarProps {
 
 export interface PlayerBottomBarProps {
   overlay?: ReactNode;
-  width: number;
   scrimHeight: number;
   paddingBottom: number;
   paddingLeft: number;
@@ -168,7 +163,6 @@ export interface ShortControlsProps {
   progressPct: number;
   positionSecs: number;
   durationSecs: number;
-  scrimWidth: number;
   scrimHeight: number;
   sequenceLength?: number;
   canGoPrev?: boolean;
@@ -205,8 +199,6 @@ export interface PlayerPageProps {
   showPoster: boolean;
   isFocused: boolean;
   isLandscape: boolean;
-  viewportWidth: number;
-  viewportHeight: number;
   sequenceLength: number;
   onEnded: () => boolean;
   onPrev: () => void;

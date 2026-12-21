@@ -13,7 +13,6 @@ export function PlayerTopBar({
   leftInset,
   rightInset,
   scrimHeight,
-  playerWidth,
   onClose,
   onRotatePress,
   onFullscreenPress,
@@ -27,7 +26,7 @@ export function PlayerTopBar({
         className="absolute left-0 right-0 top-0"
         style={{ height: scrimHeight }}
       >
-        <FadeGradient direction="up" start="0" opacity={0.6} width={playerWidth} height={scrimHeight} />
+        <FadeGradient direction="up" start="0" opacity={0.6} />
       </View>
       <View
         className="absolute left-0 right-0 top-0 flex-row items-center gap-1"

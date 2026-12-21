@@ -112,10 +112,7 @@ export interface UseShortsFeedResult {
 }
 
 export interface UsePlayerViewportResult {
-  viewportWidth: number;
-  viewportHeight: number;
   isLandscape: boolean;
-  handleLayout: (event: LayoutChangeEvent) => void;
   handleManualRotate: () => void;
 }
 
