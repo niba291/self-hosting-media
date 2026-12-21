@@ -62,7 +62,6 @@ export function useControlsVisibility(isPlaying: boolean): UseControlsVisibility
     clearControlsTimer,
     scheduleHideControls,
     showControls,
-    hideControls,
     toggleControls,
   };
 }

@@ -164,11 +164,10 @@ export interface UseControlsVisibilityResult {
   clearControlsTimer: () => void;
   scheduleHideControls: () => void;
   showControls: () => void;
-  hideControls: () => void;
   toggleControls: () => void;
 }
 
-export interface SeekFeedbackState {
+interface SeekFeedbackState {
   side: SeekSide;
   key: number;
 }
@@ -220,7 +219,6 @@ export interface UseMediaPlayerResult {
   showControls: () => void;
   togglePlayback: () => void;
   seekBy: (seconds: number, side: SeekSide) => void;
-  handleSeek: (side: SeekSide) => void;
   handleSurfacePress: (event: GestureResponderEvent) => void;
   seekToFraction: (fraction: number) => void;
   handleScrubStart: (fraction: number) => void;

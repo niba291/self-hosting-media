@@ -10,10 +10,7 @@ import type {
   WatchStatePatch,
   WatchStatus,
 } from "@/interfaces";
-
-function isPositiveFinite(value: number | null | undefined): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0;
-}
+import { isPositiveFinite } from "@/utils/number";
 
 export function useWatchProgressReporter(
   id: number,

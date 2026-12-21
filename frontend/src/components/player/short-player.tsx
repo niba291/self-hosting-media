@@ -67,6 +67,11 @@ export function ShortPlayer({
     instance.currentTime = 0;
   });
 
+  const resolveDuration = useCallback(
+    () => (player.duration > 0 ? player.duration : durationRef.current),
+    [player],
+  );
+
   const { status: playerStatus } = useEvent(player, "statusChange", { status: player.status });
   const { status, favorite, pendingAction, isPending, isError, handlePatch } = useWatchStateEditor(item);
   const { report, reset: resetReportedProgress } = useWatchProgressReporter(item.id, {
@@ -108,7 +113,7 @@ export function ShortPlayer({
       return;
     }
     positionRef.current = currentTime;
-    const duration = player.duration > 0 ? player.duration : durationRef.current;
+    const duration = resolveDuration();
     if (duration > 0) {
       durationRef.current = duration;
     }
@@ -176,7 +181,7 @@ export function ShortPlayer({
 
   const handleSeekBy = useCallback(
     (deltaSecs: number) => {
-      const duration = player.duration > 0 ? player.duration : durationRef.current;
+      const duration = resolveDuration();
       if (!(duration > 0)) {
         return;
       }
@@ -187,12 +192,12 @@ export function ShortPlayer({
       setPositionSecs(next);
       setProgressPct((next / duration) * 100);
     },
-    [player],
+    [player, resolveDuration],
   );
 
   const seekToFraction = useCallback(
     (fraction: number) => {
-      const duration = player.duration > 0 ? player.duration : durationRef.current;
+      const duration = resolveDuration();
       if (!(duration > 0)) {
         return;
       }
@@ -204,7 +209,7 @@ export function ShortPlayer({
       setProgressPct((next / duration) * 100);
       clearControlsTimer();
     },
-    [player, clearControlsTimer],
+    [player, clearControlsTimer, resolveDuration],
   );
 
   const handleScrubStart = useCallback(
@@ -213,13 +218,6 @@ export function ShortPlayer({
       seekToFraction(fraction);
     },
     [seekToFraction, setScrubbing],
-  );
-
-  const handleScrubMove = useCallback(
-    (fraction: number) => {
-      seekToFraction(fraction);
-    },
-    [seekToFraction],
   );
 
   const handleScrubEnd = useCallback(() => {
@@ -354,7 +352,7 @@ export function ShortPlayer({
           onNext={onNext}
           onShowControls={showControls}
           onScrubStart={handleScrubStart}
-          onScrubMove={handleScrubMove}
+          onScrubMove={seekToFraction}
           onScrubEnd={handleScrubEnd}
           onSeekBy={handleSeekBy}
         />

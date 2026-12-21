@@ -51,7 +51,7 @@ export interface ChipProps extends Omit<PressableProps, "children"> {
   selected?: boolean;
 }
 
-export interface TabItem<T extends string = string> {
+interface TabItem<T extends string = string> {
   value: T;
   label: string;
 }
@@ -81,7 +81,7 @@ export interface RetryActionsProps {
   size?: ButtonSize;
 }
 
-export type ErrorStateVariant = "empty" | "inline";
+type ErrorStateVariant = "empty" | "inline";
 
 export interface ErrorStateProps {
   title: string;
@@ -93,9 +93,9 @@ export interface ErrorStateProps {
   className?: string;
 }
 
-export type OverlayBadgeTone = "dark" | "blue";
-export type OverlayBadgeShape = "rounded" | "pill";
-export type OverlayBadgeSize = "sm" | "md";
+type OverlayBadgeTone = "dark" | "blue";
+type OverlayBadgeShape = "rounded" | "pill";
+type OverlayBadgeSize = "sm" | "md";
 
 export interface OverlayBadgeProps {
   label: string;
@@ -105,7 +105,7 @@ export interface OverlayBadgeProps {
   className?: string;
 }
 
-export type UnavailableOverlaySize = "sm" | "md";
+type UnavailableOverlaySize = "sm" | "md";
 
 export interface UnavailableOverlayProps {
   label: string;

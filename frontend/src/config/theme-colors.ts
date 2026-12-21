@@ -57,7 +57,7 @@ const PALETTES: Record<ThemeColorId, ColorShades> = {
   },
 };
 
-export type ThemeVariableName =
+type ThemeVariableName =
   | "--primary"
   | "--primary-pressed"
   | "--primary-soft"

@@ -14,7 +14,6 @@ export const PosterCard = memo(function PosterCard({
   width,
   onPress,
   showEpisodeCount = false,
-  favorite = item.favorite,
 }: PosterCardProps) {
   const progress = clampProgress(item.progressPct);
   const watchLabel = item.watchStatus !== "none" ? TEXTS.watchStatus[item.watchStatus] : undefined;
@@ -46,9 +45,9 @@ export const PosterCard = memo(function PosterCard({
           {item.title}
         </Text>
 
-        {watchLabel || favorite ? (
+        {watchLabel ? (
           <View className="absolute right-4 top-4 items-end gap-1">
-            {watchLabel ? <OverlayBadge label={watchLabel} tone="blue" /> : null}
+            <OverlayBadge label={watchLabel} tone="blue" />
           </View>
         ) : null}
 

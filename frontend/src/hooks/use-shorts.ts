@@ -3,7 +3,7 @@ import { usePaginatedMediaQuery } from "@/hooks/use-paginated-media";
 import { listShorts } from "@/api";
 import type { UseShortsParams } from "@/interfaces";
 
-export const SHORTS_PAGE_SIZE = 10;
+const SHORTS_PAGE_SIZE = 10;
 
 export function useShorts(params: UseShortsParams = {}) {
   const seed = params.seed;

@@ -20,7 +20,7 @@ export interface PosterGridSkeletonProps {
   rows?: number;
 }
 
-export interface SortToggleConfig {
+interface SortToggleConfig {
   order: SortOrder;
   onToggleOrder: () => void;
 }
@@ -190,7 +190,7 @@ export interface MediaGridProps {
   onRefresh: () => Promise<unknown>;
 }
 
-export interface MediaQuerySummary {
+interface MediaQuerySummary {
   items: MediaSummary[];
   isLoading: boolean;
   isError: boolean;
@@ -222,7 +222,6 @@ export interface PosterCardProps {
   width: number;
   onPress?: (item: MediaSummary) => void;
   showEpisodeCount?: boolean;
-  favorite?: boolean;
 }
 
 export interface ContinueWatchingRowProps {

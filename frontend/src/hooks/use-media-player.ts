@@ -12,10 +12,7 @@ import {
 import { useWatchProgressReporter } from "@/hooks/use-watch-state";
 import { mediaStreamUrl } from "@/api";
 import type { SeekSide, UseMediaPlayerOptions, UseMediaPlayerResult, WatchState } from "@/interfaces";
-
-function isPositiveFinite(value: number | null | undefined): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0;
-}
+import { isPositiveFinite } from "@/utils/number";
 
 function computeResumePosition(watchState: WatchState, knownDurationSecs?: number | null): number {
   if (watchState.status === "watched") {
@@ -69,6 +66,9 @@ export function useMediaPlayer({
       instance.currentTime = initialResume;
     }
   });
+
+  const resolveDuration = () =>
+    isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
 
   const { report, reset: resetReportedProgress } = useWatchProgressReporter(id, {
     minIntervalMs: 9_000,
@@ -133,7 +133,7 @@ export function useMediaPlayer({
   };
 
   const seekBy = (seconds: number, side: SeekSide) => {
-    const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
+    const duration = resolveDuration();
     const max = isPositiveFinite(duration) ? duration : Number.POSITIVE_INFINITY;
     const current = Number.isFinite(player.currentTime)
       ? player.currentTime
@@ -159,7 +159,7 @@ export function useMediaPlayer({
   });
 
   const seekToFraction = (fraction: number) => {
-    const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
+    const duration = resolveDuration();
     if (!isPositiveFinite(duration)) {
       return;
     }
@@ -181,7 +181,7 @@ export function useMediaPlayer({
       return;
     }
     setScrubbing(false);
-    const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
+    const duration = resolveDuration();
     if (isPositiveFinite(duration)) {
       report(lastPositionRef.current, duration, true);
     }
@@ -220,8 +220,6 @@ export function useMediaPlayer({
     }
     if (status === "readyToPlay" || status === "loading") {
       setPlayerError(null);
-    }
-    if (status === "readyToPlay" || status === "loading") {
       applyResumeWithDuration(player.duration);
     }
   });
@@ -233,7 +231,7 @@ export function useMediaPlayer({
     hasPlayedRef.current = true;
     lastPositionRef.current = time;
     setCurrentTime(time);
-    const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
+    const duration = resolveDuration();
     if (isPositiveFinite(duration)) {
       lastDurationRef.current = duration;
       setDurationSecs(duration);
@@ -261,14 +259,14 @@ export function useMediaPlayer({
     }
     clearControlsTimer();
     setControlsVisible(true);
-    const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
+    const duration = resolveDuration();
     const position = player.currentTime;
     lastPositionRef.current = position;
     report(position, duration, true);
   });
 
   useEventListener(player, "playToEnd", () => {
-    const duration = isPositiveFinite(player.duration) ? player.duration : lastDurationRef.current;
+    const duration = resolveDuration();
     const position = isPositiveFinite(player.currentTime) ? player.currentTime : lastPositionRef.current;
     report(position, duration, true);
     endedRef.current = true;
@@ -345,7 +343,6 @@ export function useMediaPlayer({
     showControls,
     togglePlayback,
     seekBy,
-    handleSeek,
     handleSurfacePress,
     seekToFraction,
     handleScrubStart,

@@ -1,7 +1,6 @@
 export const DEFAULT_API_URL = (
   process.env.EXPO_PUBLIC_API_URL ?? "http://192.168.1.71:8081"
 ).replace(/\/+$/, "");
-export const API_URL = DEFAULT_API_URL;
 
 const URL_PATTERN = /^https?:\/\/[^\s/?#]+(?:\/[^\s?#]*)?$/i;
 

@@ -1,1 +1,1 @@
-export { useTheme, type AppTheme } from "@/context/app-theme";
+export { useTheme } from "@/context/app-theme";

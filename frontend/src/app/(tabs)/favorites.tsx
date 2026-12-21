@@ -64,7 +64,6 @@ export default function FavoritesScreen() {
       <PosterCard
         item={item}
         width={layout.cardWidth}
-        favorite
         showEpisodeCount={isCollectionsTab}
         onPress={openMedia}
       />

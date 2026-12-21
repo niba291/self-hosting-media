@@ -13,8 +13,8 @@ import {
 } from "@/api";
 import type { ContinueWatchingResponse, LibraryFilters, MediaFilters } from "@/interfaces";
 
-export const MEDIA_PAGE_SIZE = 40;
-export const CONTINUE_WATCHING_LIMIT = 20;
+const MEDIA_PAGE_SIZE = 40;
+const CONTINUE_WATCHING_LIMIT = 20;
 
 export function useMediaList(filters: MediaFilters, enabled = true) {
   const { excludedContainerIds, serverUrl } = useAppPreferences();
