@@ -8,7 +8,7 @@ Sin usuarios ni autenticación: está pensado para una red de confianza (LAN o T
 
 ## Arquitectura
 
-- **Backend** (`backend/`): Rust (edición 2024) + Axum con SQLite vía `sqlx` y migraciones embebidas en `backend/migrations/`. Importa escaneando `SCAN_ROOT` mediante `POST /api/import`, al arrancar (`IMPORT_ON_STARTUP=true`) y por watcher con debounce (`WATCH_LIBRARY=true`). Las importaciones exitosas se notifican por SSE en `GET /api/events` y el frontend invalida sus queries. Genera thumbnails (320 px por defecto, configurable con `w=64..1024`) y banners 1280×720 con `ffmpeg`, con sidecars (`poster.*`/`banner.*`/etc.), fallback de episodios en contenedores y caché con ETag/304. No hay `PATCH`/`DELETE` de media: el único estado escribible es `watch-state`.
+- **Backend** (`backend/`): Rust (edición 2024) + Axum con SQLite vía `sqlx` y migraciones embebidas en `backend/migrations/`. Importa escaneando `SCAN_ROOT` mediante `POST /api/import`, al arrancar (`IMPORT_ON_STARTUP=true`) y por watcher con debounce (`WATCH_LIBRARY=true`). Las importaciones exitosas se notifican por SSE en `GET /api/events` y el frontend invalida sus queries. Genera thumbnails (320 px por defecto, configurable con `w=64..1024`) y banners 1280×720 con `ffmpeg`, con sidecars (`poster.*`/`banner.*`/etc.), fallback de episodios en contenedores y caché con ETag/304. Se puede editar `description` y agregar tags manuales con `PATCH /api/media/{id}` (o `/api/library/{id}`); el resto de los metadatos sigue siendo de solo lectura desde la API.
 - **Frontend** (`frontend/`): Expo SDK 58 + Expo Router + NativeWind (Tailwind) + TanStack Query + `expo-video`/`expo-image`. Habla con el backend por HTTP/SSE; la URL inicial se configura con `EXPO_PUBLIC_API_URL` (fallback `http://192.168.1.71:8081`) y se puede cambiar desde Ajustes.
 - **Despliegue**: `docker-compose.yml` en la raíz construye `backend/Dockerfile` (multi-stage; la imagen final incluye `ffmpeg`/`ffprobe`). El compose publica `${API_PORT:-8081}` en el host hacia el puerto `8080` del contenedor.
 
@@ -78,7 +78,7 @@ El compose pasa al contenedor las variables de `.env` con los mismos defaults qu
 | `THUMB_WIDTH` / `THUMB_CACHE_MB` / `THUMB_CONCURRENCY` / `THUMB_TIMEOUT_SECS` | `320` / `512` / `2` / `15` | Ajustes de thumbnails y `ffmpeg`. |
 | `RUST_LOG` | `info` | Nivel de logs del backend. |
 
-No hay endpoint para editar metadatos desde la app: para cambiar título, tags, jerarquía o artwork se modifica la estructura de carpetas o los sidecars y se reimporta; quitar un item de la fuente elimina su fila de SQLite sin tocar archivos. El volumen de medios siempre se monta read-only.
+Para cambiar título, jerarquía, artwork o tags de escaneo se modifica la estructura de carpetas o los sidecars y se reimporta; quitar un item de la fuente elimina su fila de SQLite sin tocar archivos. La descripción y las tags manuales se pueden editar con `PATCH /api/media/{id}` o `PATCH /api/library/{id}` y sobreviven a las reimportaciones. El volumen de medios siempre se monta read-only.
 
 ## Frontend
 
