@@ -4,7 +4,7 @@ import { cn } from "@/utils/cn";
 
 const TONES = {
   dark: "bg-neutral-950/70",
-  blue: "bg-blue-600/90",
+  blue: "bg-primary-overlay",
 } as const;
 
 const SHAPES = {

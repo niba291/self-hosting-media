@@ -15,7 +15,7 @@ export function Input({
         editable === false && "opacity-50",
         Platform.select({
           web: cn(
-            "outline-none transition-[color,box-shadow] selection:bg-blue-600 selection:text-white placeholder:text-neutral-400 focus-visible:border-blue-500 focus-visible:ring-[3px] focus-visible:ring-blue-500/50 md:text-sm dark:placeholder:text-neutral-500",
+            "outline-none transition-[color,box-shadow] selection:bg-primary selection:text-white placeholder:text-neutral-400 focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-ring-soft md:text-sm dark:placeholder:text-neutral-500",
             editable === false && "disabled:pointer-events-none disabled:cursor-not-allowed",
             "aria-invalid:border-red-500 aria-invalid:ring-red-500/20 dark:aria-invalid:ring-red-500/40",
           ),

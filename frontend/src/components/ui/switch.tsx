@@ -15,9 +15,9 @@ export function Switch({
       className={cn(
         "flex h-[1.15rem] w-8 shrink-0 flex-row items-center rounded-full border border-transparent shadow-sm shadow-black/5",
         Platform.select({
-          web: "peer inline-flex outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-blue-500/50 disabled:cursor-not-allowed",
+          web: "peer inline-flex outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring-soft disabled:cursor-not-allowed",
         }),
-        checked ? "bg-blue-500" : "bg-neutral-300 dark:bg-neutral-700",
+        checked ? "bg-accent" : "bg-neutral-300 dark:bg-neutral-700",
         disabled && "opacity-50",
         className,
       )}

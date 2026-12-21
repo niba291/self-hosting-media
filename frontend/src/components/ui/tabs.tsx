@@ -14,16 +14,16 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: Tab
             accessibilityState={{ selected }}
             onPress={() => onChange(tab.value)}
             className={cn(
-              "flex-1 items-center justify-center border-b-2 px-3 py-2 active:bg-blue-50 dark:active:bg-neutral-800",
+              "flex-1 items-center justify-center border-b-2 px-3 py-2 active:bg-primary-soft",
               selected
-                ? "border-b-blue-500"
+                ? "border-b-accent"
                 : "border-b-neutral-300 dark:border-b-neutral-700",
             )}
           >
             <Text
               className={cn(
                 "text-sm font-semibold",
-                selected ? "text-blue-500" : "text-neutral-700 dark:text-neutral-300",
+                selected ? "text-accent" : "text-neutral-700 dark:text-neutral-300",
               )}
             >
               {tab.label}

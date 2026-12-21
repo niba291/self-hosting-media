@@ -1,9 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEFAULT_API_URL, normalizeApiUrl, setApiUrl } from "@/config/env";
-import type { AppPreferencesValue } from "@/interfaces";
+import { DEFAULT_THEME_COLOR, isThemeColorId } from "@/config/theme-colors";
+import type { AppPreferencesValue, ThemeColorId } from "@/interfaces";
 
 const SERVER_URL_STORAGE_KEY = "self-hosting-media.serverUrl";
+const PRIMARY_COLOR_STORAGE_KEY = "self-hosting-media.primaryColor";
 
 const AppPreferencesContext = createContext<AppPreferencesValue | null>(null);
 
@@ -11,6 +13,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
   const [shuffleShorts, setShuffleShorts] = useState(true);
   const [excludedContainerIds, setExcludedContainerIds] = useState<number[]>([]);
   const [serverUrl, setServerUrl] = useState(DEFAULT_API_URL);
+  const [primaryColor, setPrimaryColorState] = useState<ThemeColorId>(DEFAULT_THEME_COLOR);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -19,11 +22,20 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
 
     const hydrate = async () => {
       try {
-        const stored = await AsyncStorage.getItem(SERVER_URL_STORAGE_KEY);
-        if (cancelled || stored === null) {
+        const [storedUrl, storedColor] = await Promise.all([
+          AsyncStorage.getItem(SERVER_URL_STORAGE_KEY),
+          AsyncStorage.getItem(PRIMARY_COLOR_STORAGE_KEY),
+        ]);
+        if (cancelled) {
           return;
         }
-        const normalized = normalizeApiUrl(stored);
+        if (isThemeColorId(storedColor)) {
+          setPrimaryColorState(storedColor);
+        }
+        if (storedUrl === null) {
+          return;
+        }
+        const normalized = normalizeApiUrl(storedUrl);
         if (normalized === null) {
           return;
         }
@@ -65,6 +77,11 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     return normalized;
   }, []);
 
+  const setPrimaryColor = useCallback((color: ThemeColorId) => {
+    setPrimaryColorState(color);
+    void AsyncStorage.setItem(PRIMARY_COLOR_STORAGE_KEY, color).catch(() => undefined);
+  }, []);
+
   const value = useMemo(
     () => ({
       shuffleShorts,
@@ -73,6 +90,8 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
       setContainerVisible,
       serverUrl,
       updateServerUrl,
+      primaryColor,
+      setPrimaryColor,
     }),
     [
       shuffleShorts,
@@ -80,6 +99,8 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
       setContainerVisible,
       serverUrl,
       updateServerUrl,
+      primaryColor,
+      setPrimaryColor,
     ],
   );
 

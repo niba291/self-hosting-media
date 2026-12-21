@@ -13,7 +13,7 @@ export function ProgressBar({
   return (
     <View className={cn("overflow-hidden", trackClassName)}>
       <View
-        className={cn("h-full bg-blue-500", fillClassName)}
+        className={cn("h-full bg-accent", fillClassName)}
         style={{ width: `${progress}%` }}
       />
     </View>

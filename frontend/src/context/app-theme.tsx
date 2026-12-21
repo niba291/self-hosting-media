@@ -1,6 +1,8 @@
-import { createContext, useContext, type ReactNode } from "react";
-import { useColorScheme } from "nativewind";
-import type { TextStyle } from "react-native";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { vars, useColorScheme } from "nativewind";
+import { Platform, type TextStyle, View } from "react-native";
+import { themeVariablesFor, type ThemeVariables } from "@/config/theme-colors";
+import { useAppPreferences } from "@/context/app-preferences";
 import { useColorVariable } from "@/hooks/use-color-variable";
 
 export interface AppTheme {
@@ -33,7 +35,7 @@ const TEXT_SHADOW = {
 
 const AppThemeContext = createContext<AppTheme | null>(null);
 
-export function AppThemeProvider({ children }: { children: ReactNode }) {
+function AppThemeValuesProvider({ children }: { children: ReactNode }) {
   const { colorScheme } = useColorScheme();
   const background = useColorVariable("--background");
   const accent = useColorVariable("--accent");
@@ -79,6 +81,39 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   };
 
   return <AppThemeContext.Provider value={value}>{children}</AppThemeContext.Provider>;
+}
+
+function applyWebThemeVariables(variables: ThemeVariables) {
+  if (Platform.OS !== "web" || typeof document === "undefined") {
+    return;
+  }
+  const rootStyle = document.documentElement.style;
+  for (const [name, value] of Object.entries(variables)) {
+    rootStyle.setProperty(name, value);
+  }
+}
+
+export function AppThemeProvider({ children }: { children: ReactNode }) {
+  const { colorScheme } = useColorScheme();
+  const { primaryColor } = useAppPreferences();
+  const variables = useMemo(
+    () => themeVariablesFor(primaryColor, colorScheme === "dark"),
+    [primaryColor, colorScheme],
+  );
+
+  useEffect(() => {
+    applyWebThemeVariables(variables);
+  }, [variables]);
+
+  if (Platform.OS === "web") {
+    return <AppThemeValuesProvider>{children}</AppThemeValuesProvider>;
+  }
+
+  return (
+    <View style={[vars(variables), { flex: 1 }]}>
+      <AppThemeValuesProvider>{children}</AppThemeValuesProvider>
+    </View>
+  );
 }
 
 export function useTheme(): AppTheme {

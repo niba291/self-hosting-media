@@ -7,8 +7,13 @@
   --foreground: #0a0a0a;
   --primary: #2563eb;
   --primary-foreground: #fafafa;
+  --primary-pressed: #1d4ed8;
+  --primary-soft: rgba(37, 99, 235, 0.1);
+  --primary-soft-strong: rgba(37, 99, 235, 0.16);
+  --primary-overlay: rgba(37, 99, 235, 0.88);
   --input: #e5e5e5;
-  --ring: #2563eb;
+  --ring: #3b82f6;
+  --ring-soft: rgba(59, 130, 246, 0.5);
   --border: #e5e5e5;
   --muted: #737373;
   --muted-foreground: #737373;
@@ -25,6 +30,7 @@
   --short-text-shadow-color: #000000a6;
   --tab-border: #00000014;
   --watched: #2563eb;
+  --watched-soft: rgba(37, 99, 235, 0.1);
   --watched-overlay: #60a5fa;
   --favorite: #dc2626;
   --favorite-overlay: #f87171;
@@ -35,23 +41,31 @@
 .dark:root {
   --background: #0a0a0a;
   --foreground: #fafafa;
-  --primary: #2563eb;
+  --primary: #3b82f6;
   --primary-foreground: #fafafa;
+  --primary-pressed: #60a5fa;
+  --primary-soft: rgba(59, 130, 246, 0.16);
+  --primary-soft-strong: rgba(59, 130, 246, 0.24);
+  --primary-overlay: rgba(37, 99, 235, 0.88);
   --input: #262626;
-  --ring: #2563eb;
+  --ring: #3b82f6;
+  --ring-soft: rgba(59, 130, 246, 0.5);
   --border: #262626;
   --muted-foreground: #a3a3a3;
   --active: #60a5fa;
   --destructive: #991b1b;
   --destructive-foreground: #fafafa;
   --tab-border: #ffffff24;
+  --watched-soft: rgba(37, 99, 235, 0.1);
 }
 
 .theme-vars {
   --theme-vars: var(--background) var(--foreground) var(--primary) var(--primary-foreground)
-    var(--input) var(--ring) var(--border) var(--muted) var(--muted-foreground) var(--muted-icon)
-    var(--icon) var(--accent) var(--active) var(--destructive) var(--destructive-foreground)
-    var(--white) var(--black) var(--media-disabled) var(--text-shadow-color)
-    var(--short-text-shadow-color) var(--tab-border) var(--watched) var(--watched-overlay)
-    var(--favorite) var(--favorite-overlay) var(--dropped) var(--dropped-overlay);
+    var(--primary-pressed) var(--primary-soft) var(--primary-soft-strong) var(--primary-overlay)
+    var(--input) var(--ring) var(--ring-soft) var(--border) var(--muted) var(--muted-foreground)
+    var(--muted-icon) var(--icon) var(--accent) var(--active) var(--destructive)
+    var(--destructive-foreground) var(--white) var(--black) var(--media-disabled)
+    var(--text-shadow-color) var(--short-text-shadow-color) var(--tab-border) var(--watched)
+    var(--watched-soft) var(--watched-overlay) var(--favorite) var(--favorite-overlay)
+    var(--dropped) var(--dropped-overlay);
 }

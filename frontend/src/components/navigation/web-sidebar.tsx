@@ -62,7 +62,7 @@ export function WebSidebar({
               className={cn(
                 "h-11 w-11 items-center justify-center rounded-xl active:bg-neutral-200/70 dark:active:bg-neutral-800/70",
                 isFocused
-                  ? "bg-blue-500/10 active:bg-blue-500/15 dark:active:bg-blue-500/15"
+                  ? "bg-primary-soft active:bg-primary-soft-strong"
                   : isHovered
                     ? "bg-neutral-200/60 dark:bg-neutral-800/60"
                     : null,

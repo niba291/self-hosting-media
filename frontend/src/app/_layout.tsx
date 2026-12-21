@@ -58,13 +58,13 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppThemeProvider>
-        <AppPreferencesProvider>
+      <AppPreferencesProvider>
+        <AppThemeProvider>
           <ImportEventsWatcher />
           <StatusBar style="auto" />
           <Stack screenOptions={{ headerShown: false }} />
-        </AppPreferencesProvider>
-      </AppThemeProvider>
+        </AppThemeProvider>
+      </AppPreferencesProvider>
     </QueryClientProvider>
   );
 }

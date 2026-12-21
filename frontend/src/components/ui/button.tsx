@@ -5,7 +5,7 @@ import { cn } from "@/utils/cn";
 
 const containerVariants: Record<ButtonVariant, string> = {
   primary:
-    "border-blue-600 bg-blue-600 active:bg-blue-700 dark:border-blue-500 dark:bg-blue-500 dark:active:bg-blue-400",
+    "border-primary bg-primary active:bg-primary-pressed",
   secondary:
     "border-neutral-300 bg-white active:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:active:bg-neutral-800",
   ghost: "border-transparent bg-transparent active:bg-neutral-100 dark:active:bg-neutral-800",

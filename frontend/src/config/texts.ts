@@ -1,4 +1,4 @@
-import type { WatchStatus } from "@/interfaces";
+import type { ThemeColorId, WatchStatus } from "@/interfaces";
 
 const UNAVAILABLE_DESCRIPTION = "Este contenido ya no está disponible en el servidor.";
 
@@ -100,6 +100,18 @@ export const TEXTS = {
     serverVersionLabel: "Versión del servidor",
     databaseLabel: "Base de datos",
     mediaRootLabel: "Raíz de medios",
+    primaryColorSection: "Color primario",
+    primaryColorDescription:
+      "Se usa en botones, pestañas, controles activos y progreso.",
+    primaryColorA11y: (name: string) => `Color primario ${name}`,
+    colorNames: {
+      blue: "Azul",
+      violet: "Violeta",
+      green: "Verde",
+      rose: "Rosa",
+      orange: "Naranja",
+      cyan: "Cian",
+    } satisfies Record<ThemeColorId, string>,
     shortsSection: "Shorts",
     shuffleLabel: "Orden aleatorio",
     shuffleDescription: "Al scrollear o al terminar un video, salta a cualquier short.",

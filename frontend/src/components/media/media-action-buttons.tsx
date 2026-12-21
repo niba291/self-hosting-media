@@ -28,7 +28,7 @@ const ACTION_DEFS: readonly ActionDef[] = [
     icon: () => "check",
     activeColorKey: "watched",
     overlayColorKey: "watchedOverlay",
-    activeClassName: "border-blue-600 bg-blue-600/10 backdrop-blur-sm",
+    activeClassName: "border-watched bg-watched-soft backdrop-blur-sm",
     body: (active) => ({ status: active ? "none" : "watched" }),
   },
   {

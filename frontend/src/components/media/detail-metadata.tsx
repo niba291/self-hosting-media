@@ -25,7 +25,7 @@ export function DetailMetadata({ detail, saveError, onOpenParent }: DetailMetada
               accessibilityLabel={detail.parentTitle}
               onPress={() => onOpenParent(parentId)}
             >
-              <Text className="text-sm font-semibold text-blue-600 dark:text-blue-400">
+              <Text className="text-sm font-semibold text-active">
                 {detail.parentTitle}
               </Text>
             </Pressable>

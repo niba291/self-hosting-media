@@ -45,7 +45,7 @@ export function DetailHero({
             accessibilityRole="button"
             accessibilityLabel={playLabel}
             onPress={() => onPlay(playTarget)}
-            className="size-18 items-center justify-center rounded-full bg-blue-600/85 backdrop-blur-sm shadow-lg shadow-black/30 active:opacity-80"
+            className="size-18 items-center justify-center rounded-full bg-primary-overlay backdrop-blur-sm shadow-lg shadow-black/30 active:opacity-80"
             style={{ paddingLeft: 2 }}
           >
             <Icon name="play" size={64} color={white} />

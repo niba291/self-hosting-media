@@ -3,6 +3,8 @@ import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import type { View } from "react-native";
 import type { IconName } from "./ui";
 
+export type ThemeColorId = "blue" | "violet" | "green" | "rose" | "orange" | "cyan";
+
 export interface PlayerContentProps {
   numericId: number | null;
   source?: string;
@@ -33,6 +35,8 @@ export interface AppPreferencesValue {
   setContainerVisible: (id: number, visible: boolean) => void;
   serverUrl: string;
   updateServerUrl: (rawUrl: string) => string | null;
+  primaryColor: ThemeColorId;
+  setPrimaryColor: (color: ThemeColorId) => void;
 }
 
 export interface TabSwipeValue {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ContainerVisibilityCard } from "@/components/settings/container-visibility-card";
+import { PrimaryColorCard } from "@/components/settings/primary-color-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InfoRow } from "@/components/ui/info-row";
@@ -134,6 +135,8 @@ export default function SettingsScreen() {
           </View>
         ) : null}
       </Card>
+
+      <PrimaryColorCard />
 
       <Card className="gap-3">
         <SectionTitle>{TEXTS.settings.shortsSection}</SectionTitle>

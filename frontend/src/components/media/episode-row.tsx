@@ -34,7 +34,7 @@ export const EpisodeRow = memo(function EpisodeRow({ episode, onPress }: Episode
         <View className="flex-row flex-wrap items-center gap-1.5">
           <Text className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{numberLabel}</Text>
           {episode.watchStatus !== "none" ? (
-            <Text className="text-xs font-medium text-blue-600 dark:text-blue-400">
+            <Text className="text-xs font-medium text-active">
               {TEXTS.watchStatus[episode.watchStatus]}
             </Text>
           ) : null}

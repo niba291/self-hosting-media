@@ -14,7 +14,10 @@ function subscribe(callback: () => void) {
         listener();
       }
     });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style"],
+    });
   }
   return () => {
     listeners.delete(callback);
