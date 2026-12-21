@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "self-hosting-media",
+    "name": "Self Hosting Media",
     "slug": "self-hosting-media",
     "version": "1.0.0",
     "orientation": "default",
@@ -11,6 +11,13 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.selfhostingmedia.app",
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -33,9 +40,20 @@
         }
       ],
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#2563eb",
+          "dark": {
+            "backgroundColor": "#0a0a0a"
+          },
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }

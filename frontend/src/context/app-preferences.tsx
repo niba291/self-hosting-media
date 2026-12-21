@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SplashScreen from "expo-splash-screen";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
 import { DEFAULT_API_URL, normalizeApiUrl, setApiUrl } from "@/config/env";
 import { DEFAULT_THEME_COLOR, isThemeColorId } from "@/config/theme-colors";
 import type { AppPreferencesValue, ThemeColorId } from "@/interfaces";
@@ -56,6 +58,13 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!hydrated || Platform.OS === "web") {
+      return;
+    }
+    SplashScreen.hide();
+  }, [hydrated]);
 
   const setContainerVisible = useCallback((id: number, visible: boolean) => {
     setExcludedContainerIds((current) => {

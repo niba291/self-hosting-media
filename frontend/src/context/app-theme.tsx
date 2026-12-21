@@ -80,7 +80,15 @@ function AppThemeValuesProvider({ children }: { children: ReactNode }) {
     shortTextShadow: { ...TEXT_SHADOW, textShadowColor: shortTextShadowColor },
   };
 
-  return <AppThemeContext.Provider value={value}>{children}</AppThemeContext.Provider>;
+  if (Platform.OS === "web") {
+    return <AppThemeContext.Provider value={value}>{children}</AppThemeContext.Provider>;
+  }
+
+  return (
+    <AppThemeContext.Provider value={value}>
+      <View style={{ flex: 1, backgroundColor: background }}>{children}</View>
+    </AppThemeContext.Provider>
+  );
 }
 
 function applyWebThemeVariables(variables: ThemeVariables) {

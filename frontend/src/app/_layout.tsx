@@ -3,6 +3,7 @@ import "@/global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 
 import { AppPreferencesProvider } from "@/context/app-preferences";
@@ -11,6 +12,10 @@ import { useImportEvents } from "@/hooks/use-import-events";
 import { colorScheme } from "nativewind";
 import { useEffect, useState } from "react";
 import { Appearance, Platform } from "react-native";
+
+if (Platform.OS !== "web") {
+  void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+}
 
 function ImportEventsWatcher() {
   useImportEvents();
