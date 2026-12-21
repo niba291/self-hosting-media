@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SIDEBAR_WIDTH } from "@/context/sidebar-layout";
 import { useTheme } from "@/hooks/use-theme";
 import type { WebSidebarProps } from "@/interfaces";
 import { cn } from "@/utils/cn";
@@ -10,8 +11,6 @@ export function WebSidebar({
   descriptors,
   emitter,
   navigateToTab,
-  width,
-  compact,
 }: WebSidebarProps) {
   const insets = useSafeAreaInsets();
   const { active: activeColor, mutedIcon: inactiveColor, tabBorder } = useTheme();
@@ -19,22 +18,22 @@ export function WebSidebar({
 
   return (
     <View
-      className="bg-neutral-50 dark:bg-neutral-950"
+      className="items-center bg-neutral-50 dark:bg-neutral-950"
       style={{
         position: "absolute",
         top: 0,
         bottom: 0,
         left: 0,
-        width,
+        width: SIDEBAR_WIDTH,
         zIndex: 10,
         paddingTop: insets.top + 20,
         paddingBottom: insets.bottom + 20,
-        paddingHorizontal: compact ? 10 : 14,
+        paddingHorizontal: 14,
         borderRightWidth: 1,
         borderRightColor: tabBorder,
       }}
     >
-      <View className="gap-1.5">
+      <View className="gap-2">
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const isFocused = state.index === index;
@@ -61,8 +60,7 @@ export function WebSidebar({
                 }
               }}
               className={cn(
-                "h-11 flex-row items-center rounded-xl active:bg-neutral-200/70 dark:active:bg-neutral-800/70",
-                compact ? "justify-center gap-0 px-0" : "gap-3 px-3",
+                "h-11 w-11 items-center justify-center rounded-xl active:bg-neutral-200/70 dark:active:bg-neutral-800/70",
                 isFocused
                   ? "bg-blue-500/10 active:bg-blue-500/15 dark:active:bg-blue-500/15"
                   : isHovered
@@ -71,15 +69,6 @@ export function WebSidebar({
               )}
             >
               {options.tabBarIcon?.({ color, focused: isFocused })}
-              {compact ? null : (
-                <Text
-                  numberOfLines={1}
-                  className={cn("flex-1 text-sm", isFocused ? "font-semibold" : "font-medium")}
-                  style={{ color }}
-                >
-                  {title}
-                </Text>
-              )}
             </Pressable>
           );
         })}

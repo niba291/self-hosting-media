@@ -1,24 +1,17 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { Platform, useWindowDimensions } from "react-native";
+import { Platform } from "react-native";
 
-export const SIDEBAR_WIDTH = 240;
-export const SIDEBAR_COMPACT_WIDTH = 72;
-export const SIDEBAR_COMPACT_BREAKPOINT = 768;
+export const SIDEBAR_WIDTH = 72;
 
 const SidebarInsetContext = createContext(0);
 
-export function sidebarWidthFor(windowWidth: number): number {
-  if (Platform.OS !== "web") {
-    return 0;
-  }
-  return windowWidth < SIDEBAR_COMPACT_BREAKPOINT ? SIDEBAR_COMPACT_WIDTH : SIDEBAR_WIDTH;
+export function sidebarInsetFor(platform: string): number {
+  return platform === "web" ? SIDEBAR_WIDTH : 0;
 }
 
 export function SidebarLayoutProvider({ children }: { children: ReactNode }) {
-  const { width } = useWindowDimensions();
-
   return (
-    <SidebarInsetContext.Provider value={sidebarWidthFor(width)}>
+    <SidebarInsetContext.Provider value={sidebarInsetFor(Platform.OS)}>
       {children}
     </SidebarInsetContext.Provider>
   );

@@ -19,10 +19,7 @@ export type FloatingTabBarProps = MaterialTopTabBarProps & {
   blurTargetRef?: RefObject<ComponentRef<typeof View> | null>;
 };
 
-export type WebSidebarProps = MaterialTopTabBarProps & {
-  width: number;
-  compact: boolean;
-};
+export type WebSidebarProps = MaterialTopTabBarProps;
 
 export interface ViewableToken {
   index: number | null | undefined;
