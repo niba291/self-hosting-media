@@ -12,6 +12,7 @@ pub enum SortField {
     Added,
     Year,
     LastWatched,
+    Favorited,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +153,7 @@ fn parse_sort(value: &str) -> Result<SortField, AppError> {
         "added" => Ok(SortField::Added),
         "year" => Ok(SortField::Year),
         "lastWatched" => Ok(SortField::LastWatched),
+        "favorited" => Ok(SortField::Favorited),
         other => Err(bad_request(format!("invalid sort {other:?}"))),
     }
 }

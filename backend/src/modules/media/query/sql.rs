@@ -97,6 +97,13 @@ pub fn order_clause(filters: &MediaFilters) -> String {
         SortField::LastWatched => format!(
             " ORDER BY ws.updated_at IS NULL ASC, ws.updated_at {direction}, media.id {direction}"
         ),
+        SortField::Favorited => {
+            let favorited =
+                "COALESCE(ws.favorited_at, CASE WHEN ws.favorite = 1 THEN ws.updated_at END)";
+            format!(
+                " ORDER BY {favorited} IS NULL ASC, {favorited} {direction}, media.id {direction}"
+            )
+        }
     }
 }
 

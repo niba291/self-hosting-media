@@ -174,6 +174,53 @@ async fn list_orders_by_title_year_added_and_last_watched() {
 }
 
 #[tokio::test]
+async fn list_orders_by_favorited_time() {
+    let app = TestApp::new().await;
+    for index in 1..=3 {
+        insert_media(
+            &app.pool,
+            Seed::new(index, "movie", &format!("Movie {index}"))
+                .created(&format!("2024-01-0{index} 00:00:00")),
+        )
+        .await;
+        insert_watch_state(
+            &app.pool,
+            index,
+            0.0,
+            None,
+            "none",
+            true,
+            "2024-02-01 00:00:00",
+        )
+        .await;
+    }
+    for (id, favorited_at) in [
+        (1, "2024-03-01 10:00:00.000"),
+        (2, "2024-03-03 10:00:00.000"),
+        (3, "2024-03-02 10:00:00.000"),
+    ] {
+        sqlx::query("UPDATE watch_state SET favorited_at = ? WHERE media_id = ?")
+            .bind(favorited_at)
+            .bind(id)
+            .execute(&app.pool)
+            .await
+            .unwrap();
+    }
+
+    let (status, body) = app
+        .get("/api/media?favorite=true&sort=favorited&order=desc")
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(titles(&body), vec!["Movie 2", "Movie 3", "Movie 1"]);
+
+    let (status, body) = app
+        .get("/api/media?favorite=true&sort=favorited&order=asc")
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(titles(&body), vec!["Movie 1", "Movie 3", "Movie 2"]);
+}
+
+#[tokio::test]
 async fn list_rejects_invalid_filter_values() {
     let app = TestApp::new().await;
     for uri in [

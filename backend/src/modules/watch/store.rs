@@ -67,12 +67,25 @@ pub async fn upsert_watch_row(
     favorite: bool,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO watch_state (media_id, position_secs, duration_secs, status, favorite, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now')) ON CONFLICT(media_id) DO UPDATE SET position_secs = excluded.position_secs, duration_secs = excluded.duration_secs, status = excluded.status, favorite = excluded.favorite, updated_at = datetime('now')",
+        "INSERT INTO watch_state (media_id, position_secs, duration_secs, status, favorite, favorited_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, CASE WHEN ? THEN strftime('%Y-%m-%d %H:%M:%f', 'now') ELSE NULL END, datetime('now')) \
+         ON CONFLICT(media_id) DO UPDATE SET \
+         position_secs = excluded.position_secs, \
+         duration_secs = excluded.duration_secs, \
+         status = excluded.status, \
+         favorited_at = CASE \
+           WHEN excluded.favorite = 0 THEN NULL \
+           WHEN watch_state.favorite = 1 THEN COALESCE(watch_state.favorited_at, excluded.favorited_at) \
+           ELSE excluded.favorited_at \
+         END, \
+         favorite = excluded.favorite, \
+         updated_at = datetime('now')",
     )
     .bind(media_id)
     .bind(position_secs)
     .bind(duration_secs)
     .bind(status)
+    .bind(if favorite { 1 } else { 0 })
     .bind(if favorite { 1 } else { 0 })
     .execute(pool)
     .await?;

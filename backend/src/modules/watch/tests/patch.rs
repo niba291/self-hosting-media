@@ -117,6 +117,67 @@ async fn patch_status_none_with_favorite_keeps_favorite_row() {
 }
 
 #[tokio::test]
+async fn patch_favorite_tracks_favorited_at_only_when_added() {
+    let app = TestApp::new().await;
+    insert_media(&app.pool, Seed::new(1, "movie", "Movie")).await;
+
+    let (status, _) = app
+        .patch("/api/media/1/watch-state", json!({ "favorite": true }))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let favorite_at = |pool: sqlx::SqlitePool| async move {
+        sqlx::query_scalar::<_, Option<String>>(
+            "SELECT favorited_at FROM watch_state WHERE media_id = 1",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    let initial = favorite_at(app.pool.clone())
+        .await
+        .expect("favorite should set favorited_at");
+
+    sqlx::query(
+        "UPDATE watch_state SET favorited_at = '2024-01-01 00:00:00.000' WHERE media_id = 1",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
+    let (status, _) = app
+        .patch("/api/media/1/watch-state", json!({ "status": "dropped" }))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = app
+        .put(
+            "/api/media/1/watch-state",
+            json!({ "positionSecs": 100, "durationSecs": 1000 }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        favorite_at(app.pool.clone()).await.as_deref(),
+        Some("2024-01-01 00:00:00.000")
+    );
+
+    let (status, _) = app
+        .patch("/api/media/1/watch-state", json!({ "favorite": false }))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(favorite_at(app.pool.clone()).await, None);
+
+    let (status, _) = app
+        .patch("/api/media/1/watch-state", json!({ "favorite": true }))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let refavorited = favorite_at(app.pool.clone())
+        .await
+        .expect("favorite should set favorited_at again");
+    assert_ne!(refavorited, "2024-01-01 00:00:00.000");
+    assert!(!initial.is_empty());
+}
+
+#[tokio::test]
 async fn patch_rejects_invalid_values() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(1, "movie", "Movie")).await;
