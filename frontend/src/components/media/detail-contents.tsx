@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { EpisodeRow } from "@/components/media/episode-row";
 import { SearchSortBar } from "@/components/media/search-sort-bar";
 import { SeriesCard } from "@/components/media/series-card";
+import { TagFilterDialog } from "@/components/media/tag-filter-dialog";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs } from "@/components/ui/tabs";
@@ -15,17 +17,21 @@ export function DetailContents({
   showContentTabs,
   activeContentTab,
   activeGroupEmpty,
+  selectedTag,
+  tags,
   contentSearch,
   detailOrder,
   containerRows,
   containerCardWidth,
   childVideos,
+  onSelectTag,
   onSelectSeason,
   onChangeSearch,
   onToggleDetailOrder,
   onChangeTab,
   onPressItem,
 }: DetailContentsProps) {
+  const [tagsDialogVisible, setTagsDialogVisible] = useState(false);
   const isEmpty = seasons.length === 0 || episodeCount === 0;
 
   return (
@@ -55,6 +61,13 @@ export function DetailContents({
             onChangeSearch={onChangeSearch}
             order={detailOrder}
             onToggleOrder={onToggleDetailOrder}
+            tagsActive={selectedTag !== undefined}
+            onOpenTags={() => setTagsDialogVisible(true)}
+            tagsA11yLabel={
+              selectedTag !== undefined
+                ? TEXTS.library.tagsFilterActiveA11y(selectedTag)
+                : undefined
+            }
           />
           {showContentTabs ? (
             <Tabs
@@ -90,6 +103,13 @@ export function DetailContents({
           )}
         </>
       )}
+      <TagFilterDialog
+        visible={tagsDialogVisible}
+        tags={tags}
+        selected={selectedTag}
+        onSelect={onSelectTag}
+        onClose={() => setTagsDialogVisible(false)}
+      />
     </View>
   );
 }

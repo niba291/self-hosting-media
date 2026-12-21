@@ -7,6 +7,7 @@ import type {
   PlayTarget,
   SeasonSummary,
   SortOrder,
+  Tag,
 } from "@/interfaces";
 import { groupEpisodesBySeason } from "@/utils/media";
 
@@ -41,6 +42,41 @@ export function filterEpisodesByTitle(episodes: MediaSummary[], search: string):
     return episodes;
   }
   return episodes.filter((episode) => episode.title.toLowerCase().includes(normalized));
+}
+
+export function filterEpisodesByTag(
+  episodes: MediaSummary[],
+  tag: string | undefined,
+): MediaSummary[] {
+  if (!tag) {
+    return episodes;
+  }
+  return episodes.filter((episode) => episode.tags.includes(tag));
+}
+
+export function collectEpisodeTags(episodes: MediaSummary[]): Tag[] {
+  const counts = new Map<string, number>();
+  for (const episode of episodes) {
+    for (const tag of episode.tags) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort(([nameA, countA], [nameB, countB]) => {
+      if (countA !== countB) {
+        return countB - countA;
+      }
+      const lowerA = nameA.toLowerCase();
+      const lowerB = nameB.toLowerCase();
+      if (lowerA !== lowerB) {
+        return lowerA < lowerB ? -1 : 1;
+      }
+      if (nameA === nameB) {
+        return 0;
+      }
+      return nameA < nameB ? -1 : 1;
+    })
+    .map(([name, count], index) => ({ id: index + 1, name, count }));
 }
 
 export function sortEpisodes(episodes: MediaSummary[], order: SortOrder): MediaSummary[] {

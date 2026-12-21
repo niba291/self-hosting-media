@@ -93,6 +93,9 @@ export interface DetailContentsProps {
   containerRows: MediaSummary[][];
   containerCardWidth: number;
   childVideos: MediaSummary[];
+  selectedTag: string | undefined;
+  tags: Tag[];
+  onSelectTag: (name: string | undefined) => void;
   onSelectSeason: (seasonNumber: number) => void;
   onChangeSearch: (search: string) => void;
   onToggleDetailOrder: () => void;

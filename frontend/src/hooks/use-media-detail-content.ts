@@ -12,6 +12,8 @@ import { containerHref as mediaContainerHref, mediaHref } from "@/utils/media";
 import { goBackOr } from "@/utils/navigation";
 import {
   chunkItems,
+  collectEpisodeTags,
+  filterEpisodesByTag,
   filterEpisodesByTitle,
   resolveActiveEpisodes,
   resolveActiveSeasonNumber,
@@ -33,6 +35,7 @@ export function useMediaDetailContent(
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [externalError, setExternalError] = useState<string | null>(null);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
+  const [selectedTag, setSelectedTag] = useState<string | undefined>(undefined);
   const [contentSearch, setContentSearch] = useState("");
   const [contentTab, setContentTab] = useState<DetailContentTab>("containers");
   const { order: detailOrder, toggleOrder: toggleDetailOrder } = useSortOrder("asc");
@@ -48,9 +51,14 @@ export function useMediaDetailContent(
     [detail, seasons, activeSeason],
   );
   const allGroups = useMemo(() => splitEpisodes(activeEpisodes), [activeEpisodes]);
+  const availableTags = useMemo(() => collectEpisodeTags(activeEpisodes), [activeEpisodes]);
+  const taggedEpisodes = useMemo(
+    () => filterEpisodesByTag(activeEpisodes, selectedTag),
+    [activeEpisodes, selectedTag],
+  );
   const filteredEpisodes = useMemo(
-    () => filterEpisodesByTitle(activeEpisodes, contentSearch),
-    [activeEpisodes, contentSearch],
+    () => filterEpisodesByTitle(taggedEpisodes, contentSearch),
+    [taggedEpisodes, contentSearch],
   );
   const sortedEpisodes = useMemo(
     () => sortEpisodes(filteredEpisodes, detailOrder),
@@ -71,6 +79,11 @@ export function useMediaDetailContent(
     () => resolvePlayTarget(detail?.episodes ?? []),
     [detail?.episodes],
   );
+
+  const handleSelectSeason = useCallback((seasonNumber: number) => {
+    setSelectedSeason(seasonNumber);
+    setSelectedTag(undefined);
+  }, []);
 
   const goBack = useCallback(() => goBackOr("/"), []);
 
@@ -114,7 +127,10 @@ export function useMediaDetailContent(
     patchMutation,
     seasons,
     activeSeason,
-    setSelectedSeason,
+    setSelectedSeason: handleSelectSeason,
+    selectedTag,
+    setSelectedTag,
+    tags: availableTags,
     contentSearch,
     setContentSearch,
     detailOrder,

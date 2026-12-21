@@ -86,11 +86,14 @@ export function MediaDetailScreen({
           showContentTabs={content.showContentTabs}
           activeContentTab={content.activeContentTab}
           activeGroupEmpty={content.activeGroupEmpty}
+          selectedTag={content.selectedTag}
+          tags={content.tags}
           contentSearch={content.contentSearch}
           detailOrder={content.detailOrder}
           containerRows={content.containerRows}
           containerCardWidth={content.containerCardWidth}
           childVideos={content.childVideos}
+          onSelectTag={content.setSelectedTag}
           onSelectSeason={content.setSelectedSeason}
           onChangeSearch={content.setContentSearch}
           onToggleDetailOrder={content.toggleDetailOrder}
