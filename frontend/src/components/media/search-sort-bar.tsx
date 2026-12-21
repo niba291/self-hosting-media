@@ -46,15 +46,17 @@ export function SearchSortBar({
           <Icon name="filter" size={20} color={tagsActive ? accent : muted} />
         </Pressable>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={order === "asc" ? TEXTS.sort.ascA11y : TEXTS.sort.descA11y}
-        accessibilityState={{ selected: order === "desc" }}
-        onPress={onToggleOrder}
-        className="h-10 w-10 items-center justify-center rounded-md border border-neutral-300 bg-white active:opacity-80 dark:border-neutral-700 dark:bg-neutral-900"
-      >
-        <Icon name={order === "asc" ? "arrow-up" : "arrow-down"} size={20} color={muted} />
-      </Pressable>
+      {onToggleOrder && order ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={order === "asc" ? TEXTS.sort.ascA11y : TEXTS.sort.descA11y}
+          accessibilityState={{ selected: order === "desc" }}
+          onPress={onToggleOrder}
+          className="h-10 w-10 items-center justify-center rounded-md border border-neutral-300 bg-white active:opacity-80 dark:border-neutral-700 dark:bg-neutral-900"
+        >
+          <Icon name={order === "asc" ? "arrow-up" : "arrow-down"} size={20} color={muted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

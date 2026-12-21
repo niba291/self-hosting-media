@@ -20,18 +20,12 @@ export interface PosterGridSkeletonProps {
   rows?: number;
 }
 
-export interface TagChipsProps {
-  tags: Tag[];
-  selected: string | undefined;
-  onSelect: (name: string | undefined) => void;
-}
-
 export interface SortToggleConfig {
   order: SortOrder;
   onToggleOrder: () => void;
 }
 
-export interface SearchSortBarProps extends SortToggleConfig {
+export interface SearchSortBarProps extends Partial<SortToggleConfig> {
   placeholder: string;
   search: string;
   onChangeSearch: (value: string) => void;
@@ -48,7 +42,7 @@ export interface TagFilterDialogProps {
   onClose: () => void;
 }
 
-export interface MediaBrowseHeaderProps {
+export interface MediaBrowseHeaderProps extends Partial<SortToggleConfig> {
   title: string;
   children?: ReactNode;
   searchPlaceholder: string;

@@ -21,7 +21,7 @@ function goBack() {
   goBackOr("/");
 }
 
-function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
+function PlayerContent({ numericId, source, tag, q, order }: PlayerContentProps) {
   const isFocused = useIsFocused();
   const { isLandscape, handleManualRotate } = usePlayerViewport();
   const { detailQuery, detail, parentQuery, sequence, initialIndex } = usePlayerSequence({
@@ -29,6 +29,7 @@ function PlayerContent({ numericId, source, tag, q }: PlayerContentProps) {
     source,
     tag,
     q,
+    order,
   });
 
   const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
@@ -134,8 +135,9 @@ export default function PlayerScreen() {
     source?: string | string[];
     tag?: string | string[];
     q?: string | string[];
+    order?: string | string[];
   }>();
-  const { numericId, source, tag, q } = parsePlayerParams(params);
+  const { numericId, source, tag, q, order } = parsePlayerParams(params);
 
   return (
     <>
@@ -146,6 +148,7 @@ export default function PlayerScreen() {
         source={source}
         tag={tag}
         q={q}
+        order={order}
       />
     </>
   );

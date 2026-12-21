@@ -118,6 +118,7 @@ export interface UsePlayerViewportResult {
 
 export interface UseMediaBrowseOptions {
   source?: PlayerSource;
+  order?: SortOrder;
   tagsParams?: UseTagsParams;
 }
 
@@ -232,4 +233,5 @@ export interface PlayerSequenceParams {
   source?: string;
   tag?: string;
   q?: string;
+  order?: SortOrder;
 }

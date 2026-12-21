@@ -36,7 +36,9 @@ export function parseMediaId(raw: string | string[] | undefined): number | null 
 }
 
 export function playerHref(id: number, context?: PlayerContext): Href {
-  const params: { id: string; source?: string; tag?: string; q?: string } = { id: String(id) };
+  const params: { id: string; source?: string; tag?: string; q?: string; order?: string } = {
+    id: String(id),
+  };
   if (context?.source) {
     params.source = context.source;
   }
@@ -45,6 +47,9 @@ export function playerHref(id: number, context?: PlayerContext): Href {
   }
   if (context?.q) {
     params.q = context.q;
+  }
+  if (context?.order) {
+    params.order = context.order;
   }
   return { pathname: "/player/[id]", params };
 }

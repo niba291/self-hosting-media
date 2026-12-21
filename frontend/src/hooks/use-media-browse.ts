@@ -7,6 +7,7 @@ import { mediaHref } from "@/utils/media";
 
 export function useMediaBrowse({
   source,
+  order,
   tagsParams,
 }: UseMediaBrowseOptions = {}): UseMediaBrowseResult {
   const router = useRouter();
@@ -27,11 +28,13 @@ export function useMediaBrowse({
       router.push(
         mediaHref(
           item,
-          source ? { source, tag, q: hasQuery ? debouncedQuery : undefined } : undefined,
+          source
+            ? { source, tag, q: hasQuery ? debouncedQuery : undefined, order }
+            : undefined,
         ),
       );
     },
-    [router, source, tag, hasQuery, debouncedQuery],
+    [router, source, tag, order, hasQuery, debouncedQuery],
   );
 
   return {

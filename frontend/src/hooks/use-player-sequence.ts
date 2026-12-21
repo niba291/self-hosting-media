@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { MediaSummary, PlayerSequenceParams } from "@/interfaces";
 import { useContinueWatching, useLibraryDetail, useMediaList } from "@/hooks/use-media";
 
-export function usePlayerSequence({ numericId, source, tag, q }: PlayerSequenceParams) {
+export function usePlayerSequence({ numericId, source, tag, q, order }: PlayerSequenceParams) {
   const detailQuery = useLibraryDetail(numericId);
   const detail = detailQuery.data;
   const parentId = detail?.parentId ?? null;
@@ -20,7 +20,7 @@ export function usePlayerSequence({ numericId, source, tag, q }: PlayerSequenceP
       favorite: true,
       includeContainers: false,
       sort: "favorited",
-      order: "desc",
+      order: order ?? "desc",
     },
     isFavoritesSource,
   );

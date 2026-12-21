@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { MediaSummary, WatchState, WatchStatePatch, WatchStatus } from "./api";
+import type { MediaSummary, SortOrder, WatchState, WatchStatePatch, WatchStatus } from "./api";
 
 export interface ShortItemProps {
   item: MediaSummary;
@@ -215,6 +215,7 @@ export interface PlayerRouteParams {
   source?: RouteParam;
   tag?: RouteParam;
   q?: RouteParam;
+  order?: RouteParam;
 }
 
 export interface ParsedPlayerParams {
@@ -222,6 +223,7 @@ export interface ParsedPlayerParams {
   source?: string;
   tag?: string;
   q?: string;
+  order?: SortOrder;
 }
 
 export type PlayerSource = "home" | "favorites" | "continue";
@@ -230,4 +232,5 @@ export interface PlayerContext {
   source?: PlayerSource;
   tag?: string;
   q?: string;
+  order?: SortOrder;
 }

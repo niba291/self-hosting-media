@@ -8,12 +8,14 @@ import { TEXTS } from "@/config/texts";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useMediaList } from "@/hooks/use-media";
 import { useMediaBrowse } from "@/hooks/use-media-browse";
+import { useSortOrder } from "@/hooks/use-sort-order";
 import type { MediaSummary } from "@/interfaces";
 
 export default function FavoritesScreen() {
   const { layout } = useGridLayout(POSTER_GRID);
   const [tab, setTab] = useState<"videos" | "containers">("videos");
   const isCollectionsTab = tab === "containers";
+  const { order, toggleOrder } = useSortOrder("desc");
   const {
     tag,
     setTag,
@@ -27,6 +29,7 @@ export default function FavoritesScreen() {
     openMedia,
   } = useMediaBrowse({
     source: "favorites",
+    order,
     tagsParams: isCollectionsTab
       ? { favorite: true, onlyContainers: true }
       : { favorite: true, includeContainers: false },
@@ -39,7 +42,7 @@ export default function FavoritesScreen() {
       favorite: true,
       includeContainers: false,
       sort: "favorited",
-      order: "desc",
+      order,
     },
     !isCollectionsTab,
   );
@@ -50,7 +53,7 @@ export default function FavoritesScreen() {
       favorite: true,
       onlyContainers: true,
       sort: "favorited",
-      order: "desc",
+      order,
     },
     isCollectionsTab,
   );
@@ -80,6 +83,8 @@ export default function FavoritesScreen() {
       tags={tagsQuery.items}
       selectedTag={tag}
       onSelectTag={setTag}
+      order={order}
+      onToggleOrder={toggleOrder}
       listTitle={
         isCollectionsTab ? TEXTS.favorites.collectionsListTitle : TEXTS.favorites.listTitle
       }

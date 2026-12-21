@@ -13,11 +13,14 @@ function firstValue(value: RouteParam): string | undefined {
 }
 
 export function parsePlayerParams(params: PlayerRouteParams): ParsedPlayerParams {
+  const rawOrder = firstValue(params.order)?.trim();
+  const order = rawOrder === "asc" || rawOrder === "desc" ? rawOrder : undefined;
   return {
     numericId: parseMediaId(params.id),
     source: firstValue(params.source),
     tag: firstValue(params.tag),
     q: firstValue(params.q),
+    order,
   };
 }
 
