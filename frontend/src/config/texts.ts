@@ -105,8 +105,8 @@ export const TEXTS = {
     shuffleDescription: "Al scrollear o al terminar un video, salta a cualquier short.",
     shuffleA11y: "Orden aleatorio en Shorts",
     containersSection: "Contenedores",
-    containersToggleA11y: (expanded: boolean) =>
-      expanded ? "Ocultar contenedores" : "Mostrar contenedores",
+    containersOpenA11y: "Abrir contenedores",
+    containersCloseA11y: "Cerrar contenedores",
     containersDescription:
       "Ocultá un contenedor para que desaparezca, junto con todos sus hijos, de Inicio, Biblioteca, Shorts, «Continuar viendo», búsqueda y etiquetas.",
     containersLoading: "Cargando contenedores…",
