@@ -49,12 +49,14 @@
   },
   "scripts": {
     "start": "expo start",
+    "start-web": "expo start --web",
     "tunnel": "npx expo start --tunnel ngrok",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "jest",
     "lint": "expo lint",
+    "build": "npx expo export --platform web",
     "typecheck": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "apk": "npx eas-cli build --platform android --profile preview"
   },
