@@ -116,13 +116,19 @@ pub async fn detail(
     State(state): State<AppState>,
     Path(raw_id): Path<String>,
 ) -> Result<Json<MediaDetail>, AppError> {
-    let id = parse_id(&raw_id)?;
-    Ok(Json(store::load_media_detail(state.pool(), id).await?))
+    load_detail(&state, raw_id).await
 }
 
 pub async fn library_detail(
     State(state): State<AppState>,
     Path(raw_id): Path<String>,
+) -> Result<Json<MediaDetail>, AppError> {
+    load_detail(&state, raw_id).await
+}
+
+async fn load_detail(
+    state: &AppState,
+    raw_id: String,
 ) -> Result<Json<MediaDetail>, AppError> {
     let id = parse_id(&raw_id)?;
     Ok(Json(store::load_media_detail(state.pool(), id).await?))
