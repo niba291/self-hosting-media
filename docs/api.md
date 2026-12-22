@@ -1,36 +1,36 @@
-# Contrato de API
+# API Contract
 
-Base: `http://192.168.1.71:8081/api` (el compose publica `${API_PORT:-8081}` en el host y el contenedor escucha en el puerto `8080`; en desarrollo local `BIND_ADDR` usa `0.0.0.0:8080`).
+Base URL: `http://192.168.1.71:8081/api` (Docker Compose publishes `${API_PORT:-8081}` on the host and the container listens on port `8080`; in local development `BIND_ADDR` defaults to `0.0.0.0:8080`).
 
-- JSON en `application/json` salvo streaming (`video/*`), imágenes (`image/*`) y eventos SSE (`text/event-stream`).
-- Sin autenticación ni usuarios: pensado para LAN/Tailscale. CORS permisivo.
-- Los campos JSON van en `camelCase`; las columnas SQL en `snake_case`.
-- Los parámetros de query desconocidos se ignoran en los listados; los valores inválidos de parámetros conocidos responden `400 bad_request`.
-- Errores con forma estable:
+- JSON is served as `application/json`, except streaming (`video/*`), images (`image/*`) and SSE events (`text/event-stream`).
+- No authentication or users: designed for a trusted LAN/Tailscale network. CORS is permissive.
+- JSON fields use `camelCase`; SQL columns use `snake_case`.
+- Unknown query parameters are ignored on list endpoints; invalid values for known parameters return `400 bad_request`.
+- Errors have a stable shape:
 
 ```json
 { "error": "not_found", "message": "media 42 not found" }
 ```
 
-Códigos y estados HTTP:
+Error codes and HTTP statuses:
 
-| `error` | HTTP | Cuándo |
+| `error` | HTTP | When |
 | --- | --- | --- |
-| `bad_request` | 400 | Id/query/JSON/body inválido. |
-| `forbidden` | 403 | Falta permiso al resolver/abrir un archivo de medios. |
-| `not_found` | 404 | Ruta, media, archivo o thumbnail inexistente. |
-| `method_not_allowed` | 405 | Método HTTP no soportado en la ruta. |
-| `conflict` | 409 | Ya hay una importación en curso. |
-| `service_unavailable` | 503 | Falla de generación con `ffmpeg` (cacheada) o health degradado. |
-| `internal` | 500 | Error interno; el `message` público es siempre `"internal server error"`. |
+| `bad_request` | 400 | Invalid id, query, JSON or request body. |
+| `forbidden` | 403 | Missing permission when resolving or opening a media file. |
+| `not_found` | 404 | Unknown route, media, file or thumbnail. |
+| `method_not_allowed` | 405 | Unsupported HTTP method on a known route. |
+| `conflict` | 409 | An import is already running. |
+| `service_unavailable` | 503 | `ffmpeg` generation failure (cached) or degraded health. |
+| `internal` | 500 | Internal error; the public `message` is always `"internal server error"`. |
 
-Rutas desconocidas: `404` con `{ "error": "not_found", "message": "route not found" }`. Rutas conocidas con método incorrecto: `405` con `{ "error": "method_not_allowed", "message": "method not allowed" }`.
+Unknown routes return `404` with `{ "error": "not_found", "message": "route not found" }`. Known routes with the wrong method return `405` with `{ "error": "method_not_allowed", "message": "method not allowed" }`.
 
 ---
 
-## Tipos base
+## Base types
 
-No existe `kind` ni filtros por tipo: los shorts se derivan de la duración y las series/colecciones de `isContainer`.
+There is no `kind` field or type filter: shorts are derived from duration and series/collections from `isContainer`.
 
 ```ts
 type WatchStatus = 'none' | 'watching' | 'watched' | 'dropped';
@@ -74,6 +74,7 @@ interface MediaSummary {
   tags: string[];
   progressPct: number;
   watchStatus: WatchStatus;
+  favorite: boolean;
 }
 
 interface SeasonSummary {
@@ -85,11 +86,11 @@ interface SeasonSummary {
 interface MediaDetail extends MediaSummary {
   path: string;
   ratingUrl: string | null;
-  bannerUrl: string | null;      // /api/media/{id}/banner sin query de versión
+  bannerUrl: string | null;      // /api/media/{id}/banner without a version query
   sizeBytes: number | null;
   watchState: WatchState;
-  episodes: MediaSummary[];      // hijos directos
-  seasons: SeasonSummary[];      // vacío si no es contenedor
+  episodes: MediaSummary[];      // direct children
+  seasons: SeasonSummary[];      // empty if the item is not a container
 }
 
 interface PaginatedMedia {
@@ -130,15 +131,17 @@ interface ImportRunSummary {
 }
 ```
 
-Notas de agregación de `MediaSummary`:
+`MediaSummary` aggregation notes:
 
-- `thumbnailUrl`/`posterUrl` y `backdropUrl` se versionan con `mtime` y `sizeBytes` (0 si faltan).
-- En contenedores, `available` es `true` si tiene algún hijo directo disponible (o su propio `available` si no tiene hijos). `progressPct` usa el progreso propio del contenedor si registró duración de reproducción; si no, el promedio del progreso de sus hijos directos. `watchStatus` usa el estado propio si no es `none`; si no: `watching` si algún hijo está `watching`, `watched` si todos los hijos están `watched`, `watching` si hay algún `watched`, y `none` en caso contrario.
-- `progressPct` se calcula con `watch_state.duration_secs` (no con la duración del archivo) y se redondea a un decimal; sin progreso registrado es `0`.
+- `thumbnailUrl`/`posterUrl` and `backdropUrl` are versioned with `mtime` and `sizeBytes` (`0` when missing).
+- On containers, `available` is `true` if it has at least one available direct child (or its own `available` when it has no children). `progressPct` uses the container's own progress when it has a recorded playback duration; otherwise it is the average progress of its direct children. `watchStatus` uses the container's own status when it is not `none`; otherwise: `watching` if any child is `watching`, `watched` if all children are `watched`, `watching` if any child is `watched`, and `none` otherwise.
+- `progressPct` is computed from `watch_state.duration_secs` (not the file duration) and rounded to one decimal place; it is `0` when no progress has been recorded.
+- `favorite` is derived from `watch_state.favorite` (`false` when there is no watch state).
+- `tags` are ordered case-insensitively by name.
 
 ---
 
-## GET `/` (raíz, fuera de `/api`)
+## GET `/` (root, outside `/api`)
 
 ```json
 {
@@ -174,40 +177,41 @@ Notas de agregación de `MediaSummary`:
 { "status": "ok", "version": "0.1.0", "database": "ok", "mediaRoot": "/srv/data/folders" }
 ```
 
-- `200` si SQLite responde y `SCAN_ROOT` existe y es un directorio; si no, `503` con `status: "degraded"` y `database: "ok" | "error"`.
-- `mediaRoot` informa el valor configurado de `SCAN_ROOT`.
+- `200` when SQLite responds and `SCAN_ROOT` exists and is a directory; otherwise `503` with `status: "degraded"` and `database: "ok" | "error"`.
+- `mediaRoot` reports the configured value of `SCAN_ROOT`.
 
 ---
 
 ## GET `/api/media`
 
-Listado paginado con filtros.
+Paginated list with filters.
 
-| Parámetro | Tipo | Default | Notas |
+| Parameter | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `tag` | string | — | Repetible; exige todas las tags (AND, sin distinguir mayúsculas). Se deduplica. |
-| `q` | string | — | Busca en `title` y `description` con `LIKE` sin distinguir mayúsculas; `%` y `_` se tratan literalmente. |
-| `status` | `none\|watching\|watched\|dropped` | — | Filtra por `watch_state.status`. |
-| `favorite` | `true\|false\|1\|0` | — | Filtra por favorito (faltante = `false`). |
-| `parentId` | number | — | Hijos directos del contenedor indicado. |
-| `includeContainers` | bool | `true` | `false` oculta contenedores. |
-| `onlyContainers` | bool | `false` | `true` muestra solo contenedores. |
-| `topLevel` | bool | `false` | `true` filtra `parent_id IS NULL`. |
-| `folder` | string | — | `__root__` (paths sin `/`), `folders` (directos bajo `folders/`), o prefijo `folder` exacto / `folder/...`. |
-| `excludeContainerIds` | number | — | Repetible; excluye los contenedores indicados y todos sus descendientes (subárbol por `parent_id`). Los contenedores hermanos siguen visibles. |
-| `sort` | `title\|added\|year\|lastWatched` | `added` | |
+| `tag` | string | — | Repeatable; requires all tags (AND, case-insensitive). Deduplicated. |
+| `q` | string | — | Searches `title` and `description` with case-insensitive `LIKE`; `%` and `_` are treated literally. |
+| `status` | `none\|watching\|watched\|dropped` | — | Filters by `watch_state.status`. |
+| `favorite` | `true\|false\|1\|0` | — | Filters by favorite (missing = `false`). |
+| `parentId` | number | — | Direct children of the given container. |
+| `includeContainers` | bool | `true` | `false` hides containers. |
+| `onlyContainers` | bool | `false` | `true` shows only containers. |
+| `topLevel` | bool | `false` | `true` filters `parent_id IS NULL`. |
+| `folder` | string | — | `__root__` (paths without `/`), `folders` (direct children under `folders/`), or an exact `folder` / `folder/...` prefix. |
+| `excludeContainerIds` | number | — | Repeatable; excludes the given containers and all their descendants (subtree via `parent_id`). Sibling containers remain visible. |
+| `sort` | `title\|added\|year\|lastWatched\|favorited` | `added` | See sorting rules below. |
 | `order` | `asc\|desc` | `desc` | |
-| `page` | number | `1` | Debe ser ≥ 1. |
-| `pageSize` | number | `40` | Entre 1 y 100. |
+| `page` | number | `1` | Must be ≥ 1. |
+| `pageSize` | number | `40` | Between 1 and 100. |
 
-Ordenamiento:
+Sorting:
 
-- `added`: `created_at` y luego `id` (dirección indicada).
-- `title`: `title COLLATE NOCASE` y luego `id`.
-- `year`: nulos al final (`year IS NULL ASC`), luego `year` e `id`.
-- `lastWatched`: sin watch-state al final (`ws.updated_at IS NULL ASC`), luego `ws.updated_at` e `id`.
+- `added`: `created_at`, then `id` (in the requested direction).
+- `title`: `title COLLATE NOCASE`, then `id`.
+- `year`: nulls last (`year IS NULL ASC`), then `year` and `id`.
+- `lastWatched`: items without watch state last (`ws.updated_at IS NULL ASC`), then `ws.updated_at` and `id`.
+- `favorited`: most recently favorited first according to `ws.favorited_at` (set when added to favorites and preserved while it remains a favorite); falls back to `ws.updated_at` for existing favorites without a timestamp, with non-favorites last. Then `id`.
 
-Respuesta `200`:
+Response `200`:
 
 ```json
 {
@@ -219,33 +223,60 @@ Respuesta `200`:
 }
 ```
 
-Los media con `available=false` siguen apareciendo en el listado (el campo `available` lo indica).
+Media with `available=false` still appear in lists (indicated by the `available` field).
 
 ---
 
 ## GET `/api/media/{id}`
 
-`200` → `MediaDetail` para cualquier fila existente, aunque tenga `available=false` (no hay parámetro `includeMissing`). No es necesario que el id sea de nivel superior.
+`200` → `MediaDetail` for any existing row, even when `available=false` (there is no `includeMissing` parameter). The id does not have to be a top-level entity.
 
-- `404` si el id no existe en SQLite; `400` si no es numérico.
-- `episodes`: hijos directos (`parent_id = id`) ordenados por `COALESCE(seasonNumber, 1)`, episodios numerados antes que sin número y, entre los sin número, por `created_at DESC`; luego `episodeNumber` e `id` ascendentes.
-- `seasons`: solo si el item es contenedor; agrupa `episodes` por `seasonNumber ?? 1`, con temporada `0` (especiales) al final. El `title` de cada temporada sale de la tabla `seasons` y actualmente se devuelve `null`.
-- `watchState`: fila de `watch_state` o estado por defecto (`positionSecs: 0`, `durationSecs: null`, `status: "none"`, `favorite: false`, `updatedAt` = `updated_at` del media).
+- `404` if the id does not exist in SQLite; `400` if it is not numeric.
+- `episodes`: direct children (`parent_id = id`) ordered by `COALESCE(seasonNumber, 1)`, numbered episodes before unnumbered ones and, among unnumbered ones, by `created_at DESC`; then `episodeNumber` and `id` ascending.
+- `seasons`: only when the item is a container; groups `episodes` by `seasonNumber ?? 1`, with season `0` (specials) last. Each season's `title` comes from the `seasons` table and is currently returned as `null`.
+- `watchState`: the `watch_state` row or the default state (`positionSecs: 0`, `durationSecs: null`, `status: "none"`, `favorite: false`, `updatedAt` = the media's `updated_at`).
+
+---
+
+## PATCH `/api/media/{id}` (and `/api/library/{id}`)
+
+Edits the description and adds manual tags to any media item (container/collection or video).
+
+```json
+{ "description": "Collection synopsis", "tags": ["kiriko", "widow"] }
+```
+
+- Request body must be a JSON object; both fields are optional and any other field → `400`. `description` is a string (trimmed; empty string or `null` clears it); `tags` is an array of non-empty strings that are **added** without duplicates (case-insensitive comparison; repeated whitespace is collapsed). Invalid types/values → `400`. Invalid id → `400`; missing media → `404`.
+- `{}` changes nothing and returns the current state.
+- Added tags are marked as manual (`media_tags.source = 'manual'`). Reimports replace only scan tags (`source = 'scan'`) and preserve the description and manual tags. If a scan tag is added manually, it becomes manual and survives reimport.
+- `title`, `path`, `parentId`, `isContainer`, artwork and hierarchy cannot be edited through this endpoint. `DELETE` and `PUT` on media still do not exist (`405`).
+
+Response `200`:
+
+```json
+{
+  "id": 12,
+  "description": "Collection synopsis",
+  "tags": ["kiriko", "overwatch", "widow"]
+}
+```
+
+The returned `tags` array contains all tags for the media item, sorted case-insensitively by name.
 
 ---
 
 ## GET/HEAD `/api/media/{id}/stream`
 
-Sirve el archivo de video con `Range`.
+Serves the video file with `Range` support.
 
-- Requiere fila existente, `is_container=0`, `available=1`, archivo regular existente/resoluble.
-- Errores: `400` id inválido; `404` fila inexistente, contenedor, no disponible, archivo ausente o ruta que no es archivo; `403` permiso denegado; `500` error interno al resolver/abrir.
-- Sin `Range` (o con rango múltiple, unidad distinta de `bytes` o formato inválido) → `200` completo.
-- Con rango válido (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`) → `206` con `Content-Range: bytes start-end/size`. `end` se recorta al último byte; si `end < start` se sirve completo (`200`).
-- Rango insatisfacible (`start >= size`, sufijo `0` o archivo vacío) → `416` con `Content-Range: bytes */{size}`.
-- `If-None-Match` que coincide con el ETag → `304` (acepta listas, prefijo `W/` y `*`).
-- `If-Range`: solo si coincide con el ETag vigente se honra `Range`; si no coincide se sirve completo `200`.
-- `HEAD` devuelve los mismos headers sin body.
+- Requires an existing row, `is_container=0`, `available=1`, and an existing/resolvable regular file.
+- Errors: `400` invalid id; `404` missing row, container, unavailable media, missing file or path that is not a file; `403` permission denied; `500` internal error while resolving/opening.
+- Without `Range` (or with a multiple range, a unit other than `bytes`, or an invalid format) → full `200`.
+- With a valid range (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`) → `206` with `Content-Range: bytes start-end/size`. `end` is clamped to the last byte; if `end < start`, the full file is served (`200`).
+- Unsatisfiable range (`start >= size`, suffix `0` or empty file) → `416` with `Content-Range: bytes */{size}`.
+- `If-None-Match` matching the ETag → `304` (accepts lists, `W/` prefix and `*`).
+- `If-Range`: `Range` is honored only when it matches the current ETag; otherwise the full file is served with `200`.
+- `HEAD` returns the same headers without a body.
 
 Headers:
 
@@ -253,96 +284,96 @@ Headers:
 Accept-Ranges: bytes
 Content-Type: video/mp4 | video/x-matroska | video/webm | video/quicktime |
               video/x-msvideo | video/x-m4v | video/ogg | video/mp2t
-ETag: "<sha256 de path|mtime_nanos|size>"
+ETag: "<sha256 of path|mtime_nanos|size>"
 Cache-Control: private, max-age=86400
-Content-Disposition: inline; filename*=UTF-8''<nombre codificado>
-Content-Length: <bytes>            (200 y 206)
-Content-Range: bytes a-b/total     (206 y 416)
+Content-Disposition: inline; filename*=UTF-8''<encoded name>
+Content-Length: <bytes>            (200 and 206)
+Content-Range: bytes a-b/total     (206 and 416)
 ```
 
-La extensión que no corresponda a un video conocido usa `application/octet-stream`.
+Extensions that do not map to a known video type use `application/octet-stream`.
 
 ---
 
-## GET `/api/media/{id}/thumbnail` y `/banner`
+## GET `/api/media/{id}/thumbnail` and `/banner`
 
-- `GET /api/media/{id}/thumbnail?w=320`: `w` opcional entre 64 y 1024 (default `THUMB_WIDTH`, normalmente 320); inválido → `400 bad_request`. Entra en la clave de caché de thumbnails generados.
-- `GET /api/media/{id}/banner`: ignora `w`; las imágenes generadas son 1280×720 (recorte 16:9).
+- `GET /api/media/{id}/thumbnail?w=320`: `w` is optional and between 64 and 1024 (default `THUMB_WIDTH`, normally 320); invalid → `400 bad_request`. It is part of the generated thumbnail cache key.
+- `GET /api/media/{id}/banner`: ignores `w`; generated images are 1280×720 (16:9 crop).
 
-Resolución para un item no contenedor:
+Resolution for a non-container item:
 
-1. **Artwork explícito** `thumbnailPath`/`bannerPath` del catálogo, resuelto como `base.join(path)` (las rutas absolutas se usan tal cual). Debe existir, ser archivo y no estar vacío; si no, se ignora y sigue el fallback.
-2. **Sidecar** en el directorio del archivo: para thumbnail `poster.*`, `cover.*`, `folder.*`; para banner `banner.*`, `backdrop.*` (`jpg`, `jpeg`, `png`, `webp`). Se usa el primero existente no vacío.
-3. Si no hay sidecar y la extensión es de video, se genera el frame con `ffmpeg` y se cachea en `THUMB_CACHE_DIR`.
+1. **Explicit artwork** from the catalog's `thumbnailPath`/`bannerPath`, resolved as `base.join(path)` (absolute paths are used as-is). It must exist, be a file and be non-empty; otherwise it is ignored and fallback continues.
+2. **Sidecar** in the file's directory: for thumbnails `poster.*`, `cover.*`, `folder.*`; for banners `banner.*`, `backdrop.*` (`jpg`, `jpeg`, `png`, `webp`). The first existing non-empty file is used.
+3. If there is no sidecar and the extension is a video, a frame is generated with `ffmpeg` and cached in `THUMB_CACHE_DIR`.
 
-Para contenedores:
+For containers:
 
-1. Artwork explícito del propio contenedor.
-2. Sidecar en el directorio del contenedor (`canonicalize(base.join(path))`).
-3. Hasta 4 hijos directos no contenedor disponibles (especiales al final, por temporada/episodio), y luego hasta 8 descendientes no contenedor disponibles, en ese orden. Para cada candidato se resuelve el archivo (si falla se prueba el siguiente) y se sirve su sidecar o, si es video, su frame generado. Se devuelve el primero que resuelva; si ninguno, `404`.
+1. The container's own explicit artwork.
+2. Sidecar in the container's directory (`canonicalize(base.join(path))`).
+3. Up to 4 available direct non-container children (specials last, ordered by season/episode), then up to 8 available non-container descendants, in that order. For each candidate the file is resolved (on failure the next one is tried) and its sidecar or, for a video, its generated frame is served. The first one that resolves is returned; if none do, `404`.
 
-Headers de imágenes (también en `304` salvo `Content-Length`):
+Image headers (also sent on `304` except `Content-Length`):
 
 ```
 Content-Type: image/jpeg | image/png | image/webp | image/gif
 Cache-Control: public, max-age=300, must-revalidate
 ETag: "<sha256>"
 X-Content-Type-Options: nosniff
-Content-Length: <bytes>    (solo 200)
+Content-Length: <bytes>    (only 200)
 ```
 
-- El `Content-Type` sale de la extensión para artwork explícito/sidecar; los generados son `image/jpeg`.
-- ETag de archivo explícito/sidecar: hash de `canonical_path|mtime_nanos|size`; ETag de generado: hash de la clave `path|mtime_secs|mtime_nanos|size|width|variant`.
-- `If-None-Match` coincidente (listas, `W/`, `*`) → `304`.
-- Errores: `400` id o `w` inválido; `404` media inexistente, `available=0`, item sin video/sidecar ni candidato para contenedor; `500` error interno; `503 service_unavailable` si `ffmpeg` falla.
-- Las fallas de generación se cachean en disco: 5 minutos (`300 s`) para fallas deterministas (proceso falla o no produce salida) y 60 segundos para timeouts/fallas transitorias. La caché se poda por antigüedad (FIFO, excluyendo archivos de los últimos 60 s) hasta `THUMB_CACHE_MB`; cada clave usa single-flight y un semáforo de `THUMB_CONCURRENCY`.
+- `Content-Type` comes from the extension for explicit artwork/sidecars; generated images are `image/jpeg`.
+- ETag for explicit artwork/sidecars: hash of `canonical_path|mtime_nanos|size`; ETag for generated images: hash of `path|mtime_secs|mtime_nanos|size|width|variant`.
+- Matching `If-None-Match` (lists, `W/`, `*`) → `304`.
+- Errors: `400` invalid id or `w`; `404` missing media, `available=0`, item with no video/sidecar or no candidate for a container; `500` internal error; `503 service_unavailable` if `ffmpeg` fails.
+- Generation failures are cached on disk: 5 minutes (`300 s`) for deterministic failures (process fails or produces no output) and 60 seconds for timeouts/transient failures. The cache is pruned by age (FIFO, excluding files from the last 60 s) down to `THUMB_CACHE_MB`; each key uses single-flight and a `THUMB_CONCURRENCY` semaphore.
 
 ---
 
 ## PUT `/api/media/{id}/watch-state`
 
-Reporte periódico del reproductor.
+Periodic report from the player.
 
 ```json
 { "positionSecs": 812.4, "durationSecs": 1440 }
 ```
 
-- Requiere objeto JSON con `positionSecs` y `durationSecs` numéricos finitos; `positionSecs >= 0`, `durationSecs > 0`. Si no → `400`. Id inválido → `400`; media inexistente → `404`.
-- Si `positionSecs < 5`: no escribe nada y devuelve el `WatchState` existente o el default (evita marcar «viendo» al abrir).
-- Si no: conserva solo `favorite` del estado previo y deriva `status = "watched"` cuando `positionSecs >= 0.95 * durationSecs` o el estado previo ya era `watched`; en caso contrario `"watching"`. Nunca baja de `watched` a `watching` por un `PUT`.
-- Guarda `positionSecs`, `durationSecs` y `updatedAt` actual; `200` → `WatchState`.
+- Requires a JSON object with finite numeric `positionSecs` and `durationSecs`; `positionSecs >= 0`, `durationSecs > 0`. Otherwise → `400`. Invalid id → `400`; missing media → `404`.
+- If `positionSecs < 5`: writes nothing and returns the existing `WatchState` or the default one (avoids marking as "watching" when opening a video).
+- Otherwise: preserves only `favorite` from the previous state and derives `status = "watched"` when `positionSecs >= 0.95 * durationSecs` or the previous status was already `watched`; otherwise `"watching"`. A `PUT` never downgrades `watched` to `watching`.
+- Stores `positionSecs`, `durationSecs` and the current `updatedAt`; `200` → `WatchState`.
 
 ---
 
 ## PATCH `/api/media/{id}/watch-state`
 
-Cambio explícito desde la UI.
+Explicit change from the UI.
 
 ```json
 { "status": "watched", "favorite": true }
 ```
 
-Body objeto JSON; ambos campos son opcionales:
+Body must be a JSON object; both fields are optional:
 
-- `status` ∈ `none | watching | watched | dropped`; `favorite` booleano. Valores/tipos inválidos → `400`. Id inválido → `400`; media inexistente → `404`.
-- `status: "none"` sin `favorite: true` → borra la fila de `watch_state` y devuelve el estado default (`positionSecs: 0`, `durationSecs: null`, `status: "none"`, `favorite: false`).
-- `status: "none"` con `favorite: true` → reinicia `positionSecs` a `0` y `durationSecs` a `null`, mantiene `status: "none"` y `favorite: true`.
-- `favorite: true` sin `status` conserva el `status`/progreso existentes o crea una fila si no había.
-- Body vacío `{}` → no escribe y devuelve el estado actual o default.
-- En los demás casos conserva posición/duración previas (o `0`/`null` si no había fila), aplica los campos enviados y hace upsert.
+- `status` ∈ `none | watching | watched | dropped`; `favorite` boolean. Invalid values/types → `400`. Invalid id → `400`; missing media → `404`.
+- `status: "none"` without `favorite: true` → deletes the `watch_state` row and returns the default state (`positionSecs: 0`, `durationSecs: null`, `status: "none"`, `favorite: false`).
+- `status: "none"` with `favorite: true` → resets `positionSecs` to `0` and `durationSecs` to `null`, keeping `status: "none"` and `favorite: true`.
+- `favorite: true` without `status` preserves the existing `status`/progress or creates a row if there was none. `favorited_at` is recorded when added to favorites, preserved while it remains a favorite and cleared when removed.
+- Empty body `{}` → writes nothing and returns the current or default state.
+- In all other cases it preserves the previous position/duration (or `0`/`null` if there was no row), applies the sent fields and upserts.
 - `200` → `WatchState`.
 
 ---
 
 ## GET `/api/library`
 
-Misma respuesta y parámetros que `GET /api/media`, pero fuerza `topLevel=true`: devuelve solo entidades de nivel superior (películas, series/colecciones, shorts y videos), nunca episodios. Acepta además `folder` y `excludeContainerIds` con las mismas reglas.
+Same response and parameters as `GET /api/media`, but forces `topLevel=true`: returns only top-level entities (movies, series/collections, shorts and videos), never episodes. It also accepts `folder` and `excludeContainerIds` with the same rules.
 
 ---
 
 ## GET `/api/library/containers`
 
-Lista todos los contenedores (`is_container=1`), tanto raíz como anidados, para armar el árbol de contenedores en Ajustes. Cada ítem incluye `parentId` (`null` si es raíz). No aplica ningún filtro de exclusión: incluye también los contenedores ocultos (o con un ancestro oculto) para poder volver a mostrarlos.
+Lists all containers (`is_container=1`), both root and nested, to build the container tree in Settings. Each item includes `parentId` (`null` if root). No exclusion filter is applied: hidden containers (or containers with a hidden ancestor) are included so they can be shown again.
 
 ```json
 {
@@ -356,46 +387,46 @@ Lista todos los contenedores (`is_container=1`), tanto raíz como anidados, para
 }
 ```
 
-Ordenado por `title COLLATE NOCASE`, luego `title` y `id` ascendentes; el frontend arma el árbol con `parentId` y ordena los hijos alfabéticamente.
+Ordered by `title COLLATE NOCASE`, then `title` and `id` ascending; the frontend builds the tree using `parentId` and sorts children alphabetically.
 
 ---
 
 ## GET `/api/library/{id}`
 
-Mismo payload `MediaDetail` y mismas reglas/errores que `GET /api/media/{id}`. No restringe a entidades de nivel superior.
+Same `MediaDetail` payload and the same rules/errors as `GET /api/media/{id}`. Not restricted to top-level entities.
 
 ---
 
 ## GET `/api/library/{id}/seasons`
 
-Devuelve directamente el array `SeasonSummary[]` (vacío si el item no es contenedor o no tiene episodios). `400` id inválido; `404` media inexistente.
+Returns the `SeasonSummary[]` array directly (empty if the item is not a container or has no episodes). `400` invalid id; `404` missing media.
 
 ---
 
 ## GET `/api/shorts`
 
-Feed paginado de videos cortos.
+Paginated feed of short videos.
 
-| Parámetro | Tipo | Default | Notas |
+| Parameter | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `page` | number | `1` | ≥ 1. |
 | `pageSize` | number | `10` | 1..30. |
-| `seed` | string | — | Opcional; orden aleatorio estable. Vacío = sin seed. |
-| `excludeContainerIds` | number | — | Repetible; excluye videos que pertenecen al subárbol de los contenedores indicados. |
+| `seed` | string | — | Optional; stable random order. Empty = no seed. |
+| `excludeContainerIds` | number | — | Repeatable; excludes videos that belong to the subtree of the given containers. |
 
-Universo: `is_container=0`, `available=1`, `duration_secs IS NOT NULL`, `duration_secs < 480` y fuera del subárbol de los contenedores excluidos. No depende de `kind`.
+Universe: `is_container=0`, `available=1`, `duration_secs IS NOT NULL`, `duration_secs < 480` and outside the subtree of excluded containers. Does not depend on `kind`.
 
-- Sin `seed`: orden SQL `created_at DESC, id DESC` con `LIMIT/OFFSET`.
-- Con `seed`: ordena de forma determinística todo el universo mediante un hash FNV-1a de `seed` combinado con el `id` (desempate por `id ASC`) y pagina en memoria.
-- Respuesta `200` → `PaginatedMedia` con `MediaSummary[]` (mismo formato que `/api/media`).
+- Without `seed`: SQL order `created_at DESC, id DESC` with `LIMIT/OFFSET`.
+- With `seed`: deterministically sorts the whole universe using an FNV-1a hash of `seed` combined with the `id` (tie-break by `id ASC`) and paginates in memory.
+- Response `200` → `PaginatedMedia` with `MediaSummary[]` (same format as `/api/media`).
 
 ---
 
 ## GET `/api/continue-watching`
 
-Query: `limit` (default `20`, rango 1..50) y `excludeContainerIds` repetible. Valores inválidos → `400`.
+Query: `limit` (default `20`, range 1..50) and repeatable `excludeContainerIds`. Invalid values → `400`.
 
-Incluye media disponibles (`available=1`) con watch-state `status='watching'`, `duration_secs IS NOT NULL`, `0 < position_secs < duration_secs * 0.95`, excluyendo candidatos que pertenecen al subárbol de los contenedores indicados. Por cada contenedor que cumple eso agrega además como candidato su episodio hijo directo disponible más reciente en esas condiciones (`updated_at DESC, id DESC LIMIT 1`), también filtrado por `excludeContainerIds`. Luego ordena todos los candidatos por `updated_at DESC, id DESC`, deduplica por `id`, aplica `limit` y carga tags.
+Includes available media (`available=1`) with watch state `status='watching'`, `duration_secs IS NOT NULL`, `0 < position_secs < duration_secs * 0.95`, excluding candidates that belong to the subtree of the given containers. For each container matching those conditions, its most recent available direct child episode in progress is also added as a candidate (`updated_at DESC, id DESC LIMIT 1`), also filtered by `excludeContainerIds`. All candidates are then ordered by `updated_at DESC, id DESC`, deduplicated by `id`, limited and loaded with tags.
 
 ```json
 {
@@ -411,17 +442,17 @@ Incluye media disponibles (`available=1`) con watch-state `status='watching'`, `
 }
 ```
 
-`durationSecs` del item es la duración registrada en `watch_state` (0 si faltara).
+The item's `durationSecs` is the duration recorded in `watch_state` (`0` if missing).
 
 ---
 
 ## GET `/api/tags`
 
-Query opcional:
-- `favorite`: `true\|1` o `false\|0`; restringe el conteo a medios favoritos o no favoritos.
-- `includeContainers`: `true\|1` (default) o `false\|0`; con `false` excluye contenedores.
-- `onlyContainers`: `true\|1` o `false\|0` (default); con `true` cuenta solo contenedores.
-- `excludeContainerIds`: repetible; solo cuenta asociaciones de media fuera del subárbol de los contenedores excluidos y omite tags que quedan sin conteo.
+Optional query:
+- `favorite`: `true\|1` or `false\|0`; restricts counting to favorite or non-favorite media.
+- `includeContainers`: `true\|1` (default) or `false\|0`; `false` excludes containers.
+- `onlyContainers`: `true\|1` or `false\|0` (default); `true` counts only containers.
+- `excludeContainerIds`: repeatable; only counts media associations outside the subtree of excluded containers and omits tags left with no count.
 
 ```json
 {
@@ -432,36 +463,34 @@ Query opcional:
 }
 ```
 
-Solo tags asociados a algún media visible y, si se indican `favorite`,
-`includeContainers` u `onlyContainers`, a esos filtros; ordenado por
-`count DESC`, `name` sin distinguir mayúsculas ascendente y `name` ascendente.
+Only tags associated with some visible media and, when `favorite`, `includeContainers` or `onlyContainers` are given, matching those filters; ordered by `count DESC`, case-insensitive `name` ascending and then `name` ascending.
 
 ---
 
 ## POST `/api/import`
 
-Ejecuta una importación completa escaneando `SCAN_ROOT`, sin body.
+Runs a full import by scanning `SCAN_ROOT`, with no body.
 
-### Escaneo de `SCAN_ROOT`
+### Scanning `SCAN_ROOT`
 
-- Recorre `SCAN_ROOT` recursivamente y crea un contenedor (`isContainer=true`) por cada subdirectorio, incluidos los anidados. Los archivos sueltos directamente en la raíz no se convierten en items.
-- Ignora entradas ocultas (`.`), `@eaDir` y `#recycle`; sigue symlinks y evita ciclos por canonicalización.
-- Cada contenedor y video usa su ruta absoluta canonical resultante como `path`; `title` es el último segmento o nombre sin extensión con `_` y `.` reemplazados por espacios; `tags` son todos los segmentos relativos con el mismo formateo; `parentPath` es el directorio padre si hay profundidad > 1.
-- Genera un item de video por cada archivo con extensión `mp4`, `mkv`, `webm`, `mov`, `avi`, `m4v`, `ogv` o `ts` (sin distinguir mayúsculas) dentro de subdirectorios, ignorando nombres ocultos y sufijos `.part`, `.tmp` y `.!qb`. Los videos heredan los tags del contenedor, tienen `title` = nombre sin extensión con `_`/`.` → espacios y cuentan en `expanded`.
-- Los metadatos opcionales (`description`, `ratingUrl`, `year`, `seasonNumber`, `episodeNumber`, `thumbnailPath`, `bannerPath`) quedan `null`.
-- Si `SCAN_ROOT` no existe o no es un directorio → `500 internal` (el error queda en `lastError`).
+- Recursively walks `SCAN_ROOT` and creates a container (`isContainer=true`) for each subdirectory, including nested ones. Loose files directly in the root are not turned into items.
+- Ignores hidden entries (`.`), `@eaDir` and `#recycle`; follows symlinks and avoids cycles via canonicalization.
+- Each container and video uses its resulting canonical absolute path as `path`; `title` is the last segment or filename without extension with `_` and `.` replaced by spaces; `tags` are all relative path segments with the same formatting; `parentPath` is the parent directory when depth > 1.
+- Generates one video item for each file with extension `mp4`, `mkv`, `webm`, `mov`, `avi`, `m4v`, `ogv` or `ts` (case-insensitive) inside subdirectories, ignoring hidden names and suffixes `.part`, `.tmp` and `.!qb`. Videos inherit the container's tags, have `title` = filename without extension with `_`/`.` → spaces, and count toward `expanded`.
+- Optional metadata (`description`, `ratingUrl`, `year`, `seasonNumber`, `episodeNumber`, `thumbnailPath`, `bannerPath`) starts as `null` for new items.
+- If `SCAN_ROOT` does not exist or is not a directory → `500 internal` (the error is stored in `lastError`).
 
-### Preparación y persistencia
+### Preparation and persistence
 
-- Se inspecciona el filesystem de cada item (`available`, `sizeBytes`, `mtime`); si una ruta desaparece o tiene el tipo incorrecto entre el escaneo y la preparación se guarda con `available=false` y suma un warning. Para videos disponibles se reutiliza la duración previa si el `mtime` no cambió y había duración guardada; si no, se consulta con `ffprobe` (timeout 10 s) y si falla queda `durationSecs = null`.
-- En una transacción SQLite se hace upsert por `path` ordenando padres antes que hijos: los existentes conservan `id`, `created_at` y `watch_state`; los nuevos usan `mtime`, si no el instante actual como `created_at`. Se reemplazan tags por item, la tabla `seasons` queda vacía y se eliminan las filas cuyo `path` ya no está en la importación (cascade a tags, temporadas, `watch_state` e hijos). **Nunca** se borran ni modifican archivos de medios.
-- Cada corrida exitosa se registra en `import_runs` con `status='ok'`, `errors=0` y `message` = `"imported with N warning(s)"` si hubo warnings o `null`.
-- Si falla la persistencia se responde `500 internal` y se intenta registrar una corrida `status='error'` (`errors=1`).
-- Si hay una importación en curso (manual, arranque o watcher) → `409 conflict`.
-- Si `CLEAR_THUMB_CACHE_ON_IMPORT=true`, tras una importación exitosa se vacía `THUMB_CACHE_DIR`.
-- Cada importación exitosa emite un evento SSE en `/api/events`.
+- Each item's filesystem is inspected (`available`, `sizeBytes`, `mtime`); if a path disappears or has the wrong type between scanning and preparation, it is saved with `available=false` and increments a warning. For available videos, the previous duration is reused when `mtime` did not change and a duration was stored; otherwise `ffprobe` is queried (10 s timeout) and if it fails `durationSecs = null`.
+- In a SQLite transaction, rows are upserted by `path` with parents before children: existing rows preserve `id`, `created_at`, `description`, `watch_state` and manual tags (`media_tags.source = 'manual'`); new rows use `mtime`, or the current time when missing, as `created_at`. Only scan tags (`source = 'scan'`) are replaced per item, the `seasons` table is cleared, and rows whose `path` is no longer part of the import are deleted (cascade to tags, seasons, `watch_state` and children). Media files are **never** deleted or modified.
+- Each successful run is recorded in `import_runs` with `status='ok'`, `errors=0` and `message` = `"imported with N warning(s)"` when there were warnings, otherwise `null`.
+- If persistence fails, the response is `500 internal` and an attempt is made to record a run with `status='error'` (`errors=1`).
+- If an import is already running (manual, startup or watcher) → `409 conflict`.
+- If `CLEAR_THUMB_CACHE_ON_IMPORT=true`, `THUMB_CACHE_DIR` is emptied after a successful import.
+- Each successful import emits an SSE event on `/api/events`.
 
-Respuesta `200`:
+Response `200`:
 
 ```json
 {
@@ -478,7 +507,7 @@ Respuesta `200`:
 }
 ```
 
-`created` y `updated` cuentan altas y upserts de filas existentes por `path`; `removed` son filas eliminadas por no figurar en la importación; `expanded` son videos generados por el escaneo.
+`created` and `updated` count inserts and updates of existing rows by `path`; `removed` counts rows deleted because they no longer appear in the import; `expanded` counts videos generated by the scan.
 
 ---
 
@@ -506,15 +535,15 @@ Respuesta `200`:
 }
 ```
 
-- `running`: hay una importación activa en memoria.
-- `lastError`: último error de importación (lectura/validación/escaneo/persistencia) en memoria; se limpia cuando una importación posterior termina bien. No se persiste entre reinicios.
-- `lastRun`: última fila de `import_runs` (`status` `ok` o `error`), o `null` si nunca se importó. `sourceHash` es el SHA-256 de las rutas generadas unidas por saltos de línea. Los timestamps se guardan como ISO 8601 UTC terminado en `Z`.
+- `running`: an import is currently active in memory.
+- `lastError`: last import error (read/validation/scan/persistence) in memory; cleared when a later import succeeds. Not persisted across restarts.
+- `lastRun`: latest row from `import_runs` (`status` `ok` or `error`), or `null` if no import has ever run. `sourceHash` is the SHA-256 of the generated paths joined by newlines. Timestamps are stored as ISO 8601 UTC ending in `Z`.
 
 ---
 
 ## GET `/api/events`
 
-Stream SSE (`text/event-stream`) de importaciones terminadas. Solo las importaciones exitosas emiten evento; las fallidas no.
+SSE stream (`text/event-stream`) of finished imports. Only successful imports emit an event; failed imports do not.
 
 ```
 event: import-finished
@@ -522,36 +551,39 @@ id: 7
 data: {"runId":7,"found":320,"created":12,"updated":3,"removed":1,"expanded":180,"warnings":2}
 ```
 
-- Cada 15 s se envía un comentario keep-alive (`: keep-alive`) si no hay eventos.
-- Los suscriptores reciben solo eventos futuros (sin replay); el canal interno tiene capacidad 64 y los mensajes desbordados se descartan.
-- El cliente de la app (`useImportEvents`) se reconecta a los 3 s e invalida todas las queries al recibir un `data` con `runId` numérico.
+- A keep-alive comment (`: keep-alive`) is sent every 15 s when there are no events.
+- Subscribers receive only future events (no replay); the internal channel has capacity 64 and overflowed messages are dropped.
+- The app client (`useImportEvents`) reconnects after 3 s and invalidates all queries when it receives a `data` line with a numeric `runId`.
 
 ---
 
-## Operaciones que no existen
+## Operations that do not exist
 
-- No hay `PATCH`, `PUT` ni `DELETE` sobre `/api/media/{id}` ni `/api/library/{id}`: título, tags, jerarquía, artwork y disponibilidad se actualizan modificando la estructura de carpetas o los sidecars y reimportando; un item eliminado de la fuente se borra de SQLite (nunca del disco). El único estado escribible desde la API es `/api/media/{id}/watch-state`.
-- No hay campo ni filtro `kind`, ni endpoint `/api/scan`, ni listado de carpetas por media.
-- No hay autenticación; no exponer el puerto fuera de LAN/Tailscale.
+- There is no `PUT` or `DELETE` on `/api/media/{id}` or `/api/library/{id}`: title, hierarchy, artwork and availability are updated by changing the folder structure or sidecars and reimporting; an item removed from the source is deleted from SQLite (never from disk). The only writable state from the API is `watch-state` and, via `PATCH`, `description` and manual tags.
+- There is no endpoint to remove manual tags (they can simply stop being used in the UI; scan tags are recalculated on reimport).
+- There is no `kind` field or filter, no `/api/scan` endpoint and no per-media folder listing.
+- There is no authentication; do not expose the port outside LAN/Tailscale.
 
 ---
 
-## Resumen de errores y casos borde
+## Error and edge-case summary
 
-| Caso | Respuesta |
+| Case | Response |
 | --- | --- |
-| `id` de path no numérico | `400 bad_request` |
-| `page < 1`, `pageSize` fuera de rango, bool/status/sort/order inválidos | `400 bad_request` |
-| `GET /api/media/{id}` de fila `available=0` | `200` con `available: false` |
-| Ruta inexistente | `404 not_found` (`route not found`) |
-| Método no soportado | `405 method_not_allowed` |
-| Stream de contenedor, no disponible o archivo ausente | `404 not_found`; `403` si falta permiso |
-| Rango de bytes insatisfacible | `416` con `Content-Range: bytes */{size}` |
-| `If-None-Match` coincidente en stream/imágenes | `304` sin body |
-| Thumbnail/banner sin artwork, sidecar, video ni candidato | `404 not_found` |
-| `ffmpeg` falla al generar thumbnail/banner | `503 service_unavailable` (falla cacheada) |
-| `SCAN_ROOT` inexistente o no directorio | `500 internal`; queda `lastError` sin tocar SQLite |
-| `POST /api/import` concurrente | `409 conflict` |
-| Ruta desaparecida entre escaneo y preparación | Se importa `available: false` con warning |
-| Archivo del volumen borrado tras importar | El media sigue visible con `available: true` hasta reimportar; stream/thumbnail responden `404`; al reimportar se elimina la fila (y sus hijos si era un directorio) |
-| Health con base ausente o DB caída | `503` con `status: "degraded"` |
+| Non-numeric path `id` | `400 bad_request` |
+| `page < 1`, `pageSize` out of range, invalid bool/status/sort/order | `400 bad_request` |
+| `GET /api/media/{id}` on a row with `available=0` | `200` with `available: false` |
+| Unknown route | `404 not_found` (`route not found`) |
+| Unsupported method | `405 method_not_allowed` |
+| Stream of a container, unavailable item or missing file | `404 not_found`; `403` if permission is missing |
+| Unsatisfiable byte range | `416` with `Content-Range: bytes */{size}` |
+| Matching `If-None-Match` on stream/images | `304` without body |
+| Thumbnail/banner with no artwork, sidecar, video or candidate | `404 not_found` |
+| `ffmpeg` fails generating thumbnail/banner | `503 service_unavailable` (failure cached) |
+| `PATCH /api/media/{id}` with unknown fields or invalid types | `400 bad_request` |
+| `PATCH /api/media/{id}` for a missing id | `404 not_found` |
+| `SCAN_ROOT` missing or not a directory | `500 internal`; stored in `lastError` without touching SQLite |
+| Concurrent `POST /api/import` | `409 conflict` |
+| Path disappears between scan and preparation | Imported with `available: false` and a warning |
+| File deleted from the volume after import | Media remains visible with `available: true` until reimport; stream/thumbnail return `404`; reimport deletes the row (and its children if it was a directory) |
+| Health with missing base or DB down | `503` with `status: "degraded"` |
