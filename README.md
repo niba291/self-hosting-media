@@ -10,8 +10,8 @@ the catalog UI and player.
 
 - Automatic catalog ingestion from folder structure: each subdirectory becomes a
   container and its videos are added automatically.
-- Manual import, import on startup and a debounced filesystem watcher, with SSE
-  events (`/api/events`) so the app refreshes itself.
+- Import on startup and a debounced filesystem watcher, with SSE events
+  (`/api/events`) so the app refreshes itself.
 - HTTP video streaming with `Range`/`If-Range`, ETag and `HEAD`.
 - Thumbnails and 1280×720 banners from sidecars, episode fallback and `ffmpeg`
   generation with disk cache and ETag/304.
@@ -24,8 +24,8 @@ the catalog UI and player.
 
 > **Security:** there are no users or authentication. It is intended for a
 > trusted LAN or Tailscale network. **Do not expose the service to the
-> internet.** Anyone with access to the URL can view the catalog, trigger
-> imports and edit watch state/metadata. Media files are mounted **read-only**;
+> internet.** Anyone with access to the URL can view the catalog and edit watch
+> state/metadata. Media files are mounted **read-only**;
 > the app never modifies or deletes them.
 
 ## Quick start (Docker)
@@ -41,9 +41,10 @@ cp .env.example .env
 docker compose up -d --build
 
 curl -fsS http://localhost:8081/api/health
-curl -fsS -X POST http://localhost:8081/api/import
-curl -fsS http://localhost:8081/api/import/status
 ```
+
+Imports run automatically at startup and whenever the media folder changes
+(when `WATCH_LIBRARY=true`).
 
 Put each collection inside a subdirectory of `$MEDIA_ROOT/folders` (or the
 folder configured in `SCAN_ROOT`). Each subdirectory becomes a container;

@@ -1,5 +1,4 @@
 use std::fmt::Write as _;
-use std::time::Instant;
 
 use sha2::{Digest, Sha256};
 
@@ -16,20 +15,10 @@ pub async fn run_import(state: &AppState) -> Result<ImportResult, AppError> {
         .try_start()
         .ok_or_else(|| AppError::Conflict("an import is already running".to_string()))?;
 
-    match run_import_inner(state).await {
-        Ok(result) => {
-            runtime.clear_error();
-            Ok(result)
-        }
-        Err(error) => {
-            runtime.set_error(error.to_string());
-            Err(error)
-        }
-    }
+    run_import_inner(state).await
 }
 
 async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
-    let started = Instant::now();
     let catalog = crate::modules::scan::generate_catalog(state.scan_root()).await?;
     let source = catalog
         .items
@@ -103,9 +92,6 @@ async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
         removed: outcome.removed,
         expanded: outcome.expanded,
         warnings: outcome.warnings,
-        errors: outcome.errors,
-        duration_ms: started.elapsed().as_millis() as u64,
-        message: outcome.message,
     })
 }
 

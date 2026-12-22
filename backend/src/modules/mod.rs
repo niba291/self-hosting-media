@@ -24,7 +24,6 @@ pub fn router() -> Router<AppState> {
         .nest("/media", media)
         .nest("/library", media::library_router())
         .nest("/tags", media::tags_router())
-        .nest("/import", import::router())
         .nest("/events", events::router())
         .nest("/continue-watching", watch::continue_router())
         .nest("/shorts", shorts::router())

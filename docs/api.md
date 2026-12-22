@@ -20,7 +20,6 @@ Error codes and HTTP statuses:
 | `forbidden` | 403 | Missing permission when resolving or opening a media file. |
 | `not_found` | 404 | Unknown route, media, file or thumbnail. |
 | `method_not_allowed` | 405 | Unsupported HTTP method on a known route. |
-| `conflict` | 409 | An import is already running. |
 | `service_unavailable` | 503 | `ffmpeg` generation failure (cached) or degraded health. |
 | `internal` | 500 | Internal error; the public `message` is always `"internal server error"`. |
 
@@ -100,35 +99,6 @@ interface PaginatedMedia {
   pageSize: number;
   hasMore: boolean;
 }
-
-interface ImportResult {
-  runId: number;
-  found: number;
-  created: number;
-  updated: number;
-  removed: number;
-  expanded: number;
-  warnings: number;
-  errors: number;
-  durationMs: number;
-  message: string | null;
-}
-
-interface ImportRunSummary {
-  id: number;
-  startedAt: string;
-  endedAt: string | null;
-  sourceHash: string | null;
-  found: number;
-  created: number;
-  updated: number;
-  removed: number;
-  expanded: number;
-  warnings: number;
-  errors: number;
-  status: 'ok' | 'error';
-  message: string | null;
-}
 ```
 
 `MediaSummary` aggregation notes:
@@ -159,8 +129,6 @@ interface ImportRunSummary {
     "/api/media/{id}/thumbnail",
     "/api/media/{id}/banner",
     "/api/media/{id}/watch-state",
-    "/api/import",
-    "/api/import/status",
     "/api/events",
     "/api/shorts",
     "/api/continue-watching",
@@ -467,9 +435,9 @@ Only tags associated with some visible media and, when `favorite`, `includeConta
 
 ---
 
-## POST `/api/import`
+## Import behavior (internal, not an HTTP endpoint)
 
-Runs a full import by scanning `SCAN_ROOT`, with no body.
+Imports are triggered internally at startup when `IMPORT_ON_STARTUP=true` and by the filesystem watcher. There is no HTTP endpoint to start an import or query its status.
 
 ### Scanning `SCAN_ROOT`
 
@@ -478,66 +446,17 @@ Runs a full import by scanning `SCAN_ROOT`, with no body.
 - Each container and video uses its resulting canonical absolute path as `path`; `title` is the last segment or filename without extension with `_` and `.` replaced by spaces; `tags` are all relative path segments with the same formatting; `parentPath` is the parent directory when depth > 1.
 - Generates one video item for each file with extension `mp4`, `mkv`, `webm`, `mov`, `avi`, `m4v`, `ogv` or `ts` (case-insensitive) inside subdirectories, ignoring hidden names and suffixes `.part`, `.tmp` and `.!qb`. Videos inherit the container's tags, have `title` = filename without extension with `_`/`.` → spaces, and count toward `expanded`.
 - Optional metadata (`description`, `ratingUrl`, `year`, `seasonNumber`, `episodeNumber`, `thumbnailPath`, `bannerPath`) starts as `null` for new items.
-- If `SCAN_ROOT` does not exist or is not a directory → `500 internal` (the error is stored in `lastError`).
+- If `SCAN_ROOT` does not exist or is not a directory → internal error; the error is logged and the existing library is left untouched.
 
 ### Preparation and persistence
 
 - Each item's filesystem is inspected (`available`, `sizeBytes`, `mtime`); if a path disappears or has the wrong type between scanning and preparation, it is saved with `available=false` and increments a warning. For available videos, the previous duration is reused when `mtime` did not change and a duration was stored; otherwise `ffprobe` is queried (10 s timeout) and if it fails `durationSecs = null`.
 - In a SQLite transaction, rows are upserted by `path` with parents before children: existing rows preserve `id`, `created_at`, `description`, `watch_state` and manual tags (`media_tags.source = 'manual'`); new rows use `mtime`, or the current time when missing, as `created_at`. Only scan tags (`source = 'scan'`) are replaced per item, the `seasons` table is cleared, and rows whose `path` is no longer part of the import are deleted (cascade to tags, seasons, `watch_state` and children). Media files are **never** deleted or modified.
 - Each successful run is recorded in `import_runs` with `status='ok'`, `errors=0` and `message` = `"imported with N warning(s)"` when there were warnings, otherwise `null`.
-- If persistence fails, the response is `500 internal` and an attempt is made to record a run with `status='error'` (`errors=1`).
-- If an import is already running (manual, startup or watcher) → `409 conflict`.
+- If persistence fails, an attempt is made to record a run with `status='error'` (`errors=1`).
+- An import is skipped or rejected internally if another import is already running.
 - If `CLEAR_THUMB_CACHE_ON_IMPORT=true`, `THUMB_CACHE_DIR` is emptied after a successful import.
 - Each successful import emits an SSE event on `/api/events`.
-
-Response `200`:
-
-```json
-{
-  "runId": 7,
-  "found": 320,
-  "created": 12,
-  "updated": 3,
-  "removed": 1,
-  "expanded": 180,
-  "warnings": 2,
-  "errors": 0,
-  "durationMs": 1840,
-  "message": "imported with 2 warning(s)"
-}
-```
-
-`created` and `updated` count inserts and updates of existing rows by `path`; `removed` counts rows deleted because they no longer appear in the import; `expanded` counts videos generated by the scan.
-
----
-
-## GET `/api/import/status`
-
-```json
-{
-  "running": false,
-  "lastError": null,
-  "lastRun": {
-    "id": 7,
-    "startedAt": "2026-12-15T18:00:00Z",
-    "endedAt": "2026-12-15T18:00:01Z",
-    "sourceHash": "…64 hex…",
-    "found": 320,
-    "created": 12,
-    "updated": 3,
-    "removed": 1,
-    "expanded": 180,
-    "warnings": 2,
-    "errors": 0,
-    "status": "ok",
-    "message": "imported with 2 warning(s)"
-  }
-}
-```
-
-- `running`: an import is currently active in memory.
-- `lastError`: last import error (read/validation/scan/persistence) in memory; cleared when a later import succeeds. Not persisted across restarts.
-- `lastRun`: latest row from `import_runs` (`status` `ok` or `error`), or `null` if no import has ever run. `sourceHash` is the SHA-256 of the generated paths joined by newlines. Timestamps are stored as ISO 8601 UTC ending in `Z`.
 
 ---
 
@@ -561,7 +480,7 @@ data: {"runId":7,"found":320,"created":12,"updated":3,"removed":1,"expanded":180
 
 - There is no `PUT` or `DELETE` on `/api/media/{id}` or `/api/library/{id}`: title, hierarchy, artwork and availability are updated by changing the folder structure or sidecars and reimporting; an item removed from the source is deleted from SQLite (never from disk). The only writable state from the API is `watch-state` and, via `PATCH`, `description` and manual tags.
 - There is no endpoint to remove manual tags (they can simply stop being used in the UI; scan tags are recalculated on reimport).
-- There is no `kind` field or filter, no `/api/scan` endpoint and no per-media folder listing.
+- There is no `kind` field or filter, no `/api/scan` endpoint, no manual import/status endpoint (`/api/import`, `/api/import/status`) and no per-media folder listing.
 - There is no authentication; do not expose the port outside LAN/Tailscale.
 
 ---
@@ -582,8 +501,7 @@ data: {"runId":7,"found":320,"created":12,"updated":3,"removed":1,"expanded":180
 | `ffmpeg` fails generating thumbnail/banner | `503 service_unavailable` (failure cached) |
 | `PATCH /api/media/{id}` with unknown fields or invalid types | `400 bad_request` |
 | `PATCH /api/media/{id}` for a missing id | `404 not_found` |
-| `SCAN_ROOT` missing or not a directory | `500 internal`; stored in `lastError` without touching SQLite |
-| Concurrent `POST /api/import` | `409 conflict` |
+| `SCAN_ROOT` missing or not a directory | Import fails internally; existing SQLite catalog is untouched |
 | Path disappears between scan and preparation | Imported with `available: false` and a warning |
 | File deleted from the volume after import | Media remains visible with `available: true` until reimport; stream/thumbnail return `404`; reimport deletes the row (and its children if it was a directory) |
 | Health with missing base or DB down | `503` with `status: "degraded"` |

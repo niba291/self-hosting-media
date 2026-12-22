@@ -12,6 +12,9 @@ use tower::ServiceExt;
 
 use crate::app;
 use crate::config::Config;
+use crate::core::error::AppError;
+use crate::modules::import::models::ImportResult;
+use crate::modules::import::run_import;
 use crate::state::AppState;
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
@@ -137,8 +140,8 @@ impl TestEnv {
         self.request(Method::GET, uri, None).await
     }
 
-    async fn post(&self, uri: &str) -> (StatusCode, Value) {
-        self.request(Method::POST, uri, None).await
+    async fn import(&self) -> Result<ImportResult, AppError> {
+        run_import(&self.state).await
     }
 
     async fn media_id(&self, relative: &str) -> i64 {

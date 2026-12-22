@@ -14,11 +14,10 @@ async fn scan_root_generates_catalog_hierarchy() {
     std::fs::write(scan_root.join("tag-main/tag-1/clip.mp4"), b"clip").unwrap();
 
     let env = TestEnv::with_scan_root(scan_root.clone()).await;
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["found"], 7);
-    assert_eq!(body["expanded"], 3);
-    assert_eq!(body["warnings"], 0);
+    let result = env.import().await.expect("import should succeed");
+    assert_eq!(result.found, 7);
+    assert_eq!(result.expanded, 3);
+    assert_eq!(result.warnings, 0);
 
     let root_text = scan_root.to_string_lossy().replace('\\', "/");
     let child_id = env

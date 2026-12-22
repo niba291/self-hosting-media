@@ -5,16 +5,14 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
     let env = TestEnv::new().await;
     create_sample_media(&env);
 
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["found"], 13);
-    assert_eq!(body["created"], 13);
-    assert_eq!(body["updated"], 0);
-    assert_eq!(body["removed"], 0);
-    assert_eq!(body["expanded"], 5);
-    assert_eq!(body["warnings"], 0);
-    assert_eq!(body["errors"], 0);
-    assert!(body["runId"].as_i64().unwrap_or(0) > 0);
+    let result = env.import().await.expect("import should succeed");
+    assert_eq!(result.found, 13);
+    assert_eq!(result.created, 13);
+    assert_eq!(result.updated, 0);
+    assert_eq!(result.removed, 0);
+    assert_eq!(result.expanded, 5);
+    assert_eq!(result.warnings, 0);
+    assert!(result.run_id > 0);
 
     let folders_id = env.media_id("folders").await;
     let collection_id = env.media_id("folders/tag-main/tag-1").await;
@@ -121,8 +119,7 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
 async fn reimport_preserves_manual_description_and_tags() {
     let env = TestEnv::new().await;
     create_sample_media(&env);
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK, "{body}");
+    env.import().await.expect("first import should succeed");
 
     let clip_id = env.media_id("folders/tag-main/tag-1/clip-01.mp4").await;
     let collection_id = env.media_id("folders/tag-main/tag-1").await;
@@ -155,9 +152,8 @@ async fn reimport_preserves_manual_description_and_tags() {
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
 
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["updated"], 13);
+    let result = env.import().await.expect("reimport should succeed");
+    assert_eq!(result.updated, 13);
 
     let clip_description: Option<String> =
         sqlx::query_scalar("SELECT description FROM media WHERE id = ?")
@@ -218,8 +214,7 @@ async fn reimport_preserves_manual_description_and_tags() {
 async fn second_import_preserves_ids_created_at_and_watch_state() {
     let env = TestEnv::new().await;
     create_sample_media(&env);
-    let (status, first) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK, "{first}");
+    env.import().await.expect("first import should succeed");
 
     let clip_id = env.media_id("folders/tag-main/tag-1/clip-01.mp4").await;
     let clip_created_at: String = sqlx::query_scalar("SELECT created_at FROM media WHERE id = ?")
@@ -243,13 +238,12 @@ async fn second_import_preserves_ids_created_at_and_watch_state() {
     assert_eq!(body["items"][0]["media"]["id"], clip_id);
 
     env.file("collection-b/Extra.2016.mkv", b"extra");
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["found"], 14);
-    assert_eq!(body["created"], 1);
-    assert_eq!(body["updated"], 13);
-    assert_eq!(body["removed"], 0);
-    assert_eq!(body["expanded"], 6);
+    let result = env.import().await.expect("second import should succeed");
+    assert_eq!(result.found, 14);
+    assert_eq!(result.created, 1);
+    assert_eq!(result.updated, 13);
+    assert_eq!(result.removed, 0);
+    assert_eq!(result.expanded, 6);
 
     let same_clip_id = env.media_id("folders/tag-main/tag-1/clip-01.mp4").await;
     assert_eq!(same_clip_id, clip_id);
@@ -283,8 +277,7 @@ async fn second_import_preserves_ids_created_at_and_watch_state() {
 async fn removing_items_deletes_rows_and_empty_scan_clears_library() {
     let env = TestEnv::new().await;
     create_sample_media(&env);
-    let (status, _) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK);
+    env.import().await.expect("first import should succeed");
 
     let movie_id = env.media_id("collection-b/Movie.2021.mkv").await;
     let (status, _) = env
@@ -297,10 +290,9 @@ async fn removing_items_deletes_rows_and_empty_scan_clears_library() {
     assert_eq!(status, StatusCode::OK);
 
     std::fs::remove_file(env.root.join("collection-b/Movie.2021.mkv")).unwrap();
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["removed"], 1);
-    assert_eq!(body["found"], 12);
+    let result = env.import().await.expect("import should succeed");
+    assert_eq!(result.removed, 1);
+    assert_eq!(result.found, 12);
 
     let movie_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media WHERE id = ?")
         .bind(movie_id)
@@ -325,12 +317,11 @@ async fn removing_items_deletes_rows_and_empty_scan_clears_library() {
         }
     }
 
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["found"], 0);
-    assert_eq!(body["created"], 0);
-    assert_eq!(body["updated"], 0);
-    assert_eq!(body["removed"], 12);
+    let result = env.import().await.expect("import should succeed");
+    assert_eq!(result.found, 0);
+    assert_eq!(result.created, 0);
+    assert_eq!(result.updated, 0);
+    assert_eq!(result.removed, 12);
 
     for table in ["media", "media_tags", "watch_state", "seasons"] {
         let count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}"))
@@ -349,9 +340,7 @@ async fn removing_items_deletes_rows_and_empty_scan_clears_library() {
 async fn missing_scan_root_reports_error_and_preserves_library() {
     let env = TestEnv::new().await;
     create_sample_media(&env);
-    let (status, first) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK);
-    let first_run_id = first["runId"].as_i64().unwrap();
+    env.import().await.expect("first import should succeed");
 
     let media_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media")
         .fetch_one(&env.pool)
@@ -363,9 +352,9 @@ async fn missing_scan_root_reports_error_and_preserves_library() {
         .unwrap();
 
     std::fs::remove_dir_all(&env.root).unwrap();
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(body["error"], "internal");
+    let error = env.import().await.expect_err("import should fail");
+    assert_eq!(error.code(), "internal");
+    assert!(error.to_string().contains("scan root unavailable"));
 
     let media_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media")
         .fetch_one(&env.pool)
@@ -377,16 +366,6 @@ async fn missing_scan_root_reports_error_and_preserves_library() {
         .unwrap();
     assert_eq!(media_after, media_before);
     assert_eq!(runs_after, runs_before);
-
-    let (status, body) = env.get("/api/import/status").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["running"], false);
-    assert_eq!(body["lastRun"]["id"], first_run_id);
-    assert!(
-        body["lastError"]
-            .as_str()
-            .is_some_and(|message| message.contains("scan root unavailable"))
-    );
 }
 
 #[tokio::test]
@@ -400,18 +379,15 @@ async fn concurrent_import_returns_conflict() {
         .try_start()
         .expect("test should acquire import guard");
 
-    let (status, body) = env.get("/api/import/status").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["running"], true);
-
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::CONFLICT);
-    assert_eq!(body["error"], "conflict");
+    let error = env
+        .import()
+        .await
+        .expect_err("import should be rejected while another is running");
+    assert!(matches!(error, AppError::Conflict(_)));
 
     drop(guard);
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["created"], 13);
+    let result = env.import().await.expect("import should succeed");
+    assert_eq!(result.created, 13);
 }
 
 #[tokio::test]
@@ -422,31 +398,25 @@ async fn clears_thumbnail_cache_when_configured() {
     std::fs::create_dir_all(env.cache.join("nested")).unwrap();
     std::fs::write(env.cache.join("nested/also.jpg"), b"stale").unwrap();
 
-    let (status, _) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK);
+    env.import().await.expect("import should succeed");
     assert!(!env.cache.join("stale.jpg").exists());
     assert!(!env.cache.join("nested").exists());
 
     let env_keep = TestEnv::with_clear_cache(false).await;
     create_sample_media(&env_keep);
     std::fs::write(env_keep.cache.join("keep.jpg"), b"keep").unwrap();
-    let (status, _) = env_keep.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK);
+    env_keep.import().await.expect("import should succeed");
     assert!(env_keep.cache.join("keep.jpg").exists());
 }
 
 #[tokio::test]
-async fn import_status_and_removed_endpoints() {
+async fn removed_endpoints_and_media_edits() {
     let env = TestEnv::new().await;
     create_sample_media(&env);
 
-    let (status, body) = env.get("/api/import/status").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["running"], false);
-    assert_eq!(body["lastRun"], Value::Null);
-    assert_eq!(body["lastError"], Value::Null);
-
     for (method, uri) in [
+        (Method::POST, "/api/import"),
+        (Method::GET, "/api/import/status"),
         (Method::POST, "/api/scan"),
         (Method::GET, "/api/scan/status"),
         (Method::POST, "/api/scan/status"),
@@ -456,19 +426,7 @@ async fn import_status_and_removed_endpoints() {
         assert_eq!(body["error"], "not_found");
     }
 
-    let (status, body) = env.post("/api/import").await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-
-    let (status, body) = env.get("/api/import/status").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["running"], false);
-    assert_eq!(body["lastError"], Value::Null);
-    assert_eq!(body["lastRun"]["found"], 13);
-    assert_eq!(body["lastRun"]["created"], 13);
-    assert_eq!(body["lastRun"]["expanded"], 5);
-    assert_eq!(body["lastRun"]["status"], "ok");
-    assert_eq!(body["lastRun"]["errors"], 0);
-    assert_eq!(body["lastRun"]["sourceHash"].as_str().unwrap().len(), 64);
+    env.import().await.expect("import should succeed");
 
     let movie_id = env.media_id("collection-b/Movie.2021.mkv").await;
     let (status, body) = env
