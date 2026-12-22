@@ -435,31 +435,6 @@ Only tags associated with some visible media and, when `favorite`, `includeConta
 
 ---
 
-## Import behavior (internal, not an HTTP endpoint)
-
-Imports are triggered internally at startup when `IMPORT_ON_STARTUP=true` and by the filesystem watcher. There is no HTTP endpoint to start an import or query its status.
-
-### Scanning `SCAN_ROOT`
-
-- Recursively walks `SCAN_ROOT` and creates a container (`isContainer=true`) for each subdirectory, including nested ones. Loose files directly in the root are not turned into items.
-- Ignores hidden entries (`.`), `@eaDir` and `#recycle`; follows symlinks and avoids cycles via canonicalization.
-- Each container and video uses its resulting canonical absolute path as `path`; `title` is the last segment or filename without extension with `_` and `.` replaced by spaces; `tags` are all relative path segments with the same formatting; `parentPath` is the parent directory when depth > 1.
-- Generates one video item for each file with extension `mp4`, `mkv`, `webm`, `mov`, `avi`, `m4v`, `ogv` or `ts` (case-insensitive) inside subdirectories, ignoring hidden names and suffixes `.part`, `.tmp` and `.!qb`. Videos inherit the container's tags, have `title` = filename without extension with `_`/`.` → spaces, and count toward `expanded`.
-- Optional metadata (`description`, `ratingUrl`, `year`, `seasonNumber`, `episodeNumber`, `thumbnailPath`, `bannerPath`) starts as `null` for new items.
-- If `SCAN_ROOT` does not exist or is not a directory → internal error; the error is logged and the existing library is left untouched.
-
-### Preparation and persistence
-
-- Each item's filesystem is inspected (`available`, `sizeBytes`, `mtime`); if a path disappears or has the wrong type between scanning and preparation, it is saved with `available=false` and increments a warning. For available videos, the previous duration is reused when `mtime` did not change and a duration was stored; otherwise `ffprobe` is queried (10 s timeout) and if it fails `durationSecs = null`.
-- In a SQLite transaction, rows are upserted by `path` with parents before children: existing rows preserve `id`, `created_at`, `description`, `watch_state` and manual tags (`media_tags.source = 'manual'`); new rows use `mtime`, or the current time when missing, as `created_at`. Only scan tags (`source = 'scan'`) are replaced per item, the `seasons` table is cleared, and rows whose `path` is no longer part of the import are deleted (cascade to tags, seasons, `watch_state` and children). Media files are **never** deleted or modified.
-- Each successful run is recorded in `import_runs` with `status='ok'`, `errors=0` and `message` = `"imported with N warning(s)"` when there were warnings, otherwise `null`.
-- If persistence fails, an attempt is made to record a run with `status='error'` (`errors=1`).
-- An import is skipped or rejected internally if another import is already running.
-- If `CLEAR_THUMB_CACHE_ON_IMPORT=true`, `THUMB_CACHE_DIR` is emptied after a successful import.
-- Each successful import emits an SSE event on `/api/events`.
-
----
-
 ## GET `/api/events`
 
 SSE stream (`text/event-stream`) of finished imports. Only successful imports emit an event; failed imports do not.
@@ -480,7 +455,7 @@ data: {"runId":7,"found":320,"created":12,"updated":3,"removed":1,"expanded":180
 
 - There is no `PUT` or `DELETE` on `/api/media/{id}` or `/api/library/{id}`: title, hierarchy, artwork and availability are updated by changing the folder structure or sidecars and reimporting; an item removed from the source is deleted from SQLite (never from disk). The only writable state from the API is `watch-state` and, via `PATCH`, `description` and manual tags.
 - There is no endpoint to remove manual tags (they can simply stop being used in the UI; scan tags are recalculated on reimport).
-- There is no `kind` field or filter, no `/api/scan` endpoint, no manual import/status endpoint (`/api/import`, `/api/import/status`) and no per-media folder listing.
+- There is no `kind` field or filter, no `/api/scan` endpoint, no manual import endpoint and no per-media folder listing.
 - There is no authentication; do not expose the port outside LAN/Tailscale.
 
 ---

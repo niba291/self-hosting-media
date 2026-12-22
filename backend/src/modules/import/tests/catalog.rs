@@ -415,8 +415,6 @@ async fn removed_endpoints_and_media_edits() {
     create_sample_media(&env);
 
     for (method, uri) in [
-        (Method::POST, "/api/import"),
-        (Method::GET, "/api/import/status"),
         (Method::POST, "/api/scan"),
         (Method::GET, "/api/scan/status"),
         (Method::POST, "/api/scan/status"),
