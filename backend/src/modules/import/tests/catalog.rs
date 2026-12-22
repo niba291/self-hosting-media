@@ -17,14 +17,14 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
     assert!(body["runId"].as_i64().unwrap_or(0) > 0);
 
     let folders_id = env.media_id("folders").await;
-    let collection_id = env.media_id("folders/tag_main/tag_1").await;
-    let clip_id = env.media_id("folders/tag_main/tag_1/clip-01.mp4").await;
-    let series_id = env.media_id("Series/Frieren").await;
-    let season_id = env.media_id("Series/Frieren/Season 1").await;
+    let collection_id = env.media_id("folders/tag-main/tag-1").await;
+    let clip_id = env.media_id("folders/tag-main/tag-1/clip-01.mp4").await;
+    let series_id = env.media_id("collection-a/Show").await;
+    let season_id = env.media_id("collection-a/Show/Season 1").await;
     let episode_id = env
-        .media_id("Series/Frieren/Season 1/Frieren.S01E01.mkv")
+        .media_id("collection-a/Show/Season 1/Episode.S01E01.mkv")
         .await;
-    let movie_id = env.media_id("Movies/Dune.2021.mkv").await;
+    let movie_id = env.media_id("collection-b/Movie.2021.mkv").await;
 
     let (collection_parent, collection_title): (Option<i64>, String) =
         sqlx::query_as("SELECT parent_id, title FROM media WHERE id = ?")
@@ -34,9 +34,9 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
             .unwrap();
     assert_eq!(
         collection_parent,
-        Some(env.media_id("folders/tag_main").await)
+        Some(env.media_id("folders/tag-main").await)
     );
-    assert_eq!(collection_title, "tag_1");
+    assert_eq!(collection_title, "tag-1");
     assert_ne!(collection_parent, Some(folders_id));
 
     let (clip_parent, clip_title, clip_duration, clip_size, clip_available): (
@@ -61,8 +61,8 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
         env.tags_of(clip_id).await,
         vec![
             "folders".to_string(),
-            "tag_1".to_string(),
-            "tag_main".to_string()
+            "tag-1".to_string(),
+            "tag-main".to_string()
         ]
     );
 
@@ -73,7 +73,7 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
             .await
             .unwrap();
     assert_eq!(episode_parent, Some(season_id));
-    assert_eq!(episode_title, "Frieren S01E01");
+    assert_eq!(episode_title, "Episode S01E01");
 
     let (collection_poster, collection_banner): (Option<String>, Option<String>) =
         sqlx::query_as("SELECT thumbnail_path, banner_path FROM media WHERE id = ?")
@@ -89,8 +89,11 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
         .fetch_one(&env.pool)
         .await
         .unwrap();
-    assert_eq!(movie_title, "Dune 2021");
-    assert_eq!(env.tags_of(movie_id).await, vec!["Movies".to_string()]);
+    assert_eq!(movie_title, "Movie 2021");
+    assert_eq!(
+        env.tags_of(movie_id).await,
+        vec!["collection-b".to_string()]
+    );
 
     let (status, body) = env.get("/api/library").await;
     assert_eq!(status, StatusCode::OK);
@@ -107,11 +110,11 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
     let (status, body) = env.get("/api/tags").await;
     assert_eq!(status, StatusCode::OK);
     let tags = body["items"].as_array().unwrap();
-    let tag_main = tags
+    let tag-main = tags
         .iter()
-        .find(|tag| tag["name"] == "tag_main")
-        .expect("tag_main tag should exist");
-    assert_eq!(tag_main["count"], 3);
+        .find(|tag| tag["name"] == "tag-main")
+        .expect("tag-main tag should exist");
+    assert_eq!(tag-main["count"], 3);
 }
 
 #[tokio::test]
@@ -121,8 +124,8 @@ async fn reimport_preserves_manual_description_and_tags() {
     let (status, body) = env.post("/api/import").await;
     assert_eq!(status, StatusCode::OK, "{body}");
 
-    let clip_id = env.media_id("folders/tag_main/tag_1/clip-01.mp4").await;
-    let collection_id = env.media_id("folders/tag_main/tag_1").await;
+    let clip_id = env.media_id("folders/tag-main/tag-1/clip-01.mp4").await;
+    let collection_id = env.media_id("folders/tag-main/tag-1").await;
 
     let (status, body) = env
         .request(
@@ -130,14 +133,14 @@ async fn reimport_preserves_manual_description_and_tags() {
             &format!("/api/media/{clip_id}"),
             Some(json!({
                 "description": "Nota manual del clip",
-                "tags": ["manual-clip", "tag_1"]
+                "tags": ["manual-clip", "tag-1"]
             })),
         )
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(
         body["tags"],
-        json!(["folders", "tag_1", "manual-clip", "tag_main"])
+        json!(["folders", "manual-clip", "tag-1", "tag-main"])
     );
 
     let (status, body) = env
@@ -167,9 +170,9 @@ async fn reimport_preserves_manual_description_and_tags() {
         env.tags_of(clip_id).await,
         vec![
             "folders".to_string(),
-            "tag_1".to_string(),
             "manual-clip".to_string(),
-            "tag_main".to_string()
+            "tag-1".to_string(),
+            "tag-main".to_string()
         ]
     );
     let clip_sources: Vec<(String, String)> = sqlx::query_as(
@@ -184,9 +187,9 @@ async fn reimport_preserves_manual_description_and_tags() {
         clip_sources,
         vec![
             ("folders".to_string(), "scan".to_string()),
-            ("tag_1".to_string(), "manual".to_string()),
             ("manual-clip".to_string(), "manual".to_string()),
-            ("tag_main".to_string(), "scan".to_string())
+            ("tag-1".to_string(), "manual".to_string()),
+            ("tag-main".to_string(), "scan".to_string())
         ]
     );
 
@@ -205,8 +208,8 @@ async fn reimport_preserves_manual_description_and_tags() {
         vec![
             "clasico".to_string(),
             "folders".to_string(),
-            "tag_1".to_string(),
-            "tag_main".to_string()
+            "tag-1".to_string(),
+            "tag-main".to_string()
         ]
     );
 }
@@ -218,7 +221,7 @@ async fn second_import_preserves_ids_created_at_and_watch_state() {
     let (status, first) = env.post("/api/import").await;
     assert_eq!(status, StatusCode::OK, "{first}");
 
-    let clip_id = env.media_id("folders/tag_main/tag_1/clip-01.mp4").await;
+    let clip_id = env.media_id("folders/tag-main/tag-1/clip-01.mp4").await;
     let clip_created_at: String = sqlx::query_scalar("SELECT created_at FROM media WHERE id = ?")
         .bind(clip_id)
         .fetch_one(&env.pool)
@@ -239,7 +242,7 @@ async fn second_import_preserves_ids_created_at_and_watch_state() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["items"][0]["media"]["id"], clip_id);
 
-    env.file("Movies/Arrival.2016.mkv", b"arrival");
+    env.file("collection-b/Extra.2016.mkv", b"extra");
     let (status, body) = env.post("/api/import").await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["found"], 14);
@@ -248,7 +251,7 @@ async fn second_import_preserves_ids_created_at_and_watch_state() {
     assert_eq!(body["removed"], 0);
     assert_eq!(body["expanded"], 6);
 
-    let same_clip_id = env.media_id("folders/tag_main/tag_1/clip-01.mp4").await;
+    let same_clip_id = env.media_id("folders/tag-main/tag-1/clip-01.mp4").await;
     assert_eq!(same_clip_id, clip_id);
     let created_after: String = sqlx::query_scalar("SELECT created_at FROM media WHERE id = ?")
         .bind(clip_id)
@@ -283,7 +286,7 @@ async fn removing_items_deletes_rows_and_empty_scan_clears_library() {
     let (status, _) = env.post("/api/import").await;
     assert_eq!(status, StatusCode::OK);
 
-    let movie_id = env.media_id("Movies/Dune.2021.mkv").await;
+    let movie_id = env.media_id("collection-b/Movie.2021.mkv").await;
     let (status, _) = env
         .request(
             Method::PUT,
@@ -293,7 +296,7 @@ async fn removing_items_deletes_rows_and_empty_scan_clears_library() {
         .await;
     assert_eq!(status, StatusCode::OK);
 
-    std::fs::remove_file(env.root.join("Movies/Dune.2021.mkv")).unwrap();
+    std::fs::remove_file(env.root.join("collection-b/Movie.2021.mkv")).unwrap();
     let (status, body) = env.post("/api/import").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["removed"], 1);
@@ -467,7 +470,7 @@ async fn import_status_and_removed_endpoints() {
     assert_eq!(body["lastRun"]["errors"], 0);
     assert_eq!(body["lastRun"]["sourceHash"].as_str().unwrap().len(), 64);
 
-    let movie_id = env.media_id("Movies/Dune.2021.mkv").await;
+    let movie_id = env.media_id("collection-b/Movie.2021.mkv").await;
     let (status, body) = env
         .request(
             Method::PATCH,
@@ -486,6 +489,6 @@ async fn import_status_and_removed_endpoints() {
 
     let (status, body) = env.get(&format!("/api/media/{movie_id}")).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["title"], "Dune 2021");
+    assert_eq!(body["title"], "Movie 2021");
     assert_eq!(body["description"], "Changed synopsis");
 }

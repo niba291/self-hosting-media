@@ -57,11 +57,11 @@ fn relevant_paths_cover_videos_and_directories_under_scan_root() {
 fn container_roots_resolve_relative_and_absolute_paths() {
     let base = Path::new("/data");
     assert_eq!(
-        resolve_container_root(base, "folders/game-h"),
-        PathBuf::from("/data/folders/game-h")
+        resolve_container_root(base, "folders/collection-misc"),
+        PathBuf::from("/data/folders/collection-misc")
     );
     assert_eq!(
-        resolve_container_root(base, "/srv/data/folders/game-h"),
-        PathBuf::from("/srv/data/folders/game-h")
+        resolve_container_root(base, "/srv/data/folders/collection-misc"),
+        PathBuf::from("/srv/data/folders/collection-misc")
     );
 }

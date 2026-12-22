@@ -7,51 +7,51 @@ async fn containers_lists_hierarchy_and_exclusion_hides_subtree_only() {
     insert_media(&app.pool, Seed::new(10, "video", "short").container()).await;
     insert_media(
         &app.pool,
-        Seed::new(20, "video", "tag_main")
+        Seed::new(20, "video", "tag-main")
             .container()
             .child_without_number(10),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(21, "video", "tag_1")
+        Seed::new(21, "video", "tag-1")
             .container()
             .child_without_number(20),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(22, "video", "tag_3")
+        Seed::new(22, "video", "tag-3")
             .container()
             .child_without_number(20),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(23, "video", "tag_1 Short").child_without_number(21),
+        Seed::new(23, "video", "tag-1 Short").child_without_number(21),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(24, "video", "tag_main Clip").child_without_number(20),
+        Seed::new(24, "video", "tag-main Clip").child_without_number(20),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(30, "video", "apex")
+        Seed::new(30, "video", "tag-2")
             .container()
             .child_without_number(10),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(31, "video", "Apex Clip").child_without_number(30),
+        Seed::new(31, "video", "tag-2 Clip").child_without_number(30),
     )
     .await;
-    insert_media(&app.pool, Seed::new(40, "video", "tag_main_1").container()).await;
+    insert_media(&app.pool, Seed::new(40, "video", "tag-other").container()).await;
     insert_media(
         &app.pool,
-        Seed::new(41, "video", "tag_main_1 Episode").child_without_number(40),
+        Seed::new(41, "video", "tag-other Episode").child_without_number(40),
     )
     .await;
 
@@ -73,11 +73,11 @@ async fn containers_lists_hierarchy_and_exclusion_hides_subtree_only() {
             .unwrap_or_else(|| panic!("container {title} should be listed"))
     };
     assert_eq!(by_title("short")["parentId"], Value::Null);
-    assert_eq!(by_title("tag_main")["parentId"], 10);
-    assert_eq!(by_title("tag_1")["parentId"], 20);
-    assert_eq!(by_title("tag_3")["parentId"], 20);
-    assert_eq!(by_title("apex")["parentId"], 10);
-    assert_eq!(by_title("tag_main_1")["parentId"], Value::Null);
+    assert_eq!(by_title("tag-main")["parentId"], 10);
+    assert_eq!(by_title("tag-1")["parentId"], 20);
+    assert_eq!(by_title("tag-3")["parentId"], 20);
+    assert_eq!(by_title("tag-2")["parentId"], 10);
+    assert_eq!(by_title("tag-other")["parentId"], Value::Null);
     assert_eq!(containers.len(), 6);
 
     let (status, body) = app.get("/api/media?excludeContainerIds=20").await;
@@ -102,13 +102,13 @@ async fn containers_lists_hierarchy_and_exclusion_hides_subtree_only() {
     assert_eq!(sorted_ids(&body), vec![1, 40]);
 
     let (status, body) = app
-        .get("/api/library?q=tag_main&excludeContainerIds=20")
+        .get("/api/library?q=tag-main&excludeContainerIds=20")
         .await;
     assert_eq!(status, StatusCode::OK, "body {body}");
     assert_eq!(body["total"], 0);
     assert_eq!(sorted_ids(&body), Vec::<i64>::new());
 
-    let (status, body) = app.get("/api/media?q=tag_1&excludeContainerIds=20").await;
+    let (status, body) = app.get("/api/media?q=tag-1&excludeContainerIds=20").await;
     assert_eq!(status, StatusCode::OK, "body {body}");
     assert_eq!(body["total"], 0);
 
@@ -255,8 +255,8 @@ async fn library_list_returns_only_entities_with_container_aggregates() {
 #[tokio::test]
 async fn media_list_only_containers_returns_only_containers() {
     let app = TestApp::new().await;
-    insert_tag(&app.pool, 1, "tag_1").await;
-    insert_media(&app.pool, Seed::new(10, "video", "tag_1").container()).await;
+    insert_tag(&app.pool, 1, "tag-1").await;
+    insert_media(&app.pool, Seed::new(10, "video", "tag-1").container()).await;
     insert_media(
         &app.pool,
         Seed::new(11, "video", "Clip").child_without_number(10),
@@ -265,11 +265,11 @@ async fn media_list_only_containers_returns_only_containers() {
     attach_tag(&app.pool, 10, 1).await;
     attach_tag(&app.pool, 11, 1).await;
 
-    let (status, body) = app.get("/api/media?tag=tag_1").await;
+    let (status, body) = app.get("/api/media?tag=tag-1").await;
     assert_eq!(status, StatusCode::OK, "body {body}");
     assert_eq!(body["total"], 2);
 
-    let (status, body) = app.get("/api/media?tag=tag_1&onlyContainers=true").await;
+    let (status, body) = app.get("/api/media?tag=tag-1&onlyContainers=true").await;
     assert_eq!(status, StatusCode::OK, "body {body}");
     assert_eq!(body["total"], 1);
     assert_eq!(body["items"][0]["id"], 10);
@@ -278,10 +278,10 @@ async fn media_list_only_containers_returns_only_containers() {
 #[tokio::test]
 async fn detail_nested_container_episode_includes_its_episode_count() {
     let app = TestApp::new().await;
-    insert_media(&app.pool, Seed::new(10, "video", "tag_main_1").container()).await;
+    insert_media(&app.pool, Seed::new(10, "video", "tag-other").container()).await;
     insert_media(
         &app.pool,
-        Seed::new(20, "video", "Neo")
+        Seed::new(20, "video", "Nested")
             .container()
             .child_without_number(10),
     )

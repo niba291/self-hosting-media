@@ -174,11 +174,11 @@ async fn container_without_direct_episodes_uses_descendant_frame() {
         return;
     }
     let env = TestEnv::new().await;
-    std::fs::create_dir_all(env.root.join("tag_main_1/Neo")).unwrap();
-    make_video(&env.root.join("tag_main_1/Neo/E01.mp4"), "320x240");
-    env.insert(1, "tag_main_1", true, true, None).await;
-    env.insert(2, "tag_main_1/Neo", true, true, None).await;
-    env.insert(3, "tag_main_1/Neo/E01.mp4", false, true, Some(1.0))
+    std::fs::create_dir_all(env.root.join("tag-other/nested")).unwrap();
+    make_video(&env.root.join("tag-other/nested/E01.mp4"), "320x240");
+    env.insert(1, "tag-other", true, true, None).await;
+    env.insert(2, "tag-other/nested", true, true, None).await;
+    env.insert(3, "tag-other/nested/E01.mp4", false, true, Some(1.0))
         .await;
     sqlx::query("UPDATE media SET parent_id = 1 WHERE id = 2")
         .execute(&env.pool)

@@ -139,7 +139,7 @@ async fn shorts_excludes_container_subtree() {
     .await;
     insert_media(
         &app.pool,
-        Seed::new(20, "video", "tag_main")
+        Seed::new(20, "video", "tag-main")
             .container()
             .child_of(10)
             .created("2024-01-02 00:00:00"),
@@ -147,28 +147,28 @@ async fn shorts_excludes_container_subtree() {
     .await;
     insert_media(
         &app.pool,
-        Seed::new(21, "short", "tag_1")
+        Seed::new(21, "short", "tag-1")
             .child_of(20)
             .created("2024-01-03 00:00:00"),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(22, "short", "Apex")
+        Seed::new(22, "short", "tag-2")
             .child_of(10)
             .created("2024-01-04 00:00:00"),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(30, "video", "tag_main_1")
+        Seed::new(30, "video", "tag-other")
             .container()
             .created("2024-01-05 00:00:00"),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(31, "short", "tag_main_1 Clip")
+        Seed::new(31, "short", "tag-other Clip")
             .child_of(30)
             .created("2024-01-06 00:00:00"),
     )

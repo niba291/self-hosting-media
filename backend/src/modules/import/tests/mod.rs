@@ -169,17 +169,17 @@ impl Drop for TestEnv {
 }
 
 fn create_sample_media(env: &TestEnv) {
-    env.dir("folders/tag_main/tag_1");
-    env.file("folders/tag_main/tag_1/clip-01.mp4", b"clip-bytes");
-    env.file("folders/tag_main/tag_1/poster.jpg", b"poster");
-    env.file("folders/tag_main/tag_1/banner.jpg", b"banner");
-    env.dir("Series/Frieren");
-    env.dir("Series/Frieren/Season 1");
-    env.file("Series/Frieren/Season 1/Frieren.S01E01.mkv", b"episode");
-    env.file("Series/Frieren/Season 1/Frieren.S01E00.mkv", b"special");
-    env.file("Series/Frieren/poster.jpg", b"series-poster");
-    env.file("Movies/Dune.2021.mkv", b"movie-bytes");
-    env.file("Videos/loose.mp4", b"video-bytes");
+    env.dir("folders/tag-main/tag-1");
+    env.file("folders/tag-main/tag-1/clip-01.mp4", b"clip-bytes");
+    env.file("folders/tag-main/tag-1/poster.jpg", b"poster");
+    env.file("folders/tag-main/tag-1/banner.jpg", b"banner");
+    env.dir("collection-a/Show");
+    env.dir("collection-a/Show/Season 1");
+    env.file("collection-a/Show/Season 1/Episode.S01E01.mkv", b"episode");
+    env.file("collection-a/Show/Season 1/Episode.S01E00.mkv", b"special");
+    env.file("collection-a/Show/poster.jpg", b"series-poster");
+    env.file("collection-b/Movie.2021.mkv", b"movie-bytes");
+    env.file("collection-c/loose.mp4", b"video-bytes");
 }
 
 mod catalog;

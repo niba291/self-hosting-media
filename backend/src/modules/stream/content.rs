@@ -137,8 +137,8 @@ mod tests {
     #[test]
     fn content_disposition_percent_encodes_utf8_names() {
         assert_eq!(
-            content_disposition("Frieren - 01.mp4"),
-            "inline; filename*=UTF-8''Frieren%20-%2001.mp4"
+            content_disposition("sample - 01.mp4"),
+            "inline; filename*=UTF-8''sample%20-%2001.mp4"
         );
         assert_eq!(
             content_disposition("año.mkv"),

@@ -147,31 +147,31 @@ async fn library_folder_filter_returns_matching_top_level_entities() {
     let app = TestApp::new().await;
     insert_media(
         &app.pool,
-        Seed::new(1, "movie", "Dune").path("folders/tag_movies/Dune.2021/Dune.mkv"),
+        Seed::new(1, "movie", "Movie").path("folders/tag-movies/Movie.2021/Movie.mkv"),
     )
     .await;
     insert_media(
         &app.pool,
         Seed::new(10, "series", "Show")
             .container()
-            .path("folders/series/Show"),
+            .path("folders/collection-a/Show"),
     )
     .await;
     insert_media(
         &app.pool,
         Seed::new(11, "series", "Ep")
             .episode(1, 10)
-            .path("folders/series/Show/ep1.mkv"),
+            .path("folders/collection-a/Show/ep1.mkv"),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(2, "short", "Clip").path("folders/shorts/clip.mp4"),
+        Seed::new(2, "short", "Clip").path("folders/collection-b/clip.mp4"),
     )
     .await;
     insert_media(
         &app.pool,
-        Seed::new(3, "video", "Long").path("folders/videos/misc/long.mp4"),
+        Seed::new(3, "video", "Long").path("folders/collection-c/misc/long.mp4"),
     )
     .await;
     insert_media(
@@ -181,7 +181,7 @@ async fn library_folder_filter_returns_matching_top_level_entities() {
     .await;
     insert_media(&app.pool, Seed::new(5, "movie", "Root").path("root.mp4")).await;
 
-    let (status, body) = app.get("/api/library?folder=folders/series").await;
+    let (status, body) = app.get("/api/library?folder=folders/collection-a").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![10]);
 
@@ -193,7 +193,7 @@ async fn library_folder_filter_returns_matching_top_level_entities() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![4]);
 
-    let (status, body) = app.get("/api/library?folder=folders/tag_movies").await;
+    let (status, body) = app.get("/api/library?folder=folders/tag-movies").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![1]);
 }

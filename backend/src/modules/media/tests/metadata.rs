@@ -17,7 +17,7 @@ async fn patch_metadata_updates_description_and_adds_tags() {
             "/api/media/10",
             json!({
                 "description": "  Sinopsis de la colección  ",
-                "tags": ["tag_main", "tag_1", "tag_main", "  tag_2  "]
+                "tags": ["tag-main", "tag-1", "tag-main", "  tag-2  "]
             }),
         )
         .await;
@@ -26,7 +26,7 @@ async fn patch_metadata_updates_description_and_adds_tags() {
     assert_eq!(body["description"], "Sinopsis de la colección");
     assert_eq!(
         body["tags"],
-        json!(["existing", "tag_1", "tag_main", "tag_2"])
+        json!(["existing", "tag-1", "tag-2", "tag-main"])
     );
 
     let (status, body) = app.get("/api/media/10").await;
@@ -34,20 +34,20 @@ async fn patch_metadata_updates_description_and_adds_tags() {
     assert_eq!(body["description"], "Sinopsis de la colección");
     assert_eq!(
         body["tags"],
-        json!(["existing", "tag_1", "tag_main", "tag_2"])
+        json!(["existing", "tag-1", "tag-2", "tag-main"])
     );
 
     let (status, body) = app
-        .patch("/api/media/11", json!({ "tags": ["tag_2", "short"] }))
+        .patch("/api/media/11", json!({ "tags": ["tag-2", "short"] }))
         .await;
     assert_eq!(status, StatusCode::OK, "body {body}");
     assert_eq!(body["description"], Value::Null);
-    assert_eq!(body["tags"], json!(["short", "tag_2"]));
+    assert_eq!(body["tags"], json!(["short", "tag-2"]));
 
     let (status, body) = app.get("/api/media/11").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["description"], Value::Null);
-    assert_eq!(body["tags"], json!(["short", "tag_2"]));
+    assert_eq!(body["tags"], json!(["short", "tag-2"]));
 
     let (status, body) = app.get("/api/tags").await;
     assert_eq!(status, StatusCode::OK);
@@ -65,15 +65,15 @@ async fn patch_metadata_updates_description_and_adds_tags() {
     assert_eq!(
         tags,
         vec![
-            ("tag_2", 2),
+            ("tag-2", 2),
             ("existing", 1),
-            ("tag_1", 1),
-            ("tag_main", 1),
-            ("short", 1)
+            ("short", 1),
+            ("tag-1", 1),
+            ("tag-main", 1)
         ]
     );
 
-    let (status, body) = app.get("/api/media?tag=tag_1").await;
+    let (status, body) = app.get("/api/media?tag=tag-1").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(titles(&body), vec!["Show"]);
 }
@@ -82,14 +82,14 @@ async fn patch_metadata_updates_description_and_adds_tags() {
 async fn patch_metadata_upserts_tags_case_insensitively_and_marks_manual() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(1, "movie", "Movie")).await;
-    insert_tag(&app.pool, 1, "tag_1").await;
+    insert_tag(&app.pool, 1, "tag-1").await;
     attach_tag(&app.pool, 1, 1).await;
 
     let (status, body) = app
-        .patch("/api/media/1", json!({ "tags": ["tag_1", "new"] }))
+        .patch("/api/media/1", json!({ "tags": ["tag-1", "new"] }))
         .await;
     assert_eq!(status, StatusCode::OK, "body {body}");
-    assert_eq!(body["tags"], json!(["tag_1", "new"]));
+    assert_eq!(body["tags"], json!(["new", "tag-1"]));
 
     let sources: Vec<(String, String)> = sqlx::query_as(
         "SELECT t.name, mt.source FROM media_tags mt JOIN tags t ON t.id = mt.tag_id \
@@ -102,8 +102,8 @@ async fn patch_metadata_upserts_tags_case_insensitively_and_marks_manual() {
     assert_eq!(
         sources,
         vec![
-            ("tag_1".to_string(), "manual".to_string()),
-            ("new".to_string(), "manual".to_string())
+            ("new".to_string(), "manual".to_string()),
+            ("tag-1".to_string(), "manual".to_string())
         ]
     );
     let tag_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tags")
@@ -170,7 +170,7 @@ async fn patch_metadata_rejects_invalid_bodies_missing_media_and_bad_ids() {
         json!({ "description": 123 }),
         json!({ "description": true }),
         json!({ "description": ["x"] }),
-        json!({ "tags": "tag_1" }),
+        json!({ "tags": "tag-1" }),
         json!({ "tags": 123 }),
         json!({ "tags": null }),
         json!({ "tags": ["ok", 5] }),
