@@ -12,7 +12,7 @@ async fn list_filters_by_tag_and_query() {
     .await;
     insert_media(
         &app.pool,
-        Seed::new(2, "series", "Anime Fantasy")
+        Seed::new(2, "series", "tag_main_1 Fantasy")
             .description("Magic school")
             .created("2024-01-01 00:00:02"),
     )

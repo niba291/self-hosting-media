@@ -10,8 +10,8 @@ async fn scan_root_generates_catalog_hierarchy() {
     std::fs::create_dir_all(scan_root.join("game-h/sub")).unwrap();
     std::fs::write(scan_root.join("game-h/clip.mp4"), b"clip").unwrap();
     std::fs::write(scan_root.join("game-h/sub/deep.mp4"), b"deep").unwrap();
-    std::fs::create_dir_all(scan_root.join("overwatch/kiriko")).unwrap();
-    std::fs::write(scan_root.join("overwatch/kiriko/clip.mp4"), b"clip").unwrap();
+    std::fs::create_dir_all(scan_root.join("tag_main/tag_1")).unwrap();
+    std::fs::write(scan_root.join("tag_main/tag_1/clip.mp4"), b"clip").unwrap();
 
     let env = TestEnv::with_scan_root(scan_root.clone()).await;
     let (status, body) = env.post("/api/import").await;

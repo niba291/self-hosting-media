@@ -17,7 +17,7 @@ async fn patch_metadata_updates_description_and_adds_tags() {
             "/api/media/10",
             json!({
                 "description": "  Sinopsis de la colección  ",
-                "tags": ["Overwatch", "kiriko", "overwatch", "  widow  "]
+                "tags": ["tag_main", "tag_1", "tag_main", "  tag_2  "]
             }),
         )
         .await;
@@ -26,7 +26,7 @@ async fn patch_metadata_updates_description_and_adds_tags() {
     assert_eq!(body["description"], "Sinopsis de la colección");
     assert_eq!(
         body["tags"],
-        json!(["existing", "kiriko", "Overwatch", "widow"])
+        json!(["existing", "tag_1", "tag_main", "tag_2"])
     );
 
     let (status, body) = app.get("/api/media/10").await;
@@ -34,20 +34,20 @@ async fn patch_metadata_updates_description_and_adds_tags() {
     assert_eq!(body["description"], "Sinopsis de la colección");
     assert_eq!(
         body["tags"],
-        json!(["existing", "kiriko", "Overwatch", "widow"])
+        json!(["existing", "tag_1", "tag_main", "tag_2"])
     );
 
     let (status, body) = app
-        .patch("/api/media/11", json!({ "tags": ["widow", "short"] }))
+        .patch("/api/media/11", json!({ "tags": ["tag_2", "short"] }))
         .await;
     assert_eq!(status, StatusCode::OK, "body {body}");
     assert_eq!(body["description"], Value::Null);
-    assert_eq!(body["tags"], json!(["short", "widow"]));
+    assert_eq!(body["tags"], json!(["short", "tag_2"]));
 
     let (status, body) = app.get("/api/media/11").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["description"], Value::Null);
-    assert_eq!(body["tags"], json!(["short", "widow"]));
+    assert_eq!(body["tags"], json!(["short", "tag_2"]));
 
     let (status, body) = app.get("/api/tags").await;
     assert_eq!(status, StatusCode::OK);
@@ -65,15 +65,15 @@ async fn patch_metadata_updates_description_and_adds_tags() {
     assert_eq!(
         tags,
         vec![
-            ("widow", 2),
+            ("tag_2", 2),
             ("existing", 1),
-            ("kiriko", 1),
-            ("Overwatch", 1),
+            ("tag_1", 1),
+            ("tag_main", 1),
             ("short", 1)
         ]
     );
 
-    let (status, body) = app.get("/api/media?tag=kiriko").await;
+    let (status, body) = app.get("/api/media?tag=tag_1").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(titles(&body), vec!["Show"]);
 }
@@ -82,14 +82,14 @@ async fn patch_metadata_updates_description_and_adds_tags() {
 async fn patch_metadata_upserts_tags_case_insensitively_and_marks_manual() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(1, "movie", "Movie")).await;
-    insert_tag(&app.pool, 1, "kiriko").await;
+    insert_tag(&app.pool, 1, "tag_1").await;
     attach_tag(&app.pool, 1, 1).await;
 
     let (status, body) = app
-        .patch("/api/media/1", json!({ "tags": ["KIRIKO", "new"] }))
+        .patch("/api/media/1", json!({ "tags": ["tag_1", "new"] }))
         .await;
     assert_eq!(status, StatusCode::OK, "body {body}");
-    assert_eq!(body["tags"], json!(["kiriko", "new"]));
+    assert_eq!(body["tags"], json!(["tag_1", "new"]));
 
     let sources: Vec<(String, String)> = sqlx::query_as(
         "SELECT t.name, mt.source FROM media_tags mt JOIN tags t ON t.id = mt.tag_id \
@@ -102,7 +102,7 @@ async fn patch_metadata_upserts_tags_case_insensitively_and_marks_manual() {
     assert_eq!(
         sources,
         vec![
-            ("kiriko".to_string(), "manual".to_string()),
+            ("tag_1".to_string(), "manual".to_string()),
             ("new".to_string(), "manual".to_string())
         ]
     );
@@ -170,7 +170,7 @@ async fn patch_metadata_rejects_invalid_bodies_missing_media_and_bad_ids() {
         json!({ "description": 123 }),
         json!({ "description": true }),
         json!({ "description": ["x"] }),
-        json!({ "tags": "kiriko" }),
+        json!({ "tags": "tag_1" }),
         json!({ "tags": 123 }),
         json!({ "tags": null }),
         json!({ "tags": ["ok", 5] }),

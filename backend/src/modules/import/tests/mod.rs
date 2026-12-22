@@ -169,10 +169,10 @@ impl Drop for TestEnv {
 }
 
 fn create_sample_media(env: &TestEnv) {
-    env.dir("folders/overwatch/kiriko");
-    env.file("folders/overwatch/kiriko/clip-01.mp4", b"clip-bytes");
-    env.file("folders/overwatch/kiriko/poster.jpg", b"poster");
-    env.file("folders/overwatch/kiriko/banner.jpg", b"banner");
+    env.dir("folders/tag_main/tag_1");
+    env.file("folders/tag_main/tag_1/clip-01.mp4", b"clip-bytes");
+    env.file("folders/tag_main/tag_1/poster.jpg", b"poster");
+    env.file("folders/tag_main/tag_1/banner.jpg", b"banner");
     env.dir("Series/Frieren");
     env.dir("Series/Frieren/Season 1");
     env.file("Series/Frieren/Season 1/Frieren.S01E01.mkv", b"episode");

@@ -243,7 +243,7 @@ Media with `available=false` still appear in lists (indicated by the `available`
 Edits the description and adds manual tags to any media item (container/collection or video).
 
 ```json
-{ "description": "Collection synopsis", "tags": ["kiriko", "widow"] }
+{ "description": "Collection synopsis", "tags": ["tag_1", "tag_2"] }
 ```
 
 - Request body must be a JSON object; both fields are optional and any other field → `400`. `description` is a string (trimmed; empty string or `null` clears it); `tags` is an array of non-empty strings that are **added** without duplicates (case-insensitive comparison; repeated whitespace is collapsed). Invalid types/values → `400`. Invalid id → `400`; missing media → `404`.
@@ -257,7 +257,7 @@ Response `200`:
 {
   "id": 12,
   "description": "Collection synopsis",
-  "tags": ["kiriko", "overwatch", "widow"]
+  "tags": ["tag_1", "tag_main", "tag_2"]
 }
 ```
 
@@ -378,11 +378,11 @@ Lists all containers (`is_container=1`), both root and nested, to build the cont
 ```json
 {
   "items": [
-    { "id": 21, "title": "kiriko", "parentId": 20 },
+    { "id": 21, "title": "tag_1", "parentId": 20 },
     { "id": 12, "title": "Neo Genesis Evangelion", "parentId": null },
-    { "id": 20, "title": "overwatch", "parentId": 10 },
+    { "id": 20, "title": "tag_main", "parentId": 10 },
     { "id": 10, "title": "short", "parentId": null },
-    { "id": 22, "title": "tracer", "parentId": 20 }
+    { "id": 22, "title": "tag_3", "parentId": 20 }
   ]
 }
 ```

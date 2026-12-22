@@ -225,7 +225,7 @@ mod tests {
     #[tokio::test]
     async fn generates_containers_and_videos_from_subdirectories_only() {
         let root = temp_root("tree");
-        std::fs::create_dir_all(root.join("overwatch/kiriko")).unwrap();
+        std::fs::create_dir_all(root.join("tag_main/tag_1")).unwrap();
         std::fs::create_dir_all(root.join("neo_genesis_evangelion")).unwrap();
         std::fs::create_dir_all(root.join("game-h")).unwrap();
         std::fs::create_dir_all(root.join(".hidden")).unwrap();
@@ -251,8 +251,8 @@ mod tests {
                 format!("{root_text}/game-h"),
                 format!("{root_text}/game-h/clip.mp4"),
                 format!("{root_text}/neo_genesis_evangelion"),
-                format!("{root_text}/overwatch"),
-                format!("{root_text}/overwatch/kiriko"),
+                format!("{root_text}/tag_main"),
+                format!("{root_text}/tag_main/tag_1"),
             ]
         );
 
@@ -266,20 +266,20 @@ mod tests {
         assert_eq!(neo.tags, vec!["neo genesis evangelion".to_string()]);
         assert_eq!(neo.parent_path, None);
 
-        let kiriko = document
+        let tag_1 = document
             .items
             .iter()
-            .find(|item| item.path.ends_with("overwatch/kiriko"))
-            .expect("kiriko container");
-        assert!(kiriko.is_container);
-        assert_eq!(kiriko.title, "kiriko");
+            .find(|item| item.path.ends_with("tag_main/tag_1"))
+            .expect("tag_1 container");
+        assert!(tag_1.is_container);
+        assert_eq!(tag_1.title, "tag_1");
         assert_eq!(
-            kiriko.tags,
-            vec!["overwatch".to_string(), "kiriko".to_string()]
+            tag_1.tags,
+            vec!["tag_main".to_string(), "tag_1".to_string()]
         );
         assert_eq!(
-            kiriko.parent_path.as_deref(),
-            Some(format!("{root_text}/overwatch").as_str())
+            tag_1.parent_path.as_deref(),
+            Some(format!("{root_text}/tag_main").as_str())
         );
 
         let clip = document

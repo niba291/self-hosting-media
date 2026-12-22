@@ -147,7 +147,7 @@ async fn library_folder_filter_returns_matching_top_level_entities() {
     let app = TestApp::new().await;
     insert_media(
         &app.pool,
-        Seed::new(1, "movie", "Dune").path("folders/peliculas/Dune.2021/Dune.mkv"),
+        Seed::new(1, "movie", "Dune").path("folders/tag_movies/Dune.2021/Dune.mkv"),
     )
     .await;
     insert_media(
@@ -193,7 +193,7 @@ async fn library_folder_filter_returns_matching_top_level_entities() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![4]);
 
-    let (status, body) = app.get("/api/library?folder=folders/peliculas").await;
+    let (status, body) = app.get("/api/library?folder=folders/tag_movies").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(sorted_ids(&body), vec![1]);
 }
