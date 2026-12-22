@@ -83,7 +83,7 @@ impl TestApp {
 }
 
 fn temp_base() -> PathBuf {
-    let base = PathBuf::from("/tmp/opencode/b4-shorts-tests");
+    let base = std::env::temp_dir().join("selfhost-shorts-tests");
     std::fs::create_dir_all(&base).expect("test temp dir should exist");
     base
 }

@@ -91,7 +91,7 @@ impl TestApp {
 }
 
 fn temp_base() -> PathBuf {
-    let base = PathBuf::from("/tmp/opencode/b1-media-tests");
+    let base = std::env::temp_dir().join("selfhost-media-tests");
     std::fs::create_dir_all(&base).expect("test temp dir should exist");
     base
 }

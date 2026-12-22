@@ -110,11 +110,11 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
     let (status, body) = env.get("/api/tags").await;
     assert_eq!(status, StatusCode::OK);
     let tags = body["items"].as_array().unwrap();
-    let tag-main = tags
+    let tag_main = tags
         .iter()
         .find(|tag| tag["name"] == "tag-main")
         .expect("tag-main tag should exist");
-    assert_eq!(tag-main["count"], 3);
+    assert_eq!(tag_main["count"], 3);
 }
 
 #[tokio::test]

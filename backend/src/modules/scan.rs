@@ -226,15 +226,15 @@ mod tests {
     async fn generates_containers_and_videos_from_subdirectories_only() {
         let root = temp_root("tree");
         std::fs::create_dir_all(root.join("tag-main/tag-1")).unwrap();
-        std::fs::create_dir_all(root.join("neo_genesis_evangelion")).unwrap();
-        std::fs::create_dir_all(root.join("game-h")).unwrap();
+        std::fs::create_dir_all(root.join("tag_other")).unwrap();
+        std::fs::create_dir_all(root.join("collection-misc")).unwrap();
         std::fs::create_dir_all(root.join(".hidden")).unwrap();
         std::fs::create_dir_all(root.join("@eaDir")).unwrap();
-        std::fs::create_dir_all(root.join("game-h/.hidden-dir")).unwrap();
-        std::fs::write(root.join("game-h/clip.mp4"), b"clip").unwrap();
-        std::fs::write(root.join("game-h/broken.part"), b"part").unwrap();
-        std::fs::write(root.join("game-h/note.txt"), b"note").unwrap();
-        std::fs::write(root.join("game-h/.hidden.mp4"), b"hidden").unwrap();
+        std::fs::create_dir_all(root.join("collection-misc/.hidden-dir")).unwrap();
+        std::fs::write(root.join("collection-misc/clip.mp4"), b"clip").unwrap();
+        std::fs::write(root.join("collection-misc/broken.part"), b"part").unwrap();
+        std::fs::write(root.join("collection-misc/note.txt"), b"note").unwrap();
+        std::fs::write(root.join("collection-misc/.hidden.mp4"), b"hidden").unwrap();
         std::fs::write(root.join("loose.mp4"), b"loose").unwrap();
 
         let canonical = std::fs::canonicalize(&root).unwrap();
@@ -248,52 +248,52 @@ mod tests {
         assert_eq!(
             paths,
             vec![
-                format!("{root_text}/game-h"),
-                format!("{root_text}/game-h/clip.mp4"),
-                format!("{root_text}/neo_genesis_evangelion"),
+                format!("{root_text}/collection-misc"),
+                format!("{root_text}/collection-misc/clip.mp4"),
                 format!("{root_text}/tag-main"),
                 format!("{root_text}/tag-main/tag-1"),
+                format!("{root_text}/tag_other"),
             ]
         );
 
-        let neo = document
+        let other = document
             .items
             .iter()
-            .find(|item| item.path.ends_with("neo_genesis_evangelion"))
-            .expect("neo container");
-        assert!(neo.is_container);
-        assert_eq!(neo.title, "neo genesis evangelion");
-        assert_eq!(neo.tags, vec!["neo genesis evangelion".to_string()]);
-        assert_eq!(neo.parent_path, None);
+            .find(|item| item.path.ends_with("tag_other"))
+            .expect("other container");
+        assert!(other.is_container);
+        assert_eq!(other.title, "tag other");
+        assert_eq!(other.tags, vec!["tag other".to_string()]);
+        assert_eq!(other.parent_path, None);
 
-        let tag-1 = document
+        let tag_one = document
             .items
             .iter()
             .find(|item| item.path.ends_with("tag-main/tag-1"))
             .expect("tag-1 container");
-        assert!(tag-1.is_container);
-        assert_eq!(tag-1.title, "tag-1");
+        assert!(tag_one.is_container);
+        assert_eq!(tag_one.title, "tag-1");
         assert_eq!(
-            tag-1.tags,
+            tag_one.tags,
             vec!["tag-main".to_string(), "tag-1".to_string()]
         );
         assert_eq!(
-            tag-1.parent_path.as_deref(),
+            tag_one.parent_path.as_deref(),
             Some(format!("{root_text}/tag-main").as_str())
         );
 
         let clip = document
             .items
             .iter()
-            .find(|item| item.path.ends_with("game-h/clip.mp4"))
+            .find(|item| item.path.ends_with("collection-misc/clip.mp4"))
             .expect("clip video");
         assert!(!clip.is_container);
         assert_eq!(clip.title, "clip");
         assert_eq!(
             clip.parent_path.as_deref(),
-            Some(format!("{root_text}/game-h").as_str())
+            Some(format!("{root_text}/collection-misc").as_str())
         );
-        assert_eq!(clip.tags, vec!["game-h".to_string()]);
+        assert_eq!(clip.tags, vec!["collection-misc".to_string()]);
         assert_eq!(clip.duration_secs, None);
 
         assert_eq!(
