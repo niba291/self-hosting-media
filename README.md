@@ -84,8 +84,6 @@ npm run apk         # EAS preview Android build
 ## Documentation
 
 - [`docs/api.md`](./docs/api.md) — HTTP API contract
-- [`docs/refactor-plan.md`](./docs/refactor-plan.md) — historical refactor plan
-- [`docs/archive/`](./docs/archive/) — archived historical notes
 
 ## Repository layout
 
