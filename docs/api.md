@@ -1,6 +1,6 @@
 # API Contract
 
-Base URL: `http://192.168.1.71:8081/api` (Docker Compose publishes `${API_PORT:-8081}` on the host and the container listens on port `8080`; in local development `BIND_ADDR` defaults to `0.0.0.0:8080`).
+Base URL: `http://127.0.0.1:8081/api` (Docker Compose publishes `${API_PORT:-8081}` on the host and the container listens on port `8080`; in local development `BIND_ADDR` defaults to `0.0.0.0:8080`).
 
 - JSON is served as `application/json`, except streaming (`video/*`), images (`image/*`) and SSE events (`text/event-stream`).
 - No authentication or users: designed for a trusted LAN/Tailscale network. CORS is permissive.

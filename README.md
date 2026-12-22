@@ -60,10 +60,10 @@ Tailscale).
 ```bash
 cd frontend
 npm install
-EXPO_PUBLIC_API_URL=http://192.168.1.71:8081 npm start
+EXPO_PUBLIC_API_URL=http://127.0.0.1:8081 npm start
 ```
 
-The URL defaults to `http://192.168.1.71:8081` when `EXPO_PUBLIC_API_URL` is not
+The URL defaults to `http://127.0.0.1:8081` when `EXPO_PUBLIC_API_URL` is not
 set and can also be changed at runtime in **Settings** (persisted on device).
 
 Common scripts from `frontend/`:
