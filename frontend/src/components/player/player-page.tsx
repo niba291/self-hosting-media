@@ -40,6 +40,7 @@ function ActivePlayerPage({
   item,
   isFocused,
   isLandscape,
+  fullscreenContainerRef,
   sequenceLength,
   onEnded,
   onPrev,
@@ -68,6 +69,7 @@ function ActivePlayerPage({
         title={item.title}
         autoPlay={isFocused}
         isLandscape={isLandscape}
+        fullscreenContainerRef={fullscreenContainerRef}
         onRotate={onRotate}
         onClose={onClose}
         onEnded={onEnded}

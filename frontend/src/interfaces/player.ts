@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, RefObject } from "react";
+import type { View } from "react-native";
 import type { MediaSummary, SortOrder, WatchState, WatchStatePatch, WatchStatus } from "./api";
 
 export interface ShortItemProps {
@@ -91,6 +92,7 @@ export interface MediaPlayerProps {
   autoPlay?: boolean;
   muted?: boolean;
   isLandscape?: boolean;
+  fullscreenContainerRef?: RefObject<ComponentRef<typeof View> | null>;
   onRotate?: () => void;
   onClose?: () => void;
   overlay?: ReactNode;
@@ -199,6 +201,7 @@ export interface PlayerPageProps {
   showPoster: boolean;
   isFocused: boolean;
   isLandscape: boolean;
+  fullscreenContainerRef?: RefObject<ComponentRef<typeof View> | null>;
   sequenceLength: number;
   onEnded: () => boolean;
   onPrev: () => void;

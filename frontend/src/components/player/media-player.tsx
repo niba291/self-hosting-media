@@ -19,6 +19,7 @@ export function MediaPlayer({
   autoPlay = false,
   muted = false,
   isLandscape = false,
+  fullscreenContainerRef,
   onRotate,
   onClose,
   overlay,
@@ -70,6 +71,18 @@ export function MediaPlayer({
 
   const handleFullscreenPress = () => {
     showControls();
+    if (Platform.OS !== "web") {
+      return;
+    }
+    const container = fullscreenContainerRef?.current as unknown as HTMLElement | null | undefined;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+      return;
+    }
+    if (container?.requestFullscreen) {
+      void container.requestFullscreen().catch(() => undefined);
+      return;
+    }
     void videoViewRef.current?.enterFullscreen().catch(() => undefined);
   };
 

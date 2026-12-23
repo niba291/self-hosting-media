@@ -1,6 +1,6 @@
 import { Redirect, Stack, useLocalSearchParams, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { View } from "react-native";
 import { PlayerPage } from "@/components/player/player-page";
 import {
@@ -35,6 +35,7 @@ function PlayerContent({ numericId, source, tag, q, order }: PlayerContentProps)
   const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const sequenceRef = useRef<PlayerSequenceHandle>(null);
+  const fullscreenContainerRef = useRef<ComponentRef<typeof View>>(null);
   const activeIndex = scrolledIndex ?? initialIndex;
 
   if (numericId === null) {
@@ -93,7 +94,7 @@ function PlayerContent({ numericId, source, tag, q, order }: PlayerContentProps)
   };
 
   return (
-    <View className="flex-1 bg-black">
+    <View ref={fullscreenContainerRef} className="flex-1 bg-black">
       <StatusBar hidden />
       <PlayerSequence
         ref={sequenceRef}
@@ -114,6 +115,7 @@ function PlayerContent({ numericId, source, tag, q, order }: PlayerContentProps)
               showPoster={Math.abs(index - activeIndex) <= 1}
               isFocused={isFocused}
               isLandscape={isLandscape}
+              fullscreenContainerRef={fullscreenContainerRef}
               sequenceLength={sequence.length}
               onEnded={() => handleEnded(index)}
               onPrev={() => goToIndex(index - 1)}
