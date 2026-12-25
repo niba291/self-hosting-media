@@ -41,6 +41,7 @@ export function useShortsFeed({ shuffle }: UseShortsFeedOptions): UseShortsFeedR
   const listRef = useRef<FlatList<MediaSummary>>(null);
   const activeIndexRef = useRef(0);
   const pageHeightRef = useRef(windowHeight);
+  const resizeIndexRef = useRef<number | null>(null);
 
   const [pageHeight, setPageHeight] = useState(windowHeight);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -63,6 +64,19 @@ export function useShortsFeed({ shuffle }: UseShortsFeedOptions): UseShortsFeedR
 
   useEffect(() => {
     pageHeightRef.current = pageHeight;
+  }, [pageHeight]);
+
+  useEffect(() => {
+    const targetIndex = resizeIndexRef.current;
+    if (targetIndex === null) {
+      return;
+    }
+    resizeIndexRef.current = null;
+    const list = listRef.current;
+    if (!list || pageHeight <= 0) {
+      return;
+    }
+    list.scrollToOffset({ offset: pageHeight * targetIndex, animated: false });
   }, [pageHeight]);
 
   useEffect(() => {
@@ -97,10 +111,14 @@ export function useShortsFeed({ shuffle }: UseShortsFeedOptions): UseShortsFeedR
       const availableHeight = event.nativeEvent.layout.height - shortsNavOffset(insets.bottom);
       if (availableHeight > 0 && Math.abs(availableHeight - pageHeightRef.current) > 1) {
         pageHeightRef.current = availableHeight;
+        resizeIndexRef.current = Math.min(
+          activeIndexRef.current,
+          Math.max(items.length - 1, 0),
+        );
         setPageHeight(availableHeight);
       }
     },
-    [insets.bottom],
+    [insets.bottom, items.length],
   );
 
   const handleLoadMore = useCallback(() => {

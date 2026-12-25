@@ -17,6 +17,8 @@ export const PlayerSequence = forwardRef<PlayerSequenceHandle, PlayerSequencePro
     pageHeightRef.current = pageHeight;
     const listRef = useRef<FlatList<PlayerSequenceItem>>(null);
     const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const indexRef = useRef(initialIndex);
+    const resizeIndexRef = useRef<number | null>(null);
 
     const clearSnapTimer = () => {
       if (snapTimerRef.current !== null) {
@@ -27,6 +29,20 @@ export const PlayerSequence = forwardRef<PlayerSequenceHandle, PlayerSequencePro
 
     useEffect(() => clearSnapTimer, []);
 
+    useEffect(() => {
+      const targetIndex = resizeIndexRef.current;
+      if (targetIndex === null) {
+        return;
+      }
+      resizeIndexRef.current = null;
+      const list = listRef.current;
+      if (!list || pageHeight <= 0) {
+        return;
+      }
+      clearSnapTimer();
+      list.scrollToOffset({ offset: pageHeight * targetIndex, animated: false });
+    }, [pageHeight]);
+
     useImperativeHandle(
       ref,
       () => ({
@@ -35,6 +51,7 @@ export const PlayerSequence = forwardRef<PlayerSequenceHandle, PlayerSequencePro
           if (!list) {
             return;
           }
+          indexRef.current = index;
           if (Platform.OS !== "web") {
             list.scrollToIndex({ index, animated });
             return;
@@ -69,12 +86,22 @@ export const PlayerSequence = forwardRef<PlayerSequenceHandle, PlayerSequencePro
     const handleLayout = (event: LayoutChangeEvent) => {
       const height = event.nativeEvent.layout.height;
       if (height > 0 && Math.abs(height - pageHeight) > 1) {
+        resizeIndexRef.current = Math.max(0, indexRef.current);
         setPageHeight(height);
       }
     };
 
     const resolveIndex = (offsetY: number) =>
       Math.min(items.length - 1, Math.max(0, Math.round(offsetY / pageHeight)));
+
+    const handleOffset = (offsetY: number) => {
+      if (pageHeight <= 0) {
+        return;
+      }
+      const index = resolveIndex(offsetY);
+      indexRef.current = index;
+      onIndexChange(index);
+    };
 
     return (
       <View style={{ flex: 1 }} onLayout={handleLayout}>
@@ -87,7 +114,7 @@ export const PlayerSequence = forwardRef<PlayerSequenceHandle, PlayerSequencePro
           )}
           getItemLayout={(_, index) => ({
             length: pageHeight,
-            offset: pageHeight * index + 23,
+            offset: pageHeight * index,
             index,
           })}
           style={{ flex: 1 }}
@@ -99,15 +126,11 @@ export const PlayerSequence = forwardRef<PlayerSequenceHandle, PlayerSequencePro
           showsVerticalScrollIndicator={false}
           onScrollBeginDrag={clearSnapTimer}
           onScroll={(event) => {
-            if (pageHeight > 0) {
-              onIndexChange(resolveIndex(event.nativeEvent.contentOffset.y));
-            }
+            handleOffset(event.nativeEvent.contentOffset.y);
           }}
           scrollEventThrottle={16}
           onMomentumScrollEnd={(event) => {
-            if (pageHeight > 0) {
-              onIndexChange(resolveIndex(event.nativeEvent.contentOffset.y));
-            }
+            handleOffset(event.nativeEvent.contentOffset.y);
           }}
           initialScrollIndex={initialIndex}
         />
