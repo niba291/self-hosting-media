@@ -336,7 +336,10 @@ async fn list_keeps_unavailable_rows_and_can_hide_containers() {
         .find(|item| item["id"] == 1)
         .expect("unavailable item should be listed");
     assert_eq!(unavailable["available"], false);
-    assert_eq!(unavailable["thumbnailUrl"], "/api/media/1/thumbnail?v=0-0");
+    assert_eq!(
+        unavailable["thumbnailUrl"],
+        "/api/media/1/thumbnail?v=0-0-20240101000000"
+    );
 
     let (status, body) = app.get("/api/media?includeContainers=false").await;
     assert_eq!(status, StatusCode::OK);

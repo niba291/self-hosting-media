@@ -236,8 +236,14 @@ async fn library_list_returns_only_entities_with_container_aggregates() {
     assert_eq!(show["isContainer"], true);
     assert_eq!(show["episodeCount"], 2);
     assert_eq!(show["seasonCount"], 2);
-    assert_eq!(show["posterUrl"], "/api/media/10/thumbnail?v=0-0");
-    assert_eq!(show["backdropUrl"], "/api/media/10/banner?v=0-0");
+    assert_eq!(
+        show["posterUrl"],
+        "/api/media/10/thumbnail?v=0-0-20240102000000"
+    );
+    assert_eq!(
+        show["backdropUrl"],
+        "/api/media/10/banner?v=0-0-20240102000000"
+    );
     assert_eq!(show["available"], true);
     assert_eq!(show["progressPct"], 75.0);
     assert_eq!(show["watchStatus"], "watching");

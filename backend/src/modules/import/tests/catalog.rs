@@ -116,6 +116,32 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
 }
 
 #[tokio::test]
+async fn replacing_sidecar_artwork_changes_artwork_url() {
+    let env = TestEnv::new().await;
+    create_sample_media(&env);
+    env.import().await.expect("first import should succeed");
+
+    let clip_id = env.media_id("folders/tag-main/tag-1/clip-01.mp4").await;
+    let (_, first) = env.get(&format!("/api/media/{clip_id}")).await;
+    let first_url = first["thumbnailUrl"]
+        .as_str()
+        .expect("thumbnail url")
+        .to_string();
+
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    env.file("folders/tag-main/tag-1/poster.jpg", b"replaced-poster");
+    env.import().await.expect("second import should succeed");
+
+    let (_, second) = env.get(&format!("/api/media/{clip_id}")).await;
+    let second_url = second["thumbnailUrl"]
+        .as_str()
+        .expect("thumbnail url")
+        .to_string();
+    assert_ne!(second_url, first_url);
+    assert!(second_url.contains("/thumbnail?v="));
+}
+
+#[tokio::test]
 async fn reimport_preserves_manual_description_and_tags() {
     let env = TestEnv::new().await;
     create_sample_media(&env);

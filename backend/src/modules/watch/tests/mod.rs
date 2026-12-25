@@ -162,6 +162,12 @@ impl Seed {
         self.parent_id = Some(parent_id);
         self
     }
+
+    fn created(mut self, at: &str) -> Self {
+        self.created_at = Some(at.to_string());
+        self.updated_at = Some(at.to_string());
+        self
+    }
 }
 
 async fn insert_media(pool: &SqlitePool, seed: Seed) {

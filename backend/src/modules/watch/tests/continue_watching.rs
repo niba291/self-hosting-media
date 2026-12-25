@@ -3,7 +3,11 @@ use super::*;
 #[tokio::test]
 async fn continue_watching_includes_only_in_progress_available() {
     let app = TestApp::new().await;
-    insert_media(&app.pool, Seed::new(1, "movie", "In Progress")).await;
+    insert_media(
+        &app.pool,
+        Seed::new(1, "movie", "In Progress").created("2024-01-01 00:00:00"),
+    )
+    .await;
     insert_media(&app.pool, Seed::new(2, "movie", "Watched")).await;
     insert_media(&app.pool, Seed::new(3, "movie", "Almost Done")).await;
     insert_media(&app.pool, Seed::new(4, "movie", "Just Started")).await;
@@ -80,7 +84,7 @@ async fn continue_watching_includes_only_in_progress_available() {
     assert_eq!(item["media"]["title"], "In Progress");
     assert_eq!(
         item["media"]["thumbnailUrl"],
-        "/api/media/1/thumbnail?v=0-0"
+        "/api/media/1/thumbnail?v=0-0-20240101000000"
     );
     assert_eq!(item["media"]["progressPct"], 50.0);
     assert_eq!(item["media"]["watchStatus"], "watching");
@@ -173,7 +177,9 @@ async fn continue_watching_expands_container_to_latest_watching_episode() {
     .await;
     insert_media(
         &app.pool,
-        Seed::new(12, "series", "Episode 2").episode(2, 10),
+        Seed::new(12, "series", "Episode 2")
+            .episode(2, 10)
+            .created("2024-01-12 00:00:00"),
     )
     .await;
     insert_media(
@@ -235,7 +241,7 @@ async fn continue_watching_expands_container_to_latest_watching_episode() {
     assert_eq!(item["media"]["isContainer"], false);
     assert_eq!(
         item["media"]["thumbnailUrl"],
-        "/api/media/12/thumbnail?v=0-0"
+        "/api/media/12/thumbnail?v=0-0-20240112000000"
     );
     assert_eq!(item["positionSecs"], 500.0);
     assert_eq!(item["durationSecs"], 1000.0);

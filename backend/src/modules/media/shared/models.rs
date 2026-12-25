@@ -91,10 +91,16 @@ impl MediaRow {
         aggregate: Option<&ContainerAggregate>,
     ) -> MediaSummary {
         let is_container = self.is_container != 0;
+        let updated_at: String = self
+            .updated_at
+            .chars()
+            .filter(|c| c.is_ascii_digit())
+            .collect();
         let version = format!(
-            "{}-{}",
+            "{}-{}-{}",
             self.mtime.unwrap_or(0),
-            self.size_bytes.unwrap_or(0)
+            self.size_bytes.unwrap_or(0),
+            updated_at
         );
         let poster_url = Some(format!("/api/media/{}/thumbnail?v={version}", self.id));
         let (available, episode_count, season_count, progress_pct, watch_status) = if is_container {

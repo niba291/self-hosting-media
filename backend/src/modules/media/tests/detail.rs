@@ -55,9 +55,18 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert_eq!(body["id"], 10);
     assert_eq!(body["title"], "Show");
     assert_eq!(body["isContainer"], true);
-    assert_eq!(body["thumbnailUrl"], "/api/media/10/thumbnail?v=0-1234");
-    assert_eq!(body["posterUrl"], "/api/media/10/thumbnail?v=0-1234");
-    assert_eq!(body["backdropUrl"], "/api/media/10/banner?v=0-1234");
+    assert_eq!(
+        body["thumbnailUrl"],
+        "/api/media/10/thumbnail?v=0-1234-20240101000000"
+    );
+    assert_eq!(
+        body["posterUrl"],
+        "/api/media/10/thumbnail?v=0-1234-20240101000000"
+    );
+    assert_eq!(
+        body["backdropUrl"],
+        "/api/media/10/banner?v=0-1234-20240101000000"
+    );
     assert_eq!(body["bannerUrl"], "/api/media/10/banner");
     assert_eq!(body["episodeCount"], 3);
     assert_eq!(body["seasonCount"], 1);
@@ -81,7 +90,10 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
         .map(|episode| episode["id"].as_i64().expect("episode id"))
         .collect();
     assert_eq!(episode_ids, vec![11, 13, 12]);
-    assert_eq!(episodes[0]["thumbnailUrl"], "/api/media/11/thumbnail?v=0-0");
+    assert_eq!(
+        episodes[0]["thumbnailUrl"],
+        "/api/media/11/thumbnail?v=0-0-20240105000000"
+    );
     assert_eq!(episodes[0]["tags"], json!(["fantasy"]));
     assert!(episodes[0]["watchState"].is_null());
     assert_eq!(episodes[0]["progressPct"], 0.0);
@@ -105,7 +117,10 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     let (status, body) = app.get("/api/media/11").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["bannerUrl"], "/api/media/11/banner");
-    assert_eq!(body["thumbnailUrl"], "/api/media/11/thumbnail?v=0-0");
+    assert_eq!(
+        body["thumbnailUrl"],
+        "/api/media/11/thumbnail?v=0-0-20240105000000"
+    );
     assert_eq!(body["episodes"], json!([]));
     assert_eq!(body["watchState"]["positionSecs"], 0.0);
     assert_eq!(body["watchState"]["durationSecs"], Value::Null);
