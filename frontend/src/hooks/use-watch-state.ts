@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { patchWatchState, putWatchState } from "@/api";
+import { enqueueWatchProgress } from "@/utils/watch-progress";
 import type {
   MediaSummary,
   UseWatchStateEditorResult,
@@ -49,7 +50,7 @@ export function useWatchProgressReporter(
       }
       lastReportAtRef.current = now;
       lastReportedRef.current = { positionSecs, durationSecs };
-      void putWatchState(id, positionSecs, durationSecs).catch(() => undefined);
+      enqueueWatchProgress(id, positionSecs, durationSecs, putWatchState);
     },
     [id, minDeltaSecs, minIntervalMs, requirePositivePosition],
   );
