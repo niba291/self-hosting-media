@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 
 use notify::EventKind;
 
-use crate::core::VIDEO_EXTENSIONS;
 use crate::state::AppState;
 
 pub(super) fn is_relevant_kind(kind: &EventKind) -> bool {
@@ -11,23 +10,7 @@ pub(super) fn is_relevant_kind(kind: &EventKind) -> bool {
 }
 
 pub(super) fn is_relevant_path(path: &Path, thumb_cache_dir: &Path, scan_root: &Path) -> bool {
-    if path.starts_with(thumb_cache_dir) {
-        return false;
-    }
-    if has_video_extension(path) {
-        return true;
-    }
-    path.starts_with(scan_root) && path.extension().is_none()
-}
-
-pub(super) fn has_video_extension(path: &Path) -> bool {
-    path.extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| {
-            VIDEO_EXTENSIONS
-                .iter()
-                .any(|candidate| candidate.eq_ignore_ascii_case(extension))
-        })
+    path.starts_with(scan_root) && !path.starts_with(thumb_cache_dir)
 }
 
 pub(super) fn resolve_container_root(base: &Path, path: &str) -> PathBuf {

@@ -10,10 +10,24 @@ use paths::{container_roots, is_relevant_kind, is_relevant_path};
 use watcher::{refresh_watches, watch_path};
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::{Mutex, mpsc};
 
+use crate::core::error::AppError;
+use crate::modules::import::ImportResult;
 use crate::state::AppState;
+
+const IMPORT_RETRY_DELAY: Duration = Duration::from_millis(100);
+
+async fn run_import_when_idle(state: &AppState) -> Result<ImportResult, AppError> {
+    loop {
+        match crate::modules::import::run_import(state).await {
+            Err(AppError::Conflict(_)) => tokio::time::sleep(IMPORT_RETRY_DELAY).await,
+            result => return result,
+        }
+    }
+}
 
 pub async fn spawn(state: AppState) {
     if !state.config().watch_library {
@@ -57,7 +71,7 @@ pub async fn spawn(state: AppState) {
             if !debounce(&mut rx).await {
                 break;
             }
-            match crate::modules::import::run_import(&state).await {
+            match run_import_when_idle(&state).await {
                 Ok(result) => tracing::info!(
                     run_id = result.run_id,
                     found = result.found,
