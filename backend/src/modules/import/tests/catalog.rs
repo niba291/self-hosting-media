@@ -274,7 +274,7 @@ async fn second_import_preserves_ids_created_at_and_watch_state() {
 }
 
 #[tokio::test]
-async fn removing_items_deletes_rows_and_empty_scan_clears_library() {
+async fn removing_items_deletes_rows_and_empty_scan_is_refused() {
     let env = TestEnv::new().await;
     create_sample_media(&env);
     env.import().await.expect("first import should succeed");
@@ -308,6 +308,15 @@ async fn removing_items_deletes_rows_and_empty_scan_clears_library() {
             .unwrap();
     assert_eq!(movie_watch_rows, 0);
 
+    let media_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    let runs_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM import_runs")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+
     for entry in std::fs::read_dir(&env.root).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
@@ -317,23 +326,75 @@ async fn removing_items_deletes_rows_and_empty_scan_clears_library() {
         }
     }
 
-    let result = env.import().await.expect("import should succeed");
-    assert_eq!(result.found, 0);
-    assert_eq!(result.created, 0);
-    assert_eq!(result.updated, 0);
-    assert_eq!(result.removed, 12);
+    let error = env
+        .import()
+        .await
+        .expect_err("empty scan over an existing library should be refused");
+    assert_eq!(error.code(), "internal");
+    assert!(error.to_string().contains("empty scan"));
 
-    for table in ["media", "media_tags", "watch_state", "seasons"] {
-        let count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}"))
-            .fetch_one(&env.pool)
-            .await
-            .unwrap();
-        assert_eq!(count, 0, "{table}");
-    }
+    let media_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    let runs_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM import_runs")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    assert_eq!(media_after, media_before);
+    assert_eq!(runs_after, runs_before);
 
     let (status, body) = env.get("/api/library").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["total"], 0);
+    assert_eq!(body["total"], 4);
+}
+
+#[tokio::test]
+async fn empty_scan_on_fresh_library_succeeds() {
+    let env = TestEnv::new().await;
+    let result = env.import().await.expect("empty library should import");
+    assert_eq!(result.found, 0);
+    assert_eq!(result.removed, 0);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn unreadable_subdirectory_preserves_library() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let env = TestEnv::new().await;
+    create_sample_media(&env);
+    env.import().await.expect("first import should succeed");
+
+    let media_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    let locked = env.root.join("collection-a");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_dir(&locked).is_ok() {
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
+
+    let error = env
+        .import()
+        .await
+        .expect_err("unreadable directory should fail the scan");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(error.code(), "internal");
+    assert!(error.to_string().contains("scan directory unreadable"));
+
+    let media_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    let runs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM import_runs")
+        .fetch_one(&env.pool)
+        .await
+        .unwrap();
+    assert_eq!(media_after, media_before);
+    assert_eq!(runs, 1);
 }
 
 #[tokio::test]

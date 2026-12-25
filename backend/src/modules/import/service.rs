@@ -37,6 +37,14 @@ async fn run_import_inner(state: &AppState) -> Result<ImportResult, AppError> {
         .into_iter()
         .map(|(path, mtime, duration)| (path, (mtime, duration)))
         .collect();
+
+    if catalog.items.is_empty() && !existing_durations.is_empty() {
+        tracing::warn!("refusing to import an empty catalog over an existing library");
+        return Err(AppError::Internal(
+            "refusing to remove the entire library from an empty scan".to_string(),
+        ));
+    }
+
     let prepared = store::prepare(catalog, &existing_durations).await;
 
     for prepared_item in &prepared.items {

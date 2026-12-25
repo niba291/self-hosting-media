@@ -58,8 +58,7 @@ pub async fn generate_catalog(root: &Path) -> Result<ScannedCatalog, AppError> {
         let mut entries = match tokio::fs::read_dir(&directory).await {
             Ok(entries) => entries,
             Err(error) => {
-                tracing::warn!(path = %directory.display(), error = %error, "scan directory unreadable");
-                continue;
+                return Err(scan_error(&directory, "scan directory unreadable", error));
             }
         };
 
@@ -67,7 +66,9 @@ pub async fn generate_catalog(root: &Path) -> Result<ScannedCatalog, AppError> {
             let entry = match entries.next_entry().await {
                 Ok(Some(entry)) => entry,
                 Ok(None) => break,
-                Err(_) => continue,
+                Err(error) => {
+                    return Err(scan_error(&directory, "scan directory unreadable", error));
+                }
             };
             let file_name = entry.file_name();
             let Some(file_name) = file_name.to_str() else {
@@ -76,19 +77,19 @@ pub async fn generate_catalog(root: &Path) -> Result<ScannedCatalog, AppError> {
             if is_ignored_name(file_name) {
                 continue;
             }
+            let path = entry.path();
             let file_type = match entry.file_type().await {
                 Ok(file_type) => file_type,
-                Err(_) => continue,
+                Err(error) => return Err(scan_error(&path, "scan entry unreadable", error)),
             };
-            let path = entry.path();
 
             if file_type.is_symlink() {
                 match tokio::fs::metadata(&path).await {
                     Ok(metadata) if metadata.is_dir() => {
-                        if !visited.insert(match tokio::fs::canonicalize(&path).await {
-                            Ok(canonical) => canonical,
-                            Err(_) => continue,
-                        }) {
+                        let canonical = tokio::fs::canonicalize(&path).await.map_err(|error| {
+                            scan_error(&path, "failed to resolve symlink", error)
+                        })?;
+                        if !visited.insert(canonical) {
                             continue;
                         }
                     }
@@ -99,12 +100,13 @@ pub async fn generate_catalog(root: &Path) -> Result<ScannedCatalog, AppError> {
                         items.push(video_item(&container_path, &path, &tags));
                         continue;
                     }
-                    _ => continue,
+                    Ok(_) => continue,
+                    Err(error) => return Err(scan_error(&path, "scan symlink unreadable", error)),
                 }
             } else if file_type.is_dir() {
-                let Ok(canonical) = tokio::fs::canonicalize(&path).await else {
-                    continue;
-                };
+                let canonical = tokio::fs::canonicalize(&path)
+                    .await
+                    .map_err(|error| scan_error(&path, "failed to resolve directory", error))?;
                 if !visited.insert(canonical) {
                     continue;
                 }
@@ -124,6 +126,10 @@ pub async fn generate_catalog(root: &Path) -> Result<ScannedCatalog, AppError> {
 
     items.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(ScannedCatalog { items })
+}
+
+fn scan_error(path: &Path, action: &str, error: impl std::fmt::Display) -> AppError {
+    AppError::Internal(format!("{action} {}: {error}", path.display()))
 }
 
 fn video_item(container_path: &str, path: &Path, tags: &[String]) -> ScannedItem {
