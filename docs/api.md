@@ -103,7 +103,7 @@ interface PaginatedMedia {
 
 `MediaSummary` aggregation notes:
 
-- `thumbnailUrl`/`posterUrl` and `backdropUrl` are versioned with `mtime` and `sizeBytes` (`0` when missing).
+- `thumbnailUrl`/`posterUrl` and `backdropUrl` are versioned with `mtime`, `sizeBytes` (`0` when missing) and the media's import `updatedAt` (digits only), so artwork changes after reimport get a new URL.
 - On containers, `available` is `true` if it has at least one available direct child (or its own `available` when it has no children). `progressPct` uses the container's own progress when it has a recorded playback duration; otherwise it is the average progress of its direct children. `watchStatus` uses the container's own status when it is not `none`; otherwise: `watching` if any child is `watching`, `watched` if all children are `watched`, `watching` if any child is `watched`, and `none` otherwise.
 - `progressPct` is computed from `watch_state.duration_secs` (not the file duration) and rounded to one decimal place; it is `0` when no progress has been recorded.
 - `favorite` is derived from `watch_state.favorite` (`false` when there is no watch state).
