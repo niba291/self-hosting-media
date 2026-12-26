@@ -53,36 +53,39 @@ export function ShortControls({
         className="absolute bottom-0 left-0 right-0 px-4"
         style={{ paddingBottom: 6 }}
       >
-        <Text numberOfLines={2} className="text-base font-bold text-white" style={shortTextShadow}>
-          {item.title}
-        </Text>
-        <View className="mt-1.5 flex-row flex-wrap gap-1.5">
-          {badges.map((badge) => (
-            <OverlayBadge key={badge} label={badge} shape="pill" size="md" />
-          ))}
-        </View>
-        <View className="mt-3 flex-row items-center gap-2">
-          <MediaActionButtons
-            status={status}
-            favorite={favorite}
-            pendingAction={pendingAction}
-            disabled={isPending}
-            layout="horizontal"
-            variant="overlay"
-            onPatch={onPatch}
-          />
-          {(sequenceLength ?? 1) > 1 ? (
-            <SequenceNavButtons
-              canGoPrev={canGoPrev}
-              canGoNext={canGoNext}
-              onPrev={onPrev}
-              onNext={onNext}
+        <View className="flex-row items-end gap-3">
+          <View className="flex-1">
+            <Text numberOfLines={2} className="text-base font-bold text-white" style={shortTextShadow}>
+              {item.title}
+            </Text>
+            <View className="mt-1.5 flex-row flex-wrap gap-1.5">
+              {badges.map((badge) => (
+                <OverlayBadge key={badge} label={badge} shape="pill" size="md" />
+              ))}
+            </View>
+            {isError ? (
+              <Text className="mt-1 text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
+            ) : null}
+          </View>
+          <View className="items-center gap-2">
+            <MediaActionButtons
+              status={status}
+              favorite={favorite}
+              pendingAction={pendingAction}
+              disabled={isPending}
+              variant="overlay"
+              onPatch={onPatch}
             />
-          ) : null}
+            {(sequenceLength ?? 1) > 1 ? (
+              <SequenceNavButtons
+                canGoPrev={canGoPrev}
+                canGoNext={canGoNext}
+                onPrev={onPrev}
+                onNext={onNext}
+              />
+            ) : null}
+          </View>
         </View>
-        {isError ? (
-          <Text className="mt-1 text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
-        ) : null}
         <View className="mt-1">
           <MediaProgressBar
             progressPct={progressPct}

@@ -80,27 +80,28 @@ function ActivePlayerPage({
           }
         }}
         overlay={
-          <View className="gap-2">
-            {metaParts.length > 0 ? (
-              <Text className="text-xs font-medium text-white/85" style={textShadow}>
-                {metaParts.join(" · ")}
-              </Text>
-            ) : null}
-            <View className="flex-row items-center gap-4">
+          <View className="flex-row items-end gap-3">
+            <View className="flex-1 gap-2">
+              {metaParts.length > 0 ? (
+                <Text className="text-xs font-medium text-white/85" style={textShadow}>
+                  {metaParts.join(" · ")}
+                </Text>
+              ) : null}
+              {isError ? (
+                <Text className="text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
+              ) : null}
+            </View>
+            <View className="items-center gap-2">
               <MediaActionButtons
                 status={status}
                 favorite={favorite}
                 pendingAction={pendingAction}
                 disabled={isPending}
-                layout="horizontal"
                 variant="overlay"
                 onPatch={handlePatch}
               />
               {sequenceLength > 1 ? <SequenceNavButtons onPrev={onPrev} onNext={onNext} /> : null}
             </View>
-            {isError ? (
-              <Text className="text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
-            ) : null}
           </View>
         }
       />

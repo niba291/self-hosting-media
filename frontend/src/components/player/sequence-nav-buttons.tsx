@@ -13,7 +13,7 @@ export function SequenceNavButtons({
   const { white, mediaDisabled } = useTheme();
 
   return (
-    <View className="flex-row items-center gap-2">
+    <View className="flex-col items-center gap-2">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={TEXTS.player.previousVideo}
@@ -22,7 +22,7 @@ export function SequenceNavButtons({
         className="h-10 w-10 items-center justify-center rounded-full"
       >
         <Icon
-          name="chevron-left"
+          name="arrow-up"
           size={22}
           color={canGoPrev ? white : mediaDisabled}
         />
@@ -35,7 +35,7 @@ export function SequenceNavButtons({
         className="h-10 w-10 items-center justify-center rounded-full"
       >
         <Icon
-          name="chevron-right"
+          name="arrow-down"
           size={22}
           color={canGoNext ? white : mediaDisabled}
         />
