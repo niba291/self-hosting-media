@@ -1,7 +1,6 @@
 import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Platform, useWindowDimensions, type LayoutChangeEvent } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useShorts } from "@/hooks/use-shorts";
 import { TEXTS } from "@/config/texts";
 import { useTabSwipe } from "@/context/tab-swipe";
@@ -36,7 +35,6 @@ function resolveErrorMessage(error: unknown): string {
 
 export function useShortsFeed({ shuffle }: UseShortsFeedOptions): UseShortsFeedResult {
   const { height: windowHeight } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const listRef = useRef<FlatList<MediaSummary>>(null);
   const activeIndexRef = useRef(0);
@@ -108,7 +106,7 @@ export function useShortsFeed({ shuffle }: UseShortsFeedOptions): UseShortsFeedR
 
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      const availableHeight = event.nativeEvent.layout.height - shortsNavOffset(insets.bottom);
+      const availableHeight = event.nativeEvent.layout.height;
       if (availableHeight > 0 && Math.abs(availableHeight - pageHeightRef.current) > 1) {
         pageHeightRef.current = availableHeight;
         resizeIndexRef.current = Math.min(
@@ -118,7 +116,7 @@ export function useShortsFeed({ shuffle }: UseShortsFeedOptions): UseShortsFeedR
         setPageHeight(availableHeight);
       }
     },
-    [insets.bottom, items.length],
+    [items.length],
   );
 
   const handleLoadMore = useCallback(() => {

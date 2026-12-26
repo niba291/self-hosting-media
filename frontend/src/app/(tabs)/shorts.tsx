@@ -71,6 +71,7 @@ export default function ShortsScreen() {
         renderItem={renderItem}
         getItemLayout={getItemLayout}
         style={{ flex: 1 }}
+        onLayout={handleLayout}
         pagingEnabled
         scrollEnabled={!isScrubbing}
         decelerationRate="fast"
@@ -106,11 +107,7 @@ export default function ShortsScreen() {
   }
 
   return (
-    <View
-      className="flex-1 bg-black"
-      style={{ paddingBottom: shortsNavOffset(insets.bottom) }}
-      onLayout={handleLayout}
-    >
+    <View className="flex-1 bg-black" style={{ paddingBottom: shortsNavOffset(insets.bottom) }}>
       {content}
       {isFetchingNextPage ? (
         <View className="absolute bottom-6 left-0 right-0 items-center" pointerEvents="none">
