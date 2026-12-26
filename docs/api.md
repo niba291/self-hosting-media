@@ -84,7 +84,6 @@ interface SeasonSummary {
 
 interface MediaDetail extends MediaSummary {
   path: string;
-  ratingUrl: string | null;
   bannerUrl: string | null;      // /api/media/{id}/banner without a version query
   sizeBytes: number | null;
   watchState: WatchState;
@@ -201,7 +200,7 @@ Media with `available=false` still appear in lists (indicated by the `available`
 
 - `404` if the id does not exist in SQLite; `400` if it is not numeric.
 - `episodes`: direct children (`parent_id = id`) ordered by `COALESCE(seasonNumber, 1)`, numbered episodes before unnumbered ones and, among unnumbered ones, by `created_at DESC`; then `episodeNumber` and `id` ascending.
-- `seasons`: only when the item is a container; groups `episodes` by `seasonNumber ?? 1`, with season `0` (specials) last. Each season's `title` comes from the `seasons` table and is currently returned as `null`.
+- `seasons`: only when the item is a container; groups `episodes` by `seasonNumber ?? 1`, with season `0` (specials) last. Each season's `title` is always `null`.
 - `watchState`: the `watch_state` row or the default state (`positionSecs: 0`, `durationSecs: null`, `status: "none"`, `favorite: false`, `updatedAt` = the media's `updated_at`).
 
 ---
@@ -270,15 +269,13 @@ Extensions that do not map to a known video type use `application/octet-stream`.
 
 Resolution for a non-container item:
 
-1. **Explicit artwork** from the catalog's `thumbnailPath`/`bannerPath`, resolved as `base.join(path)` (absolute paths are used as-is). It must exist, be a file and be non-empty; otherwise it is ignored and fallback continues.
-2. **Sidecar** in the file's directory: for thumbnails `poster.*`, `cover.*`, `folder.*`; for banners `banner.*`, `backdrop.*` (`jpg`, `jpeg`, `png`, `webp`). The first existing non-empty file is used.
-3. If there is no sidecar and the extension is a video, a frame is generated with `ffmpeg` and cached in `THUMB_CACHE_DIR`.
+1. **Sidecar** in the file's directory: for thumbnails `poster.*`, `cover.*`, `folder.*`; for banners `banner.*`, `backdrop.*` (`jpg`, `jpeg`, `png`, `webp`). The first existing non-empty file is used.
+2. If there is no sidecar and the extension is a video, a frame is generated with `ffmpeg` and cached in `THUMB_CACHE_DIR`.
 
 For containers:
 
-1. The container's own explicit artwork.
-2. Sidecar in the container's directory (`canonicalize(base.join(path))`).
-3. Up to 4 available direct non-container children (specials last, ordered by season/episode), then up to 8 available non-container descendants, in that order. For each candidate the file is resolved (on failure the next one is tried) and its sidecar or, for a video, its generated frame is served. The first one that resolves is returned; if none do, `404`.
+1. Sidecar in the container's directory (`canonicalize(base.join(path))`).
+2. Up to 4 available direct non-container children (specials last, ordered by season/episode), then up to 8 available non-container descendants, in that order. For each candidate the file is resolved (on failure the next one is tried) and its sidecar or, for a video, its generated frame is served. The first one that resolves is returned; if none do, `404`.
 
 Image headers (also sent on `304` except `Content-Length`):
 
@@ -290,8 +287,8 @@ X-Content-Type-Options: nosniff
 Content-Length: <bytes>    (only 200)
 ```
 
-- `Content-Type` comes from the extension for explicit artwork/sidecars; generated images are `image/jpeg`.
-- ETag for explicit artwork/sidecars: hash of `canonical_path|mtime_nanos|size`; ETag for generated images: hash of `path|mtime_secs|mtime_nanos|size|width|variant`.
+- `Content-Type` comes from the extension for sidecars; generated images are `image/jpeg`.
+- ETag for sidecars: hash of `canonical_path|mtime_nanos|size`; ETag for generated images: hash of `path|mtime_secs|mtime_nanos|size|width|variant`.
 - Matching `If-None-Match` (lists, `W/`, `*`) → `304`.
 - Errors: `400` invalid id or `w`; `404` missing media, `available=0`, item with no video/sidecar or no candidate for a container; `500` internal error; `503 service_unavailable` if `ffmpeg` fails.
 - Generation failures are cached on disk: 5 minutes (`300 s`) for deterministic failures (process fails or produces no output) and 60 seconds for timeouts/transient failures. The cache is pruned by age (FIFO, excluding files from the last 60 s) down to `THUMB_CACHE_MB`; each key uses single-flight and a `THUMB_CONCURRENCY` semaphore.
@@ -385,7 +382,7 @@ Paginated feed of short videos.
 Universe: `is_container=0`, `available=1`, `duration_secs IS NOT NULL`, `duration_secs < 480` and outside the subtree of excluded containers. Does not depend on `kind`.
 
 - Without `seed`: SQL order `created_at DESC, id DESC` with `LIMIT/OFFSET`.
-- With `seed`: deterministically sorts the whole universe using an FNV-1a hash of `seed` combined with the `id` (tie-break by `id ASC`) and paginates in memory.
+- With `seed`: loads only matching ids, deterministically sorts them using an FNV-1a hash of `seed` combined with the `id` (tie-break by `id ASC`), paginates in memory, then loads only the page's media rows.
 - Response `200` → `PaginatedMedia` with `MediaSummary[]` (same format as `/api/media`).
 
 ---
