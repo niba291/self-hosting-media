@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use sqlx::SqlitePool;
 
-use super::media::{clear_seasons, delete_absent, persist_items};
+use super::media::{cleanup_orphan_tags, delete_absent, persist_items};
 use super::runs::{import_message, record_run};
 use super::{PersistOutcome, PreparedImport};
 
@@ -19,8 +19,8 @@ pub async fn persist(
     let mut transaction = pool.begin().await?;
 
     let (created, updated) = persist_items(&mut transaction, &existing, &prepared.items).await?;
-    clear_seasons(&mut transaction).await?;
     let removed = delete_absent(&mut transaction, &existing, &prepared.items).await?;
+    cleanup_orphan_tags(&mut transaction).await?;
 
     let outcome = PersistOutcome {
         run_id: 0,

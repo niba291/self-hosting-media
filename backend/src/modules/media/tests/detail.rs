@@ -72,7 +72,6 @@ async fn detail_includes_episodes_tags_watch_state_and_progress() {
     assert_eq!(body["seasonCount"], 1);
     assert_eq!(body["description"], "A long show");
     assert_eq!(body["path"], "10.mp4");
-    assert_eq!(body["ratingUrl"], Value::Null);
     assert_eq!(body["sizeBytes"], 1234);
     assert_eq!(body["tags"], json!(["drama", "fantasy"]));
     assert_eq!(body["progressPct"], 25.0);

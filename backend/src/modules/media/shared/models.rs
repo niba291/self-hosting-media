@@ -3,7 +3,7 @@ use sqlx::FromRow;
 
 use super::params::iso8601_utc;
 
-pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.year, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, media.description, media.path, media.rating_url, media.size_bytes, media.mtime, media.updated_at, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.favorite AS watch_favorite, ws.updated_at AS watch_updated_at";
+pub const MEDIA_COLUMNS: &str = "media.id, media.title, media.year, media.episode_number, media.season_number, media.parent_id, parent.title AS parent_title, media.is_container, media.available, media.duration_secs, media.description, media.path, media.size_bytes, media.mtime, media.updated_at, ws.position_secs AS watch_position_secs, ws.duration_secs AS watch_duration_secs, ws.status AS watch_status, ws.favorite AS watch_favorite, ws.updated_at AS watch_updated_at";
 
 pub const MEDIA_FROM: &str = " FROM media LEFT JOIN media parent ON parent.id = media.parent_id LEFT JOIN watch_state ws ON ws.media_id = media.id";
 
@@ -73,7 +73,6 @@ pub struct MediaRow {
     pub duration_secs: Option<f64>,
     pub description: Option<String>,
     pub path: String,
-    pub rating_url: Option<String>,
     pub size_bytes: Option<i64>,
     pub mtime: Option<i64>,
     pub updated_at: String,

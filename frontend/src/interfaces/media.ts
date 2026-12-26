@@ -126,9 +126,7 @@ export interface DetailInfoProps {
   detail: MediaDetail;
   saveError: boolean;
   showUnavailable: boolean;
-  externalError: string | null;
   onOpenParent: (id: number) => void;
-  onOpenRating: () => void;
 }
 
 export interface DetailMetadataProps {

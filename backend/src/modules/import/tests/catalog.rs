@@ -73,15 +73,6 @@ async fn import_creates_scan_catalog_hierarchy_tags_and_sidecars() {
     assert_eq!(episode_parent, Some(season_id));
     assert_eq!(episode_title, "Episode S01E01");
 
-    let (collection_poster, collection_banner): (Option<String>, Option<String>) =
-        sqlx::query_as("SELECT thumbnail_path, banner_path FROM media WHERE id = ?")
-            .bind(collection_id)
-            .fetch_one(&env.pool)
-            .await
-            .unwrap();
-    assert_eq!(collection_poster, None);
-    assert_eq!(collection_banner, None);
-
     let movie_title: String = sqlx::query_scalar("SELECT title FROM media WHERE id = ?")
         .bind(movie_id)
         .fetch_one(&env.pool)
@@ -373,6 +364,30 @@ async fn removing_items_deletes_rows_and_empty_scan_is_refused() {
     let (status, body) = env.get("/api/library").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["total"], 4);
+}
+
+#[tokio::test]
+async fn reimport_removes_orphan_tags() {
+    let env = TestEnv::new().await;
+    create_sample_media(&env);
+    env.import().await.expect("first import should succeed");
+
+    let tag_before: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM tags WHERE name = 'collection-b'")
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+    assert_eq!(tag_before, 1);
+
+    std::fs::remove_dir_all(env.root.join("collection-b")).unwrap();
+    env.import().await.expect("reimport should succeed");
+
+    let tag_after: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM tags WHERE name = 'collection-b'")
+            .fetch_one(&env.pool)
+            .await
+            .unwrap();
+    assert_eq!(tag_after, 0);
 }
 
 #[tokio::test]

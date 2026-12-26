@@ -147,41 +147,27 @@ impl ContainerAccumulator {
     }
 }
 
-pub async fn fetch_seasons(
-    pool: &SqlitePool,
-    parent_id: i64,
-    episodes: Vec<MediaSummary>,
-) -> Result<Vec<SeasonSummary>, sqlx::Error> {
+pub fn fetch_seasons(episodes: &[MediaSummary]) -> Vec<SeasonSummary> {
     if episodes.is_empty() {
-        return Ok(Vec::new());
+        return Vec::new();
     }
-    let titles: Vec<(i64, Option<String>)> =
-        sqlx::query_as("SELECT season_number, title FROM seasons WHERE series_id = ?")
-            .bind(parent_id)
-            .fetch_all(pool)
-            .await?;
-    let title_map: HashMap<i64, Option<String>> = titles.into_iter().collect();
-
     let mut grouped: HashMap<i64, Vec<MediaSummary>> = HashMap::new();
     for episode in episodes {
         let season = episode.season_number.unwrap_or(1);
-        grouped.entry(season).or_default().push(episode);
+        grouped.entry(season).or_default().push(episode.clone());
     }
 
     let mut season_numbers: Vec<i64> = grouped.keys().copied().collect();
     season_numbers.sort_by_key(|season| (*season == 0, *season));
 
-    Ok(season_numbers
+    season_numbers
         .into_iter()
-        .map(|season_number| {
-            let title = title_map.get(&season_number).cloned().flatten();
-            SeasonSummary {
-                season_number,
-                title,
-                episodes: grouped.remove(&season_number).unwrap_or_default(),
-            }
+        .map(|season_number| SeasonSummary {
+            season_number,
+            title: None,
+            episodes: grouped.remove(&season_number).unwrap_or_default(),
         })
-        .collect())
+        .collect()
 }
 
 pub async fn load_media_detail(
@@ -200,7 +186,7 @@ pub async fn load_media_detail(
     };
     let aggregate = aggregates.get(&id);
     let seasons = if row.is_container != 0 {
-        fetch_seasons(pool, id, episodes.clone()).await?
+        fetch_seasons(&episodes)
     } else {
         Vec::new()
     };
@@ -208,7 +194,6 @@ pub async fn load_media_detail(
     Ok(super::models::MediaDetail {
         summary: row.to_summary(tags, aggregate),
         path: row.path.clone(),
-        rating_url: row.rating_url.clone(),
         banner_url: Some(format!("/api/media/{}/banner", row.id)),
         size_bytes: row.size_bytes,
         watch_state: row.watch_state(),

@@ -8,7 +8,6 @@ pub struct MediaDetail {
     #[serde(flatten)]
     pub summary: MediaSummary,
     pub path: String,
-    pub rating_url: Option<String>,
     pub banner_url: Option<String>,
     pub size_bytes: Option<i64>,
     pub watch_state: WatchStateBody,

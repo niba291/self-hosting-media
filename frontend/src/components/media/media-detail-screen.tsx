@@ -74,9 +74,7 @@ export function MediaDetailScreen({
           detail={detail}
           saveError={content.patchMutation.isError}
           showUnavailable={content.seriesPlayTarget === null}
-          externalError={content.externalError}
           onOpenParent={content.openContainer}
-          onOpenRating={content.handleOpenRating}
         />
 
         <DetailContents

@@ -47,7 +47,6 @@ export interface SeasonSummary {
 
 export interface MediaDetail extends MediaSummary {
   path: string;
-  ratingUrl: string | null;
   bannerUrl: string | null;
   sizeBytes: number | null;
   watchState: WatchState;

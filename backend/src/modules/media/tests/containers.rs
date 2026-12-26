@@ -386,12 +386,6 @@ async fn library_detail_groups_seasons_with_specials_last() {
         Seed::new(14, "series", "S1E2").episode(2, 10).season(1),
     )
     .await;
-    sqlx::query(
-        "INSERT INTO seasons (series_id, season_number, title) VALUES (10, 2, 'Segunda parte')",
-    )
-    .execute(&app.pool)
-    .await
-    .expect("season title should insert");
 
     for uri in ["/api/library/10", "/api/media/10"] {
         let (status, body) = app.get(uri).await;
@@ -402,7 +396,7 @@ async fn library_detail_groups_seasons_with_specials_last() {
             .map(|season| season["seasonNumber"].as_i64().expect("season number"))
             .collect();
         assert_eq!(numbers, vec![1, 2, 0], "uri {uri}");
-        assert_eq!(seasons[1]["title"], "Segunda parte");
+        assert_eq!(seasons[1]["title"], Value::Null, "uri {uri}");
         let season_one_ids: Vec<i64> = seasons[0]["episodes"]
             .as_array()
             .expect("season one episodes")

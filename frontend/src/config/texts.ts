@@ -157,8 +157,6 @@ export const TEXTS = {
     droppedAdd: "Abandonado",
     droppedRemove: "Quitar abandonado",
     saveError: "No se pudo guardar el cambio. Intentá de nuevo.",
-    viewExternalRating: "Ver calificación externa",
-    externalOpenError: "No se pudo abrir el enlace externo.",
     folderContentsTitle: "En esta carpeta",
     containersTitle: "Colecciones",
     videosTitle: "Videos",

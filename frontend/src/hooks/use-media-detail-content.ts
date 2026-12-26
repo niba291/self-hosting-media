@@ -1,9 +1,7 @@
 import type { Href } from "expo-router";
 import { router } from "expo-router";
-import { openBrowserAsync } from "expo-web-browser";
 import { useCallback, useMemo, useState } from "react";
 import { useContentWidth } from "@/hooks/use-content-width";
-import { TEXTS } from "@/config/texts";
 import type { DetailContentTab, MediaSummary, WatchStatePatch } from "@/interfaces";
 import { useLibraryDetail } from "@/hooks/use-media";
 import { useSortOrder } from "@/hooks/use-sort-order";
@@ -34,7 +32,6 @@ export function useMediaDetailContent(
   const windowWidth = useContentWidth();
 
   const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [externalError, setExternalError] = useState<string | null>(null);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
   const [selectedTag, setSelectedTag] = useState<string | undefined>(undefined);
   const [contentSearch, setContentSearch] = useState("");
@@ -116,17 +113,6 @@ export function useMediaDetailContent(
     [patchMutation],
   );
 
-  const handleOpenRating = useCallback(() => {
-    const url = detail?.ratingUrl;
-    if (!url) {
-      return;
-    }
-    setExternalError(null);
-    void openBrowserAsync(url).catch(() => {
-      setExternalError(TEXTS.detail.externalOpenError);
-    });
-  }, [detail?.ratingUrl]);
-
   return {
     detailQuery,
     patchMutation,
@@ -151,11 +137,9 @@ export function useMediaDetailContent(
     seriesPlayTarget,
     seriesPlayLabel,
     pendingAction,
-    externalError,
     goBack,
     openItem,
     openContainer,
     handlePatch,
-    handleOpenRating,
   };
 }

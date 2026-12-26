@@ -9,32 +9,7 @@ use crate::state::AppState;
 
 use super::cache;
 use super::models::{BANNER_FILES, POSTER_FILES, Variant};
-use super::resolve;
 use super::response::image_response;
-
-pub(super) async fn explicit_artwork_response(
-    state: &AppState,
-    relative: &str,
-    headers: &HeaderMap,
-) -> Result<Option<Response>, AppError> {
-    let root = resolve::base_dir(state).await?;
-    let candidate = root.join(relative);
-    let canonical = match tokio::fs::canonicalize(&candidate).await {
-        Ok(path) => path,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Ok(None),
-    };
-    let metadata = match tokio::fs::metadata(&canonical).await {
-        Ok(metadata) => metadata,
-        Err(_) => return Ok(None),
-    };
-    if !metadata.is_file() || metadata.len() == 0 {
-        return Ok(None);
-    }
-    artwork_response(&canonical, &metadata, headers)
-        .await
-        .map(Some)
-}
 
 pub(super) async fn sidecar_response(
     _state: &AppState,

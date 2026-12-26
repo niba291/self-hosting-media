@@ -1,5 +1,4 @@
 import { Text, View } from "react-native";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SectionTitle } from "@/components/ui/section-title";
 import { DetailMetadata } from "@/components/media/detail-metadata";
@@ -13,9 +12,7 @@ export function DetailInfo({
   detail,
   saveError,
   showUnavailable,
-  externalError,
   onOpenParent,
-  onOpenRating,
 }: DetailInfoProps) {
   const progress = clampProgress(detail.progressPct);
 
@@ -36,19 +33,6 @@ export function DetailInfo({
       ) : null}
 
       <DetailSynopsis description={detail.description} />
-
-      {detail.ratingUrl ? (
-        <View className="gap-2">
-          <View className="flex-row flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onPress={onOpenRating}>
-              {TEXTS.detail.viewExternalRating}
-            </Button>
-          </View>
-          {externalError ? (
-            <Text className="text-xs text-red-600 dark:text-red-400">{externalError}</Text>
-          ) : null}
-        </View>
-      ) : null}
     </>
   );
 }

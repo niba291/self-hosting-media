@@ -45,8 +45,7 @@ async fn upsert_item(
     let item = &prepared_item.item;
     if let Some(existing_id) = existing_id {
         sqlx::query(
-            "UPDATE media SET title = ?, rating_url = NULL, \
-             thumbnail_path = NULL, banner_path = NULL, duration_secs = ?, size_bytes = ?, \
+            "UPDATE media SET title = ?, duration_secs = ?, size_bytes = ?, \
              mtime = ?, year = NULL, episode_number = NULL, season_number = NULL, \
              parent_id = ?, is_container = ?, available = ?, updated_at = datetime('now') \
              WHERE id = ?",
@@ -65,10 +64,10 @@ async fn upsert_item(
     }
 
     let result = sqlx::query(
-        "INSERT INTO media (path, title, description, rating_url, thumbnail_path, \
-         banner_path, duration_secs, size_bytes, mtime, year, episode_number, season_number, \
-         parent_id, is_container, available, created_at, updated_at) \
-         VALUES (?, ?, NULL, NULL, NULL, NULL, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, \
+        "INSERT INTO media (path, title, description, duration_secs, size_bytes, mtime, \
+         year, episode_number, season_number, parent_id, is_container, available, \
+         created_at, updated_at) \
+         VALUES (?, ?, NULL, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, \
          CASE WHEN ? IS NOT NULL \
          THEN strftime('%Y-%m-%dT%H:%M:%SZ', ?, 'unixepoch') \
          ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END, datetime('now'))",
@@ -88,12 +87,14 @@ async fn upsert_item(
     Ok(result.last_insert_rowid())
 }
 
-pub(super) async fn clear_seasons(
+pub(super) async fn cleanup_orphan_tags(
     transaction: &mut Transaction<'_, Sqlite>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM seasons")
-        .execute(&mut **transaction)
-        .await?;
+    sqlx::query(
+        "DELETE FROM tags WHERE NOT EXISTS (SELECT 1 FROM media_tags mt WHERE mt.tag_id = tags.id)",
+    )
+    .execute(&mut **transaction)
+    .await?;
     Ok(())
 }
 

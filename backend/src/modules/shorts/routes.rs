@@ -1,6 +1,8 @@
+use std::collections::HashMap;
+
 use axum::Json;
 use axum::extract::{Query, State};
-use sqlx::QueryBuilder;
+use sqlx::{QueryBuilder, SqlitePool};
 
 use crate::core::error::AppError;
 use crate::state::AppState;
@@ -31,37 +33,35 @@ pub async fn list_shorts(
 
     let offset = (query.page - 1).saturating_mul(query.page_size);
 
-    let mut builder = QueryBuilder::new(format!(
-        "SELECT {}{} WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
-        MEDIA_COLUMNS, MEDIA_FROM
-    ));
-    apply_exclude_container_ids(&mut builder, &excluded);
-
-    let rows: Vec<MediaRow> = if query.seed.is_some() {
-        builder.build_query_as().fetch_all(pool).await?
+    let page_rows: Vec<MediaRow> = if let Some(seed) = &query.seed {
+        let mut ids_builder = QueryBuilder::new(
+            "SELECT media.id FROM media WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
+        );
+        apply_exclude_container_ids(&mut ids_builder, &excluded);
+        let mut ids: Vec<i64> = ids_builder.build_query_scalar().fetch_all(pool).await?;
+        let seed_hash = seed_hash(seed);
+        ids.sort_unstable_by(|left, right| {
+            seeded_key(seed_hash, *left)
+                .cmp(&seeded_key(seed_hash, *right))
+                .then_with(|| left.cmp(right))
+        });
+        let start = usize::try_from(offset).unwrap_or(usize::MAX);
+        let page_ids: Vec<i64> = ids
+            .into_iter()
+            .skip(start)
+            .take(usize::try_from(query.page_size).unwrap_or(0))
+            .collect();
+        fetch_rows_by_ids(pool, &page_ids).await?
     } else {
+        let mut builder = QueryBuilder::new(format!(
+            "SELECT {}{} WHERE media.is_container = 0 AND media.available = 1 AND media.duration_secs IS NOT NULL AND media.duration_secs < 480",
+            MEDIA_COLUMNS, MEDIA_FROM
+        ));
+        apply_exclude_container_ids(&mut builder, &excluded);
         builder.push(" ORDER BY media.created_at DESC, media.id DESC");
         builder.push(" LIMIT ").push_bind(query.page_size);
         builder.push(" OFFSET ").push_bind(offset);
         builder.build_query_as().fetch_all(pool).await?
-    };
-
-    let page_rows: Vec<MediaRow> = if let Some(seed) = &query.seed {
-        let seed_hash = seed_hash(seed);
-        let mut sorted = rows;
-        sorted.sort_by(|left, right| {
-            seeded_key(seed_hash, left.id)
-                .cmp(&seeded_key(seed_hash, right.id))
-                .then_with(|| left.id.cmp(&right.id))
-        });
-        let start = usize::try_from(offset).unwrap_or(usize::MAX);
-        sorted
-            .into_iter()
-            .skip(start)
-            .take(usize::try_from(query.page_size).unwrap_or(0))
-            .collect()
-    } else {
-        rows
     };
 
     let ids: Vec<i64> = page_rows.iter().map(|row| row.id).collect();
@@ -83,6 +83,25 @@ pub async fn list_shorts(
         page_size: query.page_size,
         has_more,
     }))
+}
+
+async fn fetch_rows_by_ids(pool: &SqlitePool, ids: &[i64]) -> Result<Vec<MediaRow>, sqlx::Error> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut builder = QueryBuilder::new(format!(
+        "SELECT {MEDIA_COLUMNS}{MEDIA_FROM} WHERE media.id IN ("
+    ));
+    {
+        let mut separated = builder.separated(", ");
+        for id in ids {
+            separated.push_bind(*id);
+        }
+    }
+    builder.push(")");
+    let rows: Vec<MediaRow> = builder.build_query_as().fetch_all(pool).await?;
+    let mut by_id: HashMap<i64, MediaRow> = rows.into_iter().map(|row| (row.id, row)).collect();
+    Ok(ids.iter().filter_map(|id| by_id.remove(id)).collect())
 }
 
 #[derive(Debug)]

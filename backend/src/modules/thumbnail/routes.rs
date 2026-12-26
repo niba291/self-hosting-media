@@ -11,7 +11,7 @@ use crate::core::error::AppError;
 use crate::modules::media::shared::parse_id;
 use crate::state::AppState;
 
-use super::artwork::{explicit_artwork_response, sidecar_response};
+use super::artwork::sidecar_response;
 use super::cache;
 use super::models::{BANNER_WIDTH, THUMB_WIDTH_MAX, THUMB_WIDTH_MIN, Variant, WidthQuery};
 use super::resolve;
@@ -49,28 +49,18 @@ async fn serve(
     headers: &HeaderMap,
 ) -> Result<Response, AppError> {
     let id = parse_id(raw_id)?;
-    let row = sqlx::query_as::<_, (String, Option<String>, Option<String>, i64, i64)>(
-        "SELECT path, thumbnail_path, banner_path, available, is_container FROM media WHERE id = ?",
+    let row = sqlx::query_as::<_, (String, i64, i64)>(
+        "SELECT path, available, is_container FROM media WHERE id = ?",
     )
     .bind(id)
     .fetch_optional(state.pool())
     .await?;
 
-    let Some((path, thumbnail_path, banner_path, available, is_container)) = row else {
+    let Some((path, available, is_container)) = row else {
         return Err(AppError::NotFound(format!("media {id} not found")));
     };
     if available == 0 {
         return Err(AppError::NotFound(format!("media {id} is unavailable")));
-    }
-
-    let explicit_artwork = match variant {
-        Variant::Thumbnail => thumbnail_path,
-        Variant::Banner => banner_path,
-    };
-    if let Some(relative) = explicit_artwork
-        && let Some(response) = explicit_artwork_response(state, &relative, headers).await?
-    {
-        return Ok(response);
     }
 
     if is_container != 0 {
