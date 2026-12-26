@@ -83,7 +83,8 @@ export const TEXTS = {
     retryMoreA11y: "Reintentar carga de más shorts",
     retryMore: "Reintentar carga",
     playError: "No se pudo reproducir este short",
-    holdToPauseA11y: "Mantener presionado para pausar. Doble toque para marcar favorito",
+    holdToPauseA11y:
+      "Mantener presionado para pausar. Doble toque a los lados para adelantar o retroceder. Doble toque al centro para marcar favorito",
     seekBarA11y: "Buscar en el video",
     play: "Reproducir",
     pause: "Pausar",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   SeekSide,
+  TapZone,
   UseControlsVisibilityResult,
   UseFavoriteFeedbackResult,
   UseScrubChangeResult,
@@ -13,6 +14,7 @@ const CONTROLS_HIDE_DELAY_MS = 3500;
 const DOUBLE_TAP_DELAY_MS = 280;
 const SEEK_FEEDBACK_DURATION_MS = 700;
 const FAVORITE_FEEDBACK_DURATION_MS = 600;
+const SIDE_ZONE_RATIO = 0.35;
 
 export function useControlsVisibility(isPlaying: boolean): UseControlsVisibilityResult {
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -123,10 +125,13 @@ export function useFavoriteFeedback(): UseFavoriteFeedbackResult {
 }
 
 export function useTapControls({
+  width,
+  onSeek,
   onDoubleTap,
   onToggleControls,
 }: UseTapControlsOptions): UseTapControlsResult {
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingTapZoneRef = useRef<TapZone | null>(null);
 
   useEffect(
     () => () => {
@@ -134,22 +139,53 @@ export function useTapControls({
         clearTimeout(tapTimerRef.current);
         tapTimerRef.current = null;
       }
+      pendingTapZoneRef.current = null;
     },
     [],
   );
 
-  const handleSurfacePress = useCallback(() => {
-    if (tapTimerRef.current !== null) {
-      clearTimeout(tapTimerRef.current);
-      tapTimerRef.current = null;
-      onDoubleTap();
-      return;
-    }
-    tapTimerRef.current = setTimeout(() => {
-      tapTimerRef.current = null;
-      onToggleControls();
-    }, DOUBLE_TAP_DELAY_MS);
-  }, [onDoubleTap, onToggleControls]);
+  const resolveZone = useCallback(
+    (locationX: number): TapZone => {
+      const ratio = width > 0 ? locationX / width : 0.5;
+      if (ratio < SIDE_ZONE_RATIO) {
+        return "left";
+      }
+      if (ratio > 1 - SIDE_ZONE_RATIO) {
+        return "right";
+      }
+      return "center";
+    },
+    [width],
+  );
+
+  const handleSurfacePress = useCallback(
+    (event: Parameters<UseTapControlsResult["handleSurfacePress"]>[0]) => {
+      const zone = resolveZone(event.nativeEvent.locationX);
+      if (tapTimerRef.current !== null) {
+        clearTimeout(tapTimerRef.current);
+        tapTimerRef.current = null;
+        const pendingZone = pendingTapZoneRef.current;
+        pendingTapZoneRef.current = null;
+        if (zone !== "center" && zone === pendingZone) {
+          onSeek(zone);
+          return;
+        }
+        if (zone === "center" && pendingZone === "center") {
+          onDoubleTap();
+          return;
+        }
+        onToggleControls();
+        return;
+      }
+      pendingTapZoneRef.current = zone;
+      tapTimerRef.current = setTimeout(() => {
+        tapTimerRef.current = null;
+        pendingTapZoneRef.current = null;
+        onToggleControls();
+      }, DOUBLE_TAP_DELAY_MS);
+    },
+    [resolveZone, onDoubleTap, onToggleControls, onSeek],
+  );
 
   return { handleSurfacePress };
 }

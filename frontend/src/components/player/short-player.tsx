@@ -1,8 +1,8 @@
 import { useEvent, useEventListener } from "expo";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
-import { FavoriteFeedback, SeekFeedback } from "@/components/player/player-controls";
+import { Pressable, Text, useWindowDimensions, View, type GestureResponderEvent } from "react-native";
+import { FavoriteFeedback, SEEK_SECONDS, SeekFeedback } from "@/components/player/player-controls";
 import { ShortControls } from "@/components/player/short-controls";
 import { ShortPosterBackground } from "@/components/player/short-poster";
 import { TEXTS } from "@/config/texts";
@@ -14,8 +14,9 @@ import {
   useTapControls,
 } from "@/hooks/use-player-controls";
 import { useWatchProgressReporter, useWatchStateEditor } from "@/hooks/use-watch-state";
+import { useContentWidth } from "@/hooks/use-content-width";
 import { mediaStreamUrl } from "@/api";
-import type { ShortPlayerProps } from "@/interfaces";
+import type { SeekSide, ShortPlayerProps } from "@/interfaces";
 import { buildShortBadges } from "@/utils/shorts";
 
 export function ShortPlayer({
@@ -32,6 +33,7 @@ export function ShortPlayer({
 }: ShortPlayerProps) {
   const shouldPlay = isActive && isFocused;
   const { height: windowHeight } = useWindowDimensions();
+  const windowWidth = useContentWidth();
   const bottomScrimHeight = Math.min(420, Math.max(220, windowHeight * 0.5));
   const [holdPaused, setHoldPaused] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
@@ -72,7 +74,7 @@ export function ShortPlayer({
     requirePositivePosition: true,
   });
   const { isScrubbingRef, setScrubbing } = useScrubChange(onScrubChange);
-  const { seekFeedback } = useSeekFeedback();
+  const { seekFeedback, flashSeek } = useSeekFeedback();
   const { favoriteFeedbackKey, flashFavorite } = useFavoriteFeedback();
   const {
     controlsVisible,
@@ -237,7 +239,18 @@ export function ShortPlayer({
     showControls();
   }, [shouldPlay, isPlaying, player, showControls]);
 
+  const handleSeek = useCallback(
+    (side: SeekSide) => {
+      handleSeekBy(side === "left" ? -SEEK_SECONDS : SEEK_SECONDS);
+      flashSeek(side);
+      showControls();
+    },
+    [handleSeekBy, flashSeek, showControls],
+  );
+
   const { handleSurfacePress: handleSurfaceTap } = useTapControls({
+    width: windowWidth,
+    onSeek: handleSeek,
     onDoubleTap: () => {
       if (!favorite && !isPending) {
         handlePatch("favorite", { favorite: true });
@@ -248,16 +261,19 @@ export function ShortPlayer({
     onToggleControls: toggleControls,
   });
 
-  const handleSurfacePress = useCallback(() => {
-    if (!shouldPlay) {
-      return;
-    }
-    if (holdTriggeredRef.current) {
-      holdTriggeredRef.current = false;
-      return;
-    }
-    handleSurfaceTap();
-  }, [shouldPlay, handleSurfaceTap]);
+  const handleSurfacePress = useCallback(
+    (event: GestureResponderEvent) => {
+      if (!shouldPlay) {
+        return;
+      }
+      if (holdTriggeredRef.current) {
+        holdTriggeredRef.current = false;
+        return;
+      }
+      handleSurfaceTap(event);
+    },
+    [shouldPlay, handleSurfaceTap],
+  );
 
   const handlePressIn = useCallback(() => {
     holdTriggeredRef.current = false;

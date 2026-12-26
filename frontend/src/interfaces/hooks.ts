@@ -2,6 +2,7 @@ import type { VideoPlayer, VideoPlayerStatus } from "expo-video";
 import type { RefObject } from "react";
 import type {
   FlatList,
+  GestureResponderEvent,
   LayoutChangeEvent,
 } from "react-native";
 import type { QueryKey } from "@tanstack/react-query";
@@ -182,12 +183,14 @@ export interface UseFavoriteFeedbackResult {
 }
 
 export interface UseTapControlsOptions {
+  width: number;
+  onSeek: (side: SeekSide) => void;
   onDoubleTap: () => void;
   onToggleControls: () => void;
 }
 
 export interface UseTapControlsResult {
-  handleSurfacePress: () => void;
+  handleSurfacePress: (event: GestureResponderEvent) => void;
 }
 
 export interface UseScrubChangeResult {
@@ -201,6 +204,7 @@ export interface UseMediaPlayerOptions {
   knownDurationSecs?: number | null;
   autoPlay?: boolean;
   muted?: boolean;
+  playerWidth: number;
   onEnded?: () => boolean;
   onScrubChange?: (scrubbing: boolean) => void;
   onDoubleTap?: () => void;
@@ -222,7 +226,7 @@ export interface UseMediaPlayerResult {
   showControls: () => void;
   togglePlayback: () => void;
   seekBy: (seconds: number, side: SeekSide) => void;
-  handleSurfacePress: () => void;
+  handleSurfacePress: (event: GestureResponderEvent) => void;
   seekToFraction: (fraction: number) => void;
   handleScrubStart: (fraction: number) => void;
   handleScrubEnd: () => void;

@@ -41,6 +41,7 @@ export interface PlayerBottomScrimProps {
   height: number;
 }
 
+export type TapZone = "left" | "center" | "right";
 export type SeekSide = "left" | "right";
 
 export interface PlayerStatusScreenProps {

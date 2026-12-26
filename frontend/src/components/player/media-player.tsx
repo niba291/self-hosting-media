@@ -28,7 +28,7 @@ export function MediaPlayer({
   onDoubleTap,
 }: MediaPlayerProps) {
   const insets = useSafeAreaInsets();
-  const { height: playerHeight } = useWindowDimensions();
+  const { height: playerHeight, width: playerWidth } = useWindowDimensions();
   const isDesktop = Platform.OS === "web";
   const bottomScrimHeight = Math.min(420, Math.max(220, playerHeight * 0.5));
   const topScrimHeight = insets.top + 76;
@@ -61,6 +61,7 @@ export function MediaPlayer({
     knownDurationSecs,
     autoPlay,
     muted,
+    playerWidth,
     onEnded,
     onScrubChange,
     onDoubleTap,
