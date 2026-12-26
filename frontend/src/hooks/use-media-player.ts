@@ -1,7 +1,6 @@
 import { useEventListener } from "expo";
 import { useVideoPlayer, type VideoPlayerStatus } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { SEEK_SECONDS } from "@/components/player/player-controls";
 import { TEXTS } from "@/config/texts";
 import {
   useControlsVisibility,
@@ -35,9 +34,9 @@ export function useMediaPlayer({
   knownDurationSecs,
   autoPlay = false,
   muted = false,
-  playerWidth,
   onEnded,
   onScrubChange,
+  onDoubleTap,
 }: UseMediaPlayerOptions): UseMediaPlayerResult {
   const [initialResume] = useState(() => computeResumePosition(watchState, knownDurationSecs));
   const lastPositionRef = useRef<number>(initialResume);
@@ -147,14 +146,11 @@ export function useMediaPlayer({
     showControls();
   };
 
-  const handleSeek = (side: SeekSide) => {
-    seekBy(side === "left" ? -SEEK_SECONDS : SEEK_SECONDS, side);
-  };
-
   const { handleSurfacePress } = useTapControls({
-    width: playerWidth,
-    onSeek: handleSeek,
-    onTogglePlayback: togglePlayback,
+    onDoubleTap: () => {
+      onDoubleTap?.();
+      showControls();
+    },
     onToggleControls: toggleControls,
   });
 

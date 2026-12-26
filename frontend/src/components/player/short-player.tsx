@@ -1,15 +1,8 @@
 import { useEvent, useEventListener } from "expo";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Pressable,
-  Text,
-  useWindowDimensions,
-  View,
-  type GestureResponderEvent,
-} from "react-native";
-import { useContentWidth } from "@/hooks/use-content-width";
-import { SeekFeedback, SEEK_SECONDS } from "@/components/player/player-controls";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { SeekFeedback } from "@/components/player/player-controls";
 import { ShortControls } from "@/components/player/short-controls";
 import { ShortPosterBackground } from "@/components/player/short-poster";
 import { TEXTS } from "@/config/texts";
@@ -21,7 +14,7 @@ import {
 } from "@/hooks/use-player-controls";
 import { useWatchProgressReporter, useWatchStateEditor } from "@/hooks/use-watch-state";
 import { mediaStreamUrl } from "@/api";
-import type { SeekSide, ShortPlayerProps } from "@/interfaces";
+import type { ShortPlayerProps } from "@/interfaces";
 import { buildShortBadges } from "@/utils/shorts";
 
 export function ShortPlayer({
@@ -38,7 +31,6 @@ export function ShortPlayer({
 }: ShortPlayerProps) {
   const shouldPlay = isActive && isFocused;
   const { height: windowHeight } = useWindowDimensions();
-  const windowWidth = useContentWidth();
   const bottomScrimHeight = Math.min(420, Math.max(220, windowHeight * 0.5));
   const [holdPaused, setHoldPaused] = useState(false);
   const [hasFirstFrame, setHasFirstFrame] = useState(false);
@@ -79,7 +71,7 @@ export function ShortPlayer({
     requirePositivePosition: true,
   });
   const { isScrubbingRef, setScrubbing } = useScrubChange(onScrubChange);
-  const { seekFeedback, flashSeek } = useSeekFeedback();
+  const { seekFeedback } = useSeekFeedback();
   const {
     controlsVisible,
     setControlsVisible,
@@ -243,35 +235,26 @@ export function ShortPlayer({
     showControls();
   }, [shouldPlay, isPlaying, player, showControls]);
 
-  const handleSeek = useCallback(
-    (side: SeekSide) => {
-      handleSeekBy(side === "left" ? -SEEK_SECONDS : SEEK_SECONDS);
-      flashSeek(side);
+  const { handleSurfacePress: handleSurfaceTap } = useTapControls({
+    onDoubleTap: () => {
+      if (!favorite && !isPending) {
+        handlePatch("favorite", { favorite: true });
+      }
       showControls();
     },
-    [handleSeekBy, flashSeek, showControls],
-  );
-
-  const { handleSurfacePress: handleSurfaceTap } = useTapControls({
-    width: windowWidth,
-    onSeek: handleSeek,
-    onTogglePlayback: togglePlayback,
     onToggleControls: toggleControls,
   });
 
-  const handleSurfacePress = useCallback(
-    (event: GestureResponderEvent) => {
-      if (!shouldPlay) {
-        return;
-      }
-      if (holdTriggeredRef.current) {
-        holdTriggeredRef.current = false;
-        return;
-      }
-      handleSurfaceTap(event);
-    },
-    [shouldPlay, handleSurfaceTap],
-  );
+  const handleSurfacePress = useCallback(() => {
+    if (!shouldPlay) {
+      return;
+    }
+    if (holdTriggeredRef.current) {
+      holdTriggeredRef.current = false;
+      return;
+    }
+    handleSurfaceTap();
+  }, [shouldPlay, handleSurfaceTap]);
 
   const handlePressIn = useCallback(() => {
     holdTriggeredRef.current = false;

@@ -41,7 +41,6 @@ export interface PlayerBottomScrimProps {
   height: number;
 }
 
-export type TapZone = "left" | "center" | "right";
 export type SeekSide = "left" | "right";
 
 export interface PlayerStatusScreenProps {
@@ -98,6 +97,7 @@ export interface MediaPlayerProps {
   overlay?: ReactNode;
   onEnded?: () => boolean;
   onScrubChange?: (scrubbing: boolean) => void;
+  onDoubleTap?: () => void;
 }
 
 export interface PlayerCenterButtonProps {

@@ -74,6 +74,11 @@ function ActivePlayerPage({
         onClose={onClose}
         onEnded={onEnded}
         onScrubChange={onScrubChange}
+        onDoubleTap={() => {
+          if (!favorite && !isPending) {
+            handlePatch("favorite", { favorite: true });
+          }
+        }}
         overlay={
           <View className="gap-2">
             {metaParts.length > 0 ? (
