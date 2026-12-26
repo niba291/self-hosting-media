@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayerBottomBar } from "@/components/player/player-bottom-bar";
-import { PlayerCenterButton, SeekFeedback } from "@/components/player/player-controls";
+import { FavoriteFeedback, PlayerCenterButton, SeekFeedback } from "@/components/player/player-controls";
 import { PlayerErrorOverlay, PlayerPosterOverlay } from "@/components/player/player-overlays";
 import { PlayerTopBar } from "@/components/player/player-top-bar";
 import { TEXTS } from "@/config/texts";
@@ -46,6 +46,7 @@ export function MediaPlayer({
     durationSecs,
     controlsVisible,
     seekFeedback,
+    favoriteFeedbackKey,
     showControls,
     togglePlayback,
     seekBy,
@@ -160,6 +161,7 @@ export function MediaPlayer({
           onClose={onClose}
         />
       ) : null}
+      {favoriteFeedbackKey !== null ? <FavoriteFeedback key={favoriteFeedbackKey} /> : null}
     </View>
   );
 }

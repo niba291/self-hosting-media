@@ -2,12 +2,13 @@ import { useEvent, useEventListener } from "expo";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
-import { SeekFeedback } from "@/components/player/player-controls";
+import { FavoriteFeedback, SeekFeedback } from "@/components/player/player-controls";
 import { ShortControls } from "@/components/player/short-controls";
 import { ShortPosterBackground } from "@/components/player/short-poster";
 import { TEXTS } from "@/config/texts";
 import {
   useControlsVisibility,
+  useFavoriteFeedback,
   useScrubChange,
   useSeekFeedback,
   useTapControls,
@@ -72,6 +73,7 @@ export function ShortPlayer({
   });
   const { isScrubbingRef, setScrubbing } = useScrubChange(onScrubChange);
   const { seekFeedback } = useSeekFeedback();
+  const { favoriteFeedbackKey, flashFavorite } = useFavoriteFeedback();
   const {
     controlsVisible,
     setControlsVisible,
@@ -240,6 +242,7 @@ export function ShortPlayer({
       if (!favorite && !isPending) {
         handlePatch("favorite", { favorite: true });
       }
+      flashFavorite();
       showControls();
     },
     onToggleControls: toggleControls,
@@ -340,6 +343,7 @@ export function ShortPlayer({
           onSeekBy={handleSeekBy}
         />
       ) : null}
+      {favoriteFeedbackKey !== null ? <FavoriteFeedback key={favoriteFeedbackKey} /> : null}
     </View>
   );
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   SeekSide,
   UseControlsVisibilityResult,
+  UseFavoriteFeedbackResult,
   UseScrubChangeResult,
   UseSeekFeedbackResult,
   UseTapControlsOptions,
@@ -11,6 +12,7 @@ import type {
 const CONTROLS_HIDE_DELAY_MS = 3500;
 const DOUBLE_TAP_DELAY_MS = 280;
 const SEEK_FEEDBACK_DURATION_MS = 700;
+const FAVORITE_FEEDBACK_DURATION_MS = 600;
 
 export function useControlsVisibility(isPlaying: boolean): UseControlsVisibilityResult {
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -90,6 +92,34 @@ export function useSeekFeedback(): UseSeekFeedbackResult {
   );
 
   return { seekFeedback, flashSeek };
+}
+
+export function useFavoriteFeedback(): UseFavoriteFeedbackResult {
+  const [favoriteFeedbackKey, setFavoriteFeedbackKey] = useState<number | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flashFavorite = useCallback(() => {
+    setFavoriteFeedbackKey(Date.now());
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+    }
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      setFavoriteFeedbackKey(null);
+    }, FAVORITE_FEEDBACK_DURATION_MS);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    },
+    [],
+  );
+
+  return { favoriteFeedbackKey, flashFavorite };
 }
 
 export function useTapControls({

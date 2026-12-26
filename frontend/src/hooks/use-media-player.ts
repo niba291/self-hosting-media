@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TEXTS } from "@/config/texts";
 import {
   useControlsVisibility,
+  useFavoriteFeedback,
   useScrubChange,
   useSeekFeedback,
   useTapControls,
@@ -75,6 +76,7 @@ export function useMediaPlayer({
   });
   const { isScrubbingRef, setScrubbing } = useScrubChange(onScrubChange);
   const { seekFeedback, flashSeek } = useSeekFeedback();
+  const { favoriteFeedbackKey, flashFavorite } = useFavoriteFeedback();
 
   const [playerStatus, setPlayerStatus] = useState<VideoPlayerStatus>(player.status);
   const [playerError, setPlayerError] = useState<string | null>(null);
@@ -149,6 +151,7 @@ export function useMediaPlayer({
   const { handleSurfacePress } = useTapControls({
     onDoubleTap: () => {
       onDoubleTap?.();
+      flashFavorite();
       showControls();
     },
     onToggleControls: toggleControls,
@@ -336,6 +339,7 @@ export function useMediaPlayer({
     durationSecs,
     controlsVisible,
     seekFeedback,
+    favoriteFeedbackKey,
     showControls,
     togglePlayback,
     seekBy,

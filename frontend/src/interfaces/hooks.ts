@@ -176,6 +176,11 @@ export interface UseSeekFeedbackResult {
   flashSeek: (side: SeekSide) => void;
 }
 
+export interface UseFavoriteFeedbackResult {
+  favoriteFeedbackKey: number | null;
+  flashFavorite: () => void;
+}
+
 export interface UseTapControlsOptions {
   onDoubleTap: () => void;
   onToggleControls: () => void;
@@ -213,6 +218,7 @@ export interface UseMediaPlayerResult {
   durationSecs: number;
   controlsVisible: boolean;
   seekFeedback: SeekFeedbackState | null;
+  favoriteFeedbackKey: number | null;
   showControls: () => void;
   togglePlayback: () => void;
   seekBy: (seconds: number, side: SeekSide) => void;

@@ -1,5 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { FadeGradient } from "@/components/media/artwork";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
@@ -43,6 +50,40 @@ export function PlayerCenterButton({ isPlaying, accessibilityLabel, onPress }: P
   );
 }
 
+
+export function FavoriteFeedback() {
+  const { favoriteOverlay } = useTheme();
+  const scale = useSharedValue(0.35);
+  const opacity = useSharedValue(0);
+
+  useEffect(() => {
+    scale.value = withSequence(
+      withTiming(1.25, { duration: 150, easing: Easing.out(Easing.cubic) }),
+      withTiming(1, { duration: 110, easing: Easing.out(Easing.cubic) }),
+    );
+    opacity.value = withSequence(
+      withTiming(1, { duration: 100 }),
+      withTiming(1, { duration: 320 }),
+      withTiming(0, { duration: 140 }),
+    );
+  }, [opacity, scale]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center"
+    >
+      <Animated.View style={animatedStyle}>
+        <Icon name="heart" size={104} color={favoriteOverlay} />
+      </Animated.View>
+    </View>
+  );
+}
 
 export function SeekFeedback({ side }: SeekFeedbackProps) {
   const { white } = useTheme();
