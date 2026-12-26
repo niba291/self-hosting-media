@@ -28,6 +28,14 @@ the catalog UI and player.
 > state/metadata. Media files are mounted **read-only**;
 > the app never modifies or deletes them.
 
+## Install the app (Android)
+
+Download the latest APK from
+[GitHub Releases](https://github.com/niba291/self-hosting-media/releases/latest)
+and install it on your Android device (allow install from unknown sources). On
+first launch, open **Settings** and set the server URL (for example
+`http://192.168.1.71:8081`). The app also runs on web (`npm run build`).
+
 ## Quick start (Docker)
 
 Requirements: Docker + Docker Compose on the server. The image includes
