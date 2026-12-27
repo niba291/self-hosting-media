@@ -16,7 +16,7 @@ the catalog UI and player.
 - Thumbnails and 1280×720 banners from sidecars, episode fallback and `ffmpeg`
   generation with disk cache and ETag/304.
 - Watch progress, continue watching, favorites (sorted by most recently
-  favorited), manual tag filtering and description/manual-tag editing via
+  favorited), manual tag filtering and description/links/manual-tag editing via
   `PATCH /api/media/{id}`.
 - Expo app with Home, Favorites, Library, Detail, fullscreen Player, Shorts and
   Settings (editable server URL, primary color, container visibility).

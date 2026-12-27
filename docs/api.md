@@ -65,6 +65,7 @@ interface MediaSummary {
   available: boolean;
   durationSecs: number | null;
   description: string | null;
+  links: string[];
   thumbnailUrl: string | null;
   posterUrl: string | null;
   backdropUrl: string | null;
@@ -207,15 +208,19 @@ Media with `available=false` still appear in lists (indicated by the `available`
 
 ## PATCH `/api/media/{id}` (and `/api/library/{id}`)
 
-Edits the description and adds manual tags to any media item (container/collection or video).
+Edits the description, sets external links and adds manual tags to any media item (container/collection or video).
 
 ```json
-{ "description": "Collection synopsis", "tags": ["tag-1", "tag-2"] }
+{
+  "description": "Collection synopsis",
+  "links": ["https://example.com/movie"],
+  "tags": ["tag-1", "tag-2"]
+}
 ```
 
-- Request body must be a JSON object; both fields are optional and any other field → `400`. `description` is a string (trimmed; empty string or `null` clears it); `tags` is an array of non-empty strings that are **added** without duplicates (case-insensitive comparison; repeated whitespace is collapsed). Invalid types/values → `400`. Invalid id → `400`; missing media → `404`.
+- Request body must be a JSON object; all fields are optional and any other field → `400`. `description` is a string (trimmed; empty string or `null` clears it); `links` is an array of `http://` or `https://` URLs (trimmed, deduplicated, replaces the stored list; `[]` clears it); `tags` is an array of non-empty strings that are **added** without duplicates (case-insensitive comparison; repeated whitespace is collapsed). Invalid types/values → `400`. Invalid id → `400`; missing media → `404`.
 - `{}` changes nothing and returns the current state.
-- Added tags are marked as manual (`media_tags.source = 'manual'`). Reimports replace only scan tags (`source = 'scan'`) and preserve the description and manual tags. If a scan tag is added manually, it becomes manual and survives reimport.
+- Added tags are marked as manual (`media_tags.source = 'manual'`). Reimports replace only scan tags (`source = 'scan'`) and preserve the description, links and manual tags. If a scan tag is added manually, it becomes manual and survives reimport.
 - `title`, `path`, `parentId`, `isContainer`, artwork and hierarchy cannot be edited through this endpoint. `DELETE` and `PUT` on media still do not exist (`405`).
 
 Response `200`:
@@ -224,6 +229,7 @@ Response `200`:
 {
   "id": 12,
   "description": "Collection synopsis",
+  "links": ["https://example.com/movie"],
   "tags": ["tag-1", "tag-main", "tag-2"]
 }
 ```
@@ -450,7 +456,7 @@ data: {"runId":7,"found":320,"created":12,"updated":3,"removed":1,"expanded":180
 
 ## Operations that do not exist
 
-- There is no `PUT` or `DELETE` on `/api/media/{id}` or `/api/library/{id}`: title, hierarchy, artwork and availability are updated by changing the folder structure or sidecars and reimporting; an item removed from the source is deleted from SQLite (never from disk). The only writable state from the API is `watch-state` and, via `PATCH`, `description` and manual tags.
+- There is no `PUT` or `DELETE` on `/api/media/{id}` or `/api/library/{id}`: title, hierarchy, artwork and availability are updated by changing the folder structure or sidecars and reimporting; an item removed from the source is deleted from SQLite (never from disk). The only writable state from the API is `watch-state` and, via `PATCH`, `description`, `links` and manual tags.
 - There is no endpoint to remove manual tags (they can simply stop being used in the UI; scan tags are recalculated on reimport).
 - There is no `kind` field or filter, no `/api/scan` endpoint, no manual import endpoint and no per-media folder listing.
 - There is no authentication; do not expose the port outside LAN/Tailscale.
