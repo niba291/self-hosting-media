@@ -49,12 +49,12 @@ export function ShortControls({
       />
       <PlayerBottomScrim height={scrimHeight} />
       <View
-        onTouchStart={() => onShowControls()}
+        pointerEvents="box-none"
         className="absolute bottom-0 left-0 right-0 px-4"
         style={{ paddingBottom: 6 }}
       >
-        <View className="flex-row items-end gap-3">
-          <View className="flex-1">
+        <View pointerEvents="box-none" className="flex-row items-end gap-3">
+          <View pointerEvents="none" className="flex-1">
             <Text numberOfLines={2} className="text-base font-bold text-white" style={shortTextShadow}>
               {item.title}
             </Text>
@@ -67,7 +67,7 @@ export function ShortControls({
               <Text className="mt-1 text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
             ) : null}
           </View>
-          <View className="items-center gap-2">
+          <View pointerEvents="box-none" className="items-center gap-2">
             <MediaActionButtons
               status={status}
               favorite={favorite}
@@ -87,7 +87,7 @@ export function ShortControls({
             ) : null}
           </View>
         </View>
-        <View className="mt-1">
+        <View className="mt-1" onTouchStart={() => onShowControls()}>
           <MediaProgressBar
             progressPct={progressPct}
             color={accent}
@@ -102,7 +102,7 @@ export function ShortControls({
             onSeekBy={onSeekBy}
           />
         </View>
-        <View className="flex-row items-center">
+        <View pointerEvents="none" className="flex-row items-center">
           <Text className="text-xs font-medium text-white" style={shortTextShadow}>
             {formatClock(positionSecs, "—")} / {formatClock(durationSecs, "—")}
           </Text>

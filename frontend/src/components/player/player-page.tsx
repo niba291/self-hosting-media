@@ -80,8 +80,8 @@ function ActivePlayerPage({
           }
         }}
         overlay={
-          <View className="flex-row items-end gap-3">
-            <View className="flex-1 gap-2">
+          <View pointerEvents="box-none" className="flex-row items-end gap-3">
+            <View pointerEvents="none" className="flex-1 gap-2">
               {metaParts.length > 0 ? (
                 <Text className="text-xs font-medium text-white/85" style={textShadow}>
                   {metaParts.join(" · ")}
@@ -91,7 +91,7 @@ function ActivePlayerPage({
                 <Text className="text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
               ) : null}
             </View>
-            <View className="items-center gap-2">
+            <View pointerEvents="box-none" className="items-center gap-2">
               <MediaActionButtons
                 status={status}
                 favorite={favorite}

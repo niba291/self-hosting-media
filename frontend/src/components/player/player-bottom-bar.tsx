@@ -27,29 +27,31 @@ export function PlayerBottomBar({
     <>
       <PlayerBottomScrim height={scrimHeight} />
       <View
-        onTouchStart={() => onShowControls()}
+        pointerEvents="box-none"
         className="absolute bottom-0 left-0 right-0"
         style={{ paddingBottom, paddingLeft, paddingRight }}
       >
         {overlay ? (
-          <View onTouchStart={() => onShowControls()} className="mb-4">
+          <View pointerEvents="box-none" className="mb-4">
             {overlay}
           </View>
         ) : null}
-        <MediaProgressBar
-          progressPct={progressPct}
-          color={accent}
-          accessibilityLabel={accessibilityLabel}
-          accessibilityText={TEXTS.common.timeOfTotal(
-            formatClock(currentTime, "0:00"),
-            formatClock(durationSecs, "0:00"),
-          )}
-          onScrubStart={onScrubStart}
-          onScrubMove={onScrubMove}
-          onScrubEnd={onScrubEnd}
-          onSeekBy={onSeekBy}
-        />
-        <View className="mt-0.5 flex-row items-center">
+        <View onTouchStart={() => onShowControls()}>
+          <MediaProgressBar
+            progressPct={progressPct}
+            color={accent}
+            accessibilityLabel={accessibilityLabel}
+            accessibilityText={TEXTS.common.timeOfTotal(
+              formatClock(currentTime, "0:00"),
+              formatClock(durationSecs, "0:00"),
+            )}
+            onScrubStart={onScrubStart}
+            onScrubMove={onScrubMove}
+            onScrubEnd={onScrubEnd}
+            onSeekBy={onSeekBy}
+          />
+        </View>
+        <View pointerEvents="none" className="mt-0.5 flex-row items-center">
           <Text className="text-xs font-medium text-white" style={textShadow}>
             {formatClock(currentTime, "0:00")} / {formatClock(durationSecs, "0:00")}
           </Text>

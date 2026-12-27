@@ -13,7 +13,7 @@ export function SequenceNavButtons({
   const { white, mediaDisabled } = useTheme();
 
   return (
-    <View className="flex-col items-center gap-2">
+    <View pointerEvents="box-none" className="flex-col items-center gap-2">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={TEXTS.player.previousVideo}

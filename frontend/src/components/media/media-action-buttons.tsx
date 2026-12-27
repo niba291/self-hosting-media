@@ -111,7 +111,10 @@ export function MediaActionButtons({
 
   return (
     <>
-      <View className={layout === "vertical" ? "flex-col items-center gap-2" : "flex-row flex-wrap gap-2"}>
+      <View
+        pointerEvents="box-none"
+        className={layout === "vertical" ? "flex-col items-center gap-2" : "flex-row flex-wrap gap-2"}
+      >
         {links.length > 0 ? (
           <Pressable
             accessibilityRole="button"

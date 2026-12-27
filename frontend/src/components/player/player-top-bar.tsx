@@ -29,6 +29,7 @@ export function PlayerTopBar({
         <FadeGradient direction="up" start="0" opacity={0.6} />
       </View>
       <View
+        pointerEvents="box-none"
         className="absolute left-0 right-0 top-0 flex-row items-center gap-1"
         style={{
           paddingTop: topInset + 4,
@@ -47,11 +48,13 @@ export function PlayerTopBar({
           </Pressable>
         ) : null}
         {title ? (
-          <Text numberOfLines={1} className="flex-1 text-base font-medium text-white" style={textShadow}>
-            {title}
-          </Text>
+          <View pointerEvents="none" className="flex-1">
+            <Text numberOfLines={1} className="text-base font-medium text-white" style={textShadow}>
+              {title}
+            </Text>
+          </View>
         ) : (
-          <View className="flex-1" />
+          <View pointerEvents="none" className="flex-1" />
         )}
         {isDesktop ? (
           <Pressable
