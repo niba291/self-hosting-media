@@ -150,6 +150,50 @@ async fn patch_metadata_clears_description_and_keeps_empty_patch_as_noop() {
 }
 
 #[tokio::test]
+async fn patch_metadata_sets_and_clears_links() {
+    let app = TestApp::new().await;
+    insert_media(&app.pool, Seed::new(1, "movie", "Movie")).await;
+
+    let (status, body) = app
+        .patch(
+            "/api/media/1",
+            json!({
+                "links": [
+                    "  https://example.com/movie  ",
+                    "http://example.com/trailer",
+                    "https://example.com/movie"
+                ]
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(
+        body["links"],
+        json!(["https://example.com/movie", "http://example.com/trailer"])
+    );
+
+    let (status, body) = app.get("/api/media/1").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body["links"],
+        json!(["https://example.com/movie", "http://example.com/trailer"])
+    );
+
+    let (status, body) = app
+        .patch("/api/media/1", json!({ "tags": ["later"] }))
+        .await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(
+        body["links"],
+        json!(["https://example.com/movie", "http://example.com/trailer"])
+    );
+
+    let (status, body) = app.patch("/api/media/1", json!({ "links": [] })).await;
+    assert_eq!(status, StatusCode::OK, "body {body}");
+    assert_eq!(body["links"], json!([]));
+}
+
+#[tokio::test]
 async fn patch_metadata_rejects_invalid_bodies_missing_media_and_bad_ids() {
     let app = TestApp::new().await;
     insert_media(&app.pool, Seed::new(1, "movie", "Movie")).await;
@@ -176,6 +220,14 @@ async fn patch_metadata_rejects_invalid_bodies_missing_media_and_bad_ids() {
         json!({ "tags": ["ok", 5] }),
         json!({ "tags": [""] }),
         json!({ "tags": ["   "] }),
+        json!({ "links": "https://example.com" }),
+        json!({ "links": null }),
+        json!({ "links": [5] }),
+        json!({ "links": [""] }),
+        json!({ "links": ["javascript:alert(1)"] }),
+        json!({ "links": ["ftp://example.com/file"] }),
+        json!({ "links": ["https://"] }),
+        json!({ "links": ["https://example.com/a b"] }),
         json!({ "title": "Changed" }),
         json!({ "unknown": true }),
     ] {
@@ -199,5 +251,6 @@ async fn patch_metadata_rejects_invalid_bodies_missing_media_and_bad_ids() {
     let (status, body) = app.get("/api/media/1").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["description"], "desde library");
+    assert_eq!(body["links"], json!([]));
     assert_eq!(body["tags"], json!([]));
 }

@@ -136,6 +136,7 @@ async fn load_detail(
 
 struct MetadataPatch {
     description: Option<Option<String>>,
+    links: Option<Vec<String>>,
     tags: Vec<String>,
 }
 
@@ -144,7 +145,7 @@ fn parse_metadata_patch(
 ) -> Result<MetadataPatch, AppError> {
     if let Some(key) = object
         .keys()
-        .find(|key| !matches!(key.as_str(), "description" | "tags"))
+        .find(|key| !matches!(key.as_str(), "description" | "links" | "tags"))
     {
         return Err(bad_request(format!("unsupported field: {key}")));
     }
@@ -161,13 +162,45 @@ fn parse_metadata_patch(
         }
     };
 
+    let links = match object.get("links") {
+        None => None,
+        Some(Value::Array(items)) => Some(parse_links(items)?),
+        Some(_) => return Err(bad_request("links must be an array of URLs")),
+    };
+
     let tags = match object.get("tags") {
         None => Vec::new(),
         Some(Value::Array(items)) => parse_tags(items)?,
         Some(_) => return Err(bad_request("tags must be an array of strings")),
     };
 
-    Ok(MetadataPatch { description, tags })
+    Ok(MetadataPatch {
+        description,
+        links,
+        tags,
+    })
+}
+
+fn parse_links(items: &[Value]) -> Result<Vec<String>, AppError> {
+    let mut links = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for item in items {
+        let Value::String(raw) = item else {
+            return Err(bad_request("links must be an array of strings"));
+        };
+        let trimmed = raw.trim();
+        let valid = trimmed
+            .strip_prefix("https://")
+            .or_else(|| trimmed.strip_prefix("http://"))
+            .is_some_and(|rest| !rest.is_empty() && !rest.chars().any(char::is_whitespace));
+        if !valid {
+            return Err(bad_request("links must be http(s) URLs"));
+        }
+        if seen.insert(trimmed.to_string()) {
+            links.push(trimmed.to_string());
+        }
+    }
+    Ok(links)
 }
 
 fn parse_tags(items: &[Value]) -> Result<Vec<String>, AppError> {
@@ -237,6 +270,15 @@ pub async fn patch_metadata(
             .await?;
     }
 
+    if let Some(links) = &patch.links {
+        let encoded = serde_json::to_string(links).expect("links should serialize");
+        sqlx::query("UPDATE media SET links = ? WHERE id = ?")
+            .bind(encoded)
+            .bind(id)
+            .execute(&mut *transaction)
+            .await?;
+    }
+
     for tag in &patch.tags {
         let tag_id = ensure_tag_id(&mut transaction, tag).await?;
         sqlx::query(
@@ -256,11 +298,22 @@ pub async fn patch_metadata(
             .bind(id)
             .fetch_one(pool)
             .await?;
+    let links = match patch.links {
+        Some(links) => links,
+        None => {
+            let raw = sqlx::query_scalar::<_, String>("SELECT links FROM media WHERE id = ?")
+                .bind(id)
+                .fetch_one(pool)
+                .await?;
+            serde_json::from_str(&raw).unwrap_or_default()
+        }
+    };
     let tags = super::shared::load_tags(pool, id).await?;
 
     Ok(Json(MediaMetadataBody {
         id,
         description,
+        links,
         tags,
     }))
 }

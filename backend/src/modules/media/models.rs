@@ -43,6 +43,7 @@ pub struct TagsResponse {
 pub struct MediaMetadataBody {
     pub id: i64,
     pub description: Option<String>,
+    pub links: Vec<String>,
     pub tags: Vec<String>,
 }
 
