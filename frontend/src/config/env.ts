@@ -2,6 +2,10 @@ export const DEFAULT_API_URL = (
   process.env.EXPO_PUBLIC_API_URL ?? "http://127.0.0.1:8081"
 ).replace(/\/+$/, "");
 
+export const RELEASES_URL =
+  process.env.EXPO_PUBLIC_RELEASES_URL ??
+  "https://github.com/niba291/self-hosting-media/releases/latest";
+
 const URL_PATTERN = /^https?:\/\/[^\s/?#]+(?:\/[^\s?#]*)?$/i;
 
 let currentApiUrl = DEFAULT_API_URL;

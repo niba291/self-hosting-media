@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
+import { openURL } from "expo-linking";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -12,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Switch } from "@/components/ui/switch";
-import { DEFAULT_API_URL, normalizeApiUrl } from "@/config/env";
+import { DEFAULT_API_URL, RELEASES_URL, normalizeApiUrl } from "@/config/env";
 import { TAB_BAR_CLEARANCE } from "@/config/layout";
 import { TEXTS } from "@/config/texts";
 import { useAppPreferences } from "@/context/app-preferences";
@@ -157,9 +158,18 @@ export default function SettingsScreen() {
 
       <ContainerVisibilityCard />
 
-      <Card className="gap-2">
+      <Card className="gap-3">
         <SectionTitle>{TEXTS.settings.appSection}</SectionTitle>
         <InfoRow label={TEXTS.settings.appVersionLabel} value={version} />
+        <Text className="text-xs text-neutral-500 dark:text-neutral-400">
+          {TEXTS.settings.appUpdateHint}
+        </Text>
+        <Button
+          variant="secondary"
+          onPress={() => void openURL(RELEASES_URL).catch(() => {})}
+        >
+          {TEXTS.settings.appUpdateButton}
+        </Button>
       </Card>
     </ScrollView>
     </SafeAreaView>

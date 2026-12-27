@@ -135,6 +135,8 @@ export const TEXTS = {
     containerAncestorHiddenA11y: (title: string) => `${title}, oculto por un contenedor padre`,
     appSection: "Aplicación",
     appVersionLabel: "Versión de la app",
+    appUpdateButton: "Buscar actualización",
+    appUpdateHint: "Abre la última release en GitHub para descargar la versión nueva.",
   },
   detail: {
     invalidLinkTitle: "Enlace no válido",
