@@ -1,4 +1,7 @@
+import { useState } from "react";
+import { openURL } from "expo-linking";
 import { ActivityIndicator, Pressable, View } from "react-native";
+import { MediaLinksDialog } from "@/components/media/media-links-dialog";
 import { Icon } from "@/components/ui/icon";
 import { TEXTS } from "@/config/texts";
 import type { AppTheme } from "@/context/app-theme";
@@ -77,6 +80,7 @@ const DEFAULT_INACTIVE_CLASS =
 export function MediaActionButtons({
   status,
   favorite,
+  links = [],
   pendingAction,
   disabled = false,
   onPatch,
@@ -86,40 +90,76 @@ export function MediaActionButtons({
   const theme = useTheme();
   const actions = buildActions(status, favorite, theme);
   const isOverlay = variant === "overlay";
+  const [linksVisible, setLinksVisible] = useState(false);
+
+  const openLink = (url: string) => {
+    setLinksVisible(false);
+    void openURL(url).catch(() => {});
+  };
+
+  const handleLinksPress = () => {
+    if (links.length === 1) {
+      openLink(links[0]);
+      return;
+    }
+    setLinksVisible(true);
+  };
+
+  const linkButtonClassName = isOverlay
+    ? cn(OVERLAY_BASE, "bg-transparent")
+    : cn(DEFAULT_BASE, DEFAULT_INACTIVE_CLASS);
 
   return (
-    <View className={layout === "vertical" ? "flex-col items-center gap-2" : "flex-row flex-wrap gap-2"}>
-      {actions.map((item) => {
-        const isLoading = pendingAction === item.action;
-        const iconColor = isOverlay ? (item.active ? item.overlayColor : theme.white) : item.color;
-        const loadingColor = isOverlay
-          ? iconColor
-          : item.active
-            ? item.color
-            : theme.mutedIcon;
-        const buttonClassName = isOverlay
-          ? cn(OVERLAY_BASE, item.active ? "bg-white/20" : "bg-transparent")
-          : cn(DEFAULT_BASE, item.active ? item.activeClassName : DEFAULT_INACTIVE_CLASS);
-
-        return (
+    <>
+      <View className={layout === "vertical" ? "flex-col items-center gap-2" : "flex-row flex-wrap gap-2"}>
+        {links.length > 0 ? (
           <Pressable
-            key={item.action}
             accessibilityRole="button"
-            accessibilityLabel={item.label}
-            accessibilityState={{ disabled, selected: item.active }}
-            disabled={disabled}
-            onPress={() => onPatch(item.action, item.body)}
-            className={buttonClassName}
-            style={{ opacity: disabled ? 0.5 : 1 }}
+            accessibilityLabel={TEXTS.detail.linksButtonA11y(links.length)}
+            onPress={handleLinksPress}
+            className={linkButtonClassName}
           >
-            {isLoading ? (
-              <ActivityIndicator size="small" color={loadingColor} />
-            ) : (
-              <Icon name={item.icon} size={20} color={iconColor} />
-            )}
+            <Icon name="link" size={20} color={isOverlay ? theme.white : theme.mutedIcon} />
           </Pressable>
-        );
-      })}
-    </View>
+        ) : null}
+        {actions.map((item) => {
+          const isLoading = pendingAction === item.action;
+          const iconColor = isOverlay ? (item.active ? item.overlayColor : theme.white) : item.color;
+          const loadingColor = isOverlay
+            ? iconColor
+            : item.active
+              ? item.color
+              : theme.mutedIcon;
+          const buttonClassName = isOverlay
+            ? cn(OVERLAY_BASE, item.active ? "bg-white/20" : "bg-transparent")
+            : cn(DEFAULT_BASE, item.active ? item.activeClassName : DEFAULT_INACTIVE_CLASS);
+
+          return (
+            <Pressable
+              key={item.action}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
+              accessibilityState={{ disabled, selected: item.active }}
+              disabled={disabled}
+              onPress={() => onPatch(item.action, item.body)}
+              className={buttonClassName}
+              style={{ opacity: disabled ? 0.5 : 1 }}
+            >
+              {isLoading ? (
+                <ActivityIndicator size="small" color={loadingColor} />
+              ) : (
+                <Icon name={item.icon} size={20} color={iconColor} />
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+      <MediaLinksDialog
+        visible={linksVisible}
+        links={links}
+        onOpen={openLink}
+        onClose={() => setLinksVisible(false)}
+      />
+    </>
   );
 }

@@ -28,6 +28,7 @@ export interface MediaSummary {
   available: boolean;
   durationSecs: number | null;
   description: string | null;
+  links: string[];
   thumbnailUrl: string | null;
   posterUrl: string | null;
   backdropUrl: string | null;

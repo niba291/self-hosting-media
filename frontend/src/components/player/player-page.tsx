@@ -95,6 +95,7 @@ function ActivePlayerPage({
               <MediaActionButtons
                 status={status}
                 favorite={favorite}
+                links={item.links}
                 pendingAction={pendingAction}
                 disabled={isPending}
                 variant="overlay"

@@ -157,6 +157,10 @@ export const TEXTS = {
     favoriteRemove: "Quitar favorito",
     droppedAdd: "Abandonado",
     droppedRemove: "Quitar abandonado",
+    linksButtonA11y: (count: number) =>
+      count === 1 ? "Abrir enlace" : `Ver enlaces (${count})`,
+    linksDialogTitle: "Enlaces",
+    linksDialogCloseA11y: "Cerrar enlaces",
     saveError: "No se pudo guardar el cambio. Intentá de nuevo.",
     folderContentsTitle: "En esta carpeta",
     containersTitle: "Colecciones",

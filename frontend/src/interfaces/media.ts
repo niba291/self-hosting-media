@@ -151,11 +151,19 @@ export interface ShortsErrorStateProps {
 export interface MediaActionButtonsProps {
   status: WatchStatus;
   favorite: boolean;
+  links?: string[];
   pendingAction: string | null;
   disabled?: boolean;
   onPatch: (action: string, body: WatchStatePatch) => void;
   layout?: "vertical" | "horizontal";
   variant?: "default" | "overlay";
+}
+
+export interface MediaLinksDialogProps {
+  visible: boolean;
+  links: string[];
+  onOpen: (url: string) => void;
+  onClose: () => void;
 }
 
 export interface ActionButtonConfig {

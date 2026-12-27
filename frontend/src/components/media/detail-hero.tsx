@@ -34,6 +34,7 @@ export function DetailHero({
         <MediaActionButtons
           status={status}
           favorite={favorite}
+          links={detail.links}
           pendingAction={pendingAction}
           disabled={saving}
           onPatch={onPatch}
