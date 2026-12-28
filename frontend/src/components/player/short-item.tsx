@@ -53,6 +53,11 @@ export const ShortItem = memo(function ShortItem({
             <Text numberOfLines={2} className="text-lg font-bold text-white" style={shortTextShadow}>
               {item.title}
             </Text>
+            {item.description ? (
+              <Text numberOfLines={2} className="mt-1 text-xs leading-4 text-white/85" style={shortTextShadow}>
+                {item.description}
+              </Text>
+            ) : null}
             <View className="mt-2 flex-row flex-wrap gap-1.5">
               {badges.map((badge) => (
                 <OverlayBadge key={badge} label={badge} shape="pill" size="md" />
