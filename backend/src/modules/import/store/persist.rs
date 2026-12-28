@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use sqlx::SqlitePool;
 
-use super::media::{cleanup_orphan_tags, delete_absent, persist_items};
+use super::media::{ExistingMedia, cleanup_orphan_tags, delete_absent, match_moved, persist_items};
 use super::runs::{import_message, record_run};
 use super::{PersistOutcome, PreparedImport};
 
@@ -15,11 +15,13 @@ pub async fn persist(
         .fetch_one(pool)
         .await?;
 
-    let existing = load_existing_ids(pool).await?;
+    let existing = load_existing(pool).await?;
+    let moved = match_moved(&existing, &prepared.items);
     let mut transaction = pool.begin().await?;
 
-    let (created, updated) = persist_items(&mut transaction, &existing, &prepared.items).await?;
-    let removed = delete_absent(&mut transaction, &existing, &prepared.items).await?;
+    let (created, updated) =
+        persist_items(&mut transaction, &existing, &moved, &prepared.items).await?;
+    let removed = delete_absent(&mut transaction, &existing, &moved, &prepared.items).await?;
     cleanup_orphan_tags(&mut transaction).await?;
 
     let outcome = PersistOutcome {
@@ -39,12 +41,25 @@ pub async fn persist(
     Ok(PersistOutcome { run_id, ..outcome })
 }
 
-async fn load_existing_ids(pool: &SqlitePool) -> Result<HashMap<String, i64>, sqlx::Error> {
+async fn load_existing(pool: &SqlitePool) -> Result<HashMap<String, ExistingMedia>, sqlx::Error> {
     Ok(
-        sqlx::query_as::<_, (String, i64)>("SELECT path, id FROM media")
-            .fetch_all(pool)
-            .await?
-            .into_iter()
-            .collect(),
+        sqlx::query_as::<_, (String, i64, i64, Option<i64>, Option<i64>)>(
+            "SELECT path, id, is_container, size_bytes, mtime FROM media",
+        )
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .map(|(path, id, is_container, size_bytes, mtime)| {
+            (
+                path,
+                ExistingMedia {
+                    id,
+                    is_container: is_container != 0,
+                    size_bytes,
+                    mtime,
+                },
+            )
+        })
+        .collect(),
     )
 }

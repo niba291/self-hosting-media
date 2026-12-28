@@ -4,9 +4,69 @@ use sqlx::{Sqlite, Transaction};
 
 use super::PreparedItem;
 
+pub(super) struct ExistingMedia {
+    pub id: i64,
+    pub is_container: bool,
+    pub size_bytes: Option<i64>,
+    pub mtime: Option<i64>,
+}
+
+pub(super) fn match_moved(
+    existing: &HashMap<String, ExistingMedia>,
+    items: &[PreparedItem],
+) -> HashMap<String, i64> {
+    let current_paths: HashSet<&str> = items
+        .iter()
+        .map(|prepared_item| prepared_item.item.path.as_str())
+        .collect();
+    let mut old_by_fingerprint: HashMap<(i64, i64), Vec<i64>> = HashMap::new();
+    for (path, row) in existing {
+        if current_paths.contains(path.as_str()) || row.is_container {
+            continue;
+        }
+        if let (Some(size_bytes), Some(mtime)) = (row.size_bytes, row.mtime) {
+            old_by_fingerprint
+                .entry((size_bytes, mtime))
+                .or_default()
+                .push(row.id);
+        }
+    }
+
+    let mut new_by_fingerprint: HashMap<(i64, i64), Vec<&str>> = HashMap::new();
+    for prepared_item in items {
+        let item = &prepared_item.item;
+        if existing.contains_key(item.path.as_str())
+            || item.is_container
+            || !prepared_item.available
+        {
+            continue;
+        }
+        if let (Some(size_bytes), Some(mtime)) = (prepared_item.size_bytes, prepared_item.mtime) {
+            new_by_fingerprint
+                .entry((size_bytes, mtime))
+                .or_default()
+                .push(item.path.as_str());
+        }
+    }
+
+    let mut moved = HashMap::new();
+    for (fingerprint, old_ids) in old_by_fingerprint {
+        if old_ids.len() != 1 {
+            continue;
+        }
+        if let Some(new_paths) = new_by_fingerprint.get(&fingerprint)
+            && new_paths.len() == 1
+        {
+            moved.insert(new_paths[0].to_string(), old_ids[0]);
+        }
+    }
+    moved
+}
+
 pub(super) async fn persist_items(
     transaction: &mut Transaction<'_, Sqlite>,
-    existing: &HashMap<String, i64>,
+    existing: &HashMap<String, ExistingMedia>,
+    moved: &HashMap<String, i64>,
     items: &[PreparedItem],
 ) -> Result<(i64, i64), sqlx::Error> {
     let mut path_to_id: HashMap<String, i64> = HashMap::new();
@@ -21,7 +81,10 @@ pub(super) async fn persist_items(
             .as_deref()
             .and_then(|path| path_to_id.get(path).copied());
 
-        let existing_id = existing.get(&item.path).copied();
+        let existing_id = existing
+            .get(&item.path)
+            .map(|row| row.id)
+            .or_else(|| moved.get(&item.path).copied());
         let media_id = upsert_item(transaction, existing_id, prepared_item, parent_id).await?;
         if existing_id.is_some() {
             updated += 1;
@@ -45,11 +108,12 @@ async fn upsert_item(
     let item = &prepared_item.item;
     if let Some(existing_id) = existing_id {
         sqlx::query(
-            "UPDATE media SET title = ?, duration_secs = ?, size_bytes = ?, \
+            "UPDATE media SET path = ?, title = ?, duration_secs = ?, size_bytes = ?, \
              mtime = ?, year = NULL, episode_number = NULL, season_number = NULL, \
              parent_id = ?, is_container = ?, available = ?, updated_at = datetime('now') \
              WHERE id = ?",
         )
+        .bind(&item.path)
         .bind(&item.title)
         .bind(item.duration_secs)
         .bind(prepared_item.size_bytes)
@@ -100,17 +164,21 @@ pub(super) async fn cleanup_orphan_tags(
 
 pub(super) async fn delete_absent(
     transaction: &mut Transaction<'_, Sqlite>,
-    existing: &HashMap<String, i64>,
+    existing: &HashMap<String, ExistingMedia>,
+    moved: &HashMap<String, i64>,
     items: &[PreparedItem],
 ) -> Result<i64, sqlx::Error> {
     let current_paths: HashSet<&str> = items
         .iter()
         .map(|prepared_item| prepared_item.item.path.as_str())
         .collect();
+    let moved_ids: HashSet<i64> = moved.values().copied().collect();
     let absent: Vec<i64> = existing
         .iter()
-        .filter(|(path, _)| !current_paths.contains(path.as_str()))
-        .map(|(_, id)| *id)
+        .filter(|(path, row)| {
+            !current_paths.contains(path.as_str()) && !moved_ids.contains(&row.id)
+        })
+        .map(|(_, row)| row.id)
         .collect();
     let removed = absent.len() as i64;
     for id in absent {

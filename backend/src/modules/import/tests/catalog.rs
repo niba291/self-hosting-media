@@ -228,6 +228,64 @@ async fn reimport_preserves_manual_description_and_tags() {
 }
 
 #[tokio::test]
+async fn moving_video_preserves_metadata_and_watch_state() {
+    let env = TestEnv::new().await;
+    create_sample_media(&env);
+    env.import().await.expect("first import should succeed");
+
+    let clip_id = env.media_id("folders/tag-main/tag-1/clip-01.mp4").await;
+    let (status, body) = env
+        .request(
+            Method::PATCH,
+            &format!("/api/media/{clip_id}"),
+            Some(json!({
+                "description": "Nota del clip",
+                "links": ["https://example.com/clip"],
+                "tags": ["manual-clip"]
+            })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, body) = env
+        .request(
+            Method::PUT,
+            &format!("/api/media/{clip_id}/watch-state"),
+            Some(json!({ "positionSecs": 12.0, "durationSecs": 42.5 })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, body) = env
+        .request(
+            Method::PATCH,
+            &format!("/api/media/{clip_id}/watch-state"),
+            Some(json!({ "favorite": true })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    std::fs::rename(
+        env.root.join("folders/tag-main/tag-1/clip-01.mp4"),
+        env.root.join("collection-c/clip-moved.mp4"),
+    )
+    .unwrap();
+    let result = env.import().await.expect("second import should succeed");
+    assert_eq!(result.created, 0);
+    assert_eq!(result.updated, 13);
+    assert_eq!(result.removed, 0);
+
+    let moved_id = env.media_id("collection-c/clip-moved.mp4").await;
+    assert_eq!(moved_id, clip_id);
+    let (status, body) = env.get(&format!("/api/media/{moved_id}")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["title"], "clip-moved");
+    assert_eq!(body["description"], "Nota del clip");
+    assert_eq!(body["links"], json!(["https://example.com/clip"]));
+    assert_eq!(body["tags"], json!(["collection-c", "manual-clip"]));
+    assert_eq!(body["watchState"]["positionSecs"], 12.0);
+    assert_eq!(body["watchState"]["favorite"], true);
+}
+
+#[tokio::test]
 async fn second_import_preserves_ids_created_at_and_watch_state() {
     let env = TestEnv::new().await;
     create_sample_media(&env);
