@@ -1,9 +1,8 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { OverlayBadge } from "@/components/ui/overlay-badge";
 import type { ExpandableOverlayContentProps } from "@/interfaces";
-import { cn } from "@/utils/cn";
 
 const DOUBLE_TAP_DELAY_MS = 280;
 const COLLAPSED_LINES = 2;
@@ -21,7 +20,8 @@ export function ExpandableOverlayContent({
   const [expanded, setExpanded] = useState(false);
   const [tagsWidth, setTagsWidth] = useState(0);
   const [lastTagRight, setLastTagRight] = useState(0);
-  const [textOverflowing, setTextOverflowing] = useState<boolean | null>(null);
+  const [fullTextHeight, setFullTextHeight] = useState(0);
+  const [collapsedTextHeight, setCollapsedTextHeight] = useState(0);
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -35,9 +35,11 @@ export function ExpandableOverlayContent({
   );
 
   const tagsOverflowing = tagsWidth > 0 && lastTagRight > tagsWidth + 0.5;
-  const textCanExpand =
-    Platform.OS === "web" ? Boolean(description) : textOverflowing === true;
-  const canExpand = tagsOverflowing || textCanExpand;
+  const textOverflowing =
+    fullTextHeight > 0 &&
+    collapsedTextHeight > 0 &&
+    fullTextHeight > collapsedTextHeight + 1;
+  const canExpand = tagsOverflowing || textOverflowing;
 
   const handlePress = () => {
     if (!canExpand) {
@@ -61,6 +63,23 @@ export function ExpandableOverlayContent({
 
   return (
     <View className={className}>
+      {description ? (
+        <View
+          pointerEvents="none"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          className="absolute left-0 right-0 top-0 opacity-0"
+        >
+          <Text
+            className={textClassName}
+            style={textStyle}
+            onLayout={(event) => setFullTextHeight(event.nativeEvent.layout.height)}
+          >
+            {description}
+          </Text>
+        </View>
+      ) : null}
       <Pressable
         pointerEvents={canExpand ? "auto" : "none"}
         accessibilityRole={canExpand ? "button" : undefined}
@@ -100,6 +119,11 @@ export function ExpandableOverlayContent({
               numberOfLines={expanded ? undefined : COLLAPSED_LINES}
               className={textClassName}
               style={textStyle}
+              onLayout={(event) => {
+                if (!expanded) {
+                  setCollapsedTextHeight(event.nativeEvent.layout.height);
+                }
+              }}
             >
               {description}
             </Text>
@@ -116,21 +140,6 @@ export function ExpandableOverlayContent({
           </View>
         ) : null}
       </Pressable>
-      {description && Platform.OS !== "web" && !expanded ? (
-        <Text
-          pointerEvents="none"
-          accessible={false}
-          importantForAccessibility="no"
-          accessibilityElementsHidden
-          className={cn("absolute left-0 right-0 top-0 opacity-0", textClassName)}
-          style={textStyle}
-          onTextLayout={(event) => {
-            setTextOverflowing(event.nativeEvent.lines.length > COLLAPSED_LINES);
-          }}
-        >
-          {description}
-        </Text>
-      ) : null}
     </View>
   );
 }
