@@ -1,5 +1,5 @@
 import type { ComponentRef, ReactNode, RefObject } from "react";
-import type { View } from "react-native";
+import type { StyleProp, TextStyle, View } from "react-native";
 import type { MediaSummary, SortOrder, WatchState, WatchStatePatch, WatchStatus } from "./api";
 
 export interface ShortItemProps {
@@ -154,9 +154,19 @@ export interface ShortPosterBackgroundProps {
   item: MediaSummary;
 }
 
+export interface ExpandableOverlayContentProps {
+  tags: string[];
+  description?: string | null;
+  badgeShape?: "rounded" | "pill";
+  badgeSize?: "sm" | "md";
+  className?: string;
+  textClassName?: string;
+  textStyle?: StyleProp<TextStyle>;
+  onDoubleTap?: () => void;
+}
+
 export interface ShortControlsProps {
   item: MediaSummary;
-  badges: string[];
   isPlaying: boolean;
   status: WatchStatus;
   favorite: boolean;
@@ -172,6 +182,7 @@ export interface ShortControlsProps {
   canGoNext?: boolean;
   onTogglePlayback: () => void;
   onPatch: (action: string, body: WatchStatePatch) => void;
+  onDoubleTap?: () => void;
   onPrev?: () => void;
   onNext?: () => void;
   onShowControls: () => void;

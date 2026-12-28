@@ -9,7 +9,7 @@ export function buildShortBadges(item: MediaSummary, status: WatchStatus): strin
   if (item.progressPct > 0) {
     badges.push(TEXTS.common.percentSeen(item.progressPct));
   }
-  for (const tag of item.tags.slice(0, 2)) {
+  for (const tag of item.tags) {
     badges.push(tag);
   }
   return badges;

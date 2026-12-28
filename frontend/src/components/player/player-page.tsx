@@ -1,10 +1,10 @@
 import { Text, View } from "react-native";
 import { Image } from "expo-image";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
+import { ExpandableOverlayContent } from "@/components/player/expandable-overlay";
 import { MediaPlayer } from "@/components/player/media-player";
 import { PlayerUnavailableScreen } from "@/components/player/player-status-screens";
 import { SequenceNavButtons } from "@/components/player/sequence-nav-buttons";
-import { OverlayBadge } from "@/components/ui/overlay-badge";
 import { TEXTS } from "@/config/texts";
 import { useTheme } from "@/hooks/use-theme";
 import { useWatchStateEditor } from "@/hooks/use-watch-state";
@@ -56,6 +56,11 @@ function ActivePlayerPage({
   const metaParts = [item.year !== null ? formatYear(item.year) : null].filter(
     (value): value is string => value !== null,
   );
+  const handleDoubleTap = () => {
+    if (!favorite && !isPending) {
+      handlePatch("favorite", { favorite: true });
+    }
+  };
 
   if (!item.available) {
     return <PlayerUnavailableScreen title={item.title} onClose={onClose} />;
@@ -75,33 +80,26 @@ function ActivePlayerPage({
         onClose={onClose}
         onEnded={onEnded}
         onScrubChange={onScrubChange}
-        onDoubleTap={() => {
-          if (!favorite && !isPending) {
-            handlePatch("favorite", { favorite: true });
-          }
-        }}
+        onDoubleTap={handleDoubleTap}
         overlay={
           <View pointerEvents="box-none" className="flex-row items-end gap-3">
-            <View pointerEvents="none" className="flex-1 gap-1.5">
+            <View pointerEvents="box-none" className="flex-1 gap-1.5">
               {metaParts.length > 0 ? (
-                <Text className="text-xs font-medium text-white/85" style={textShadow}>
+                <Text pointerEvents="none" className="text-xs font-medium text-white/85" style={textShadow}>
                   {metaParts.join(" · ")}
                 </Text>
               ) : null}
-              {item.description ? (
-                <Text numberOfLines={2} className="text-xs leading-4 text-white/85" style={textShadow}>
-                  {item.description}
-                </Text>
-              ) : null}
-              {item.tags.length > 0 ? (
-                <View className="flex-row flex-wrap gap-1.5">
-                  {item.tags.map((tag) => (
-                    <OverlayBadge key={tag} label={tag} />
-                  ))}
-                </View>
-              ) : null}
+              <ExpandableOverlayContent
+                tags={item.tags}
+                description={item.description}
+                textClassName="text-xs leading-4 text-white/85"
+                textStyle={textShadow}
+                onDoubleTap={handleDoubleTap}
+              />
               {isError ? (
-                <Text className="text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
+                <Text pointerEvents="none" className="text-xs font-medium text-red-300">
+                  {TEXTS.detail.saveError}
+                </Text>
               ) : null}
             </View>
             <View pointerEvents="box-none" className="items-center gap-2">

@@ -17,7 +17,6 @@ import { useWatchProgressReporter, useWatchStateEditor } from "@/hooks/use-watch
 import { useContentWidth } from "@/hooks/use-content-width";
 import { mediaStreamUrl } from "@/api";
 import type { SeekSide, ShortPlayerProps } from "@/interfaces";
-import { buildShortBadges } from "@/utils/shorts";
 
 export function ShortPlayer({
   item,
@@ -248,16 +247,18 @@ export function ShortPlayer({
     [handleSeekBy, flashSeek, showControls],
   );
 
+  const handleDoubleTap = useCallback(() => {
+    if (!favorite && !isPending) {
+      handlePatch("favorite", { favorite: true });
+    }
+    flashFavorite();
+    showControls();
+  }, [favorite, isPending, handlePatch, flashFavorite, showControls]);
+
   const { handleSurfacePress: handleSurfaceTap } = useTapControls({
     width: windowWidth,
     onSeek: handleSeek,
-    onDoubleTap: () => {
-      if (!favorite && !isPending) {
-        handlePatch("favorite", { favorite: true });
-      }
-      flashFavorite();
-      showControls();
-    },
+    onDoubleTap: handleDoubleTap,
     onToggleControls: toggleControls,
   });
 
@@ -299,8 +300,6 @@ export function ShortPlayer({
     setHasFirstFrame(true);
   }, []);
 
-  const badges = buildShortBadges(item, status);
-
   return (
     <View className="absolute bottom-0 left-0 right-0 top-0 bg-black">
       <VideoView
@@ -334,7 +333,6 @@ export function ShortPlayer({
       {controlsVisible ? (
         <ShortControls
           item={item}
-          badges={badges}
           isPlaying={isPlaying}
           status={status}
           favorite={favorite}
@@ -350,6 +348,7 @@ export function ShortPlayer({
           canGoNext={canGoNext}
           onTogglePlayback={togglePlayback}
           onPatch={handlePatch}
+          onDoubleTap={handleDoubleTap}
           onPrev={onPrev}
           onNext={onNext}
           onShowControls={showControls}

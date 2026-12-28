@@ -1,20 +1,20 @@
 import { Text, View } from "react-native";
 import { MediaActionButtons } from "@/components/media/media-action-buttons";
+import { ExpandableOverlayContent } from "@/components/player/expandable-overlay";
 import {
   MediaProgressBar,
   PlayerBottomScrim,
   PlayerCenterButton,
 } from "@/components/player/player-controls";
 import { SequenceNavButtons } from "@/components/player/sequence-nav-buttons";
-import { OverlayBadge } from "@/components/ui/overlay-badge";
 import { TEXTS } from "@/config/texts";
 import { useTheme } from "@/hooks/use-theme";
 import type { ShortControlsProps } from "@/interfaces";
 import { formatClock } from "@/utils/format";
+import { buildShortBadges } from "@/utils/shorts";
 
 export function ShortControls({
   item,
-  badges,
   isPlaying,
   status,
   favorite,
@@ -30,6 +30,7 @@ export function ShortControls({
   canGoNext,
   onTogglePlayback,
   onPatch,
+  onDoubleTap,
   onPrev,
   onNext,
   onShowControls,
@@ -54,22 +55,29 @@ export function ShortControls({
         style={{ paddingBottom: 6 }}
       >
         <View pointerEvents="box-none" className="flex-row items-end gap-3">
-          <View pointerEvents="none" className="flex-1">
-            <Text numberOfLines={2} className="text-base font-bold text-white" style={shortTextShadow}>
+          <View pointerEvents="box-none" className="flex-1">
+            <Text
+              pointerEvents="none"
+              numberOfLines={2}
+              className="text-base font-bold text-white"
+              style={shortTextShadow}
+            >
               {item.title}
             </Text>
-            {item.description ? (
-              <Text numberOfLines={2} className="mt-1 text-xs leading-4 text-white/85" style={shortTextShadow}>
-                {item.description}
-              </Text>
-            ) : null}
-            <View className="mt-1.5 flex-row flex-wrap gap-1.5">
-              {badges.map((badge) => (
-                <OverlayBadge key={badge} label={badge} shape="pill" size="md" />
-              ))}
-            </View>
+            <ExpandableOverlayContent
+              tags={buildShortBadges(item, status)}
+              description={item.description}
+              badgeShape="pill"
+              badgeSize="md"
+              className="mt-1.5"
+              textClassName="text-xs leading-4 text-white/85"
+              textStyle={shortTextShadow}
+              onDoubleTap={onDoubleTap}
+            />
             {isError ? (
-              <Text className="mt-1 text-xs font-medium text-red-300">{TEXTS.detail.saveError}</Text>
+              <Text pointerEvents="none" className="mt-1 text-xs font-medium text-red-300">
+                {TEXTS.detail.saveError}
+              </Text>
             ) : null}
           </View>
           <View pointerEvents="box-none" className="items-center gap-2">
