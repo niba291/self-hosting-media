@@ -457,6 +457,7 @@ data: {"runId":7,"found":320,"created":12,"updated":3,"removed":1,"expanded":180
 ## Operations that do not exist
 
 - There is no `PUT` or `DELETE` on `/api/media/{id}` or `/api/library/{id}`: title, hierarchy, artwork and availability are updated by changing the folder structure or sidecars and reimporting; an item removed from the source is deleted from SQLite (never from disk). The only writable state from the API is `watch-state` and, via `PATCH`, `description`, `links` and manual tags.
+- Moving or renaming a video file keeps its row (id, description, links, manual tags and watch state) when its size and mtime uniquely match a removed file; its path, title, parent and scan tags are updated. Folder moves are not matched.
 - There is no endpoint to remove manual tags (they can simply stop being used in the UI; scan tags are recalculated on reimport).
 - There is no `kind` field or filter, no `/api/scan` endpoint, no manual import endpoint and no per-media folder listing.
 - There is no authentication; do not expose the port outside LAN/Tailscale.
